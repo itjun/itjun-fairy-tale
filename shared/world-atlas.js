@@ -115,7 +115,7 @@ export const ATLAS_LANDMARKS = Object.freeze([
   }),
   Object.freeze({
     id: 'airbase',
-    name: '彩笔战机',
+    name: '空军基地',
     game: 'gun-nac',
     stage: null,
     art: './assets/atlas-airbase.png',
@@ -123,7 +123,7 @@ export const ATLAS_LANDMARKS = Object.freeze([
     y: 18.5,
     portraitX: 16.5,
     portraitY: 11.5,
-    region: '空军基地',
+    region: '彩笔战机',
     description: '从彩笔机场起飞，驾驶小战机飞过星际关卡。',
   }),
 ]);

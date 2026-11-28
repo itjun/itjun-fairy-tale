@@ -16,8 +16,8 @@ test('世界地图包含 10 个地标：8 处跳台、北方雪山指向小雪�
 
   const airbase = findLandmark('airbase');
   assert.equal(airbase.game, 'gun-nac');
-  assert.equal(airbase.name, '彩笔战机');
-  assert.equal(airbase.region, '空军基地');
+  assert.equal(airbase.name, '空军基地');
+  assert.equal(airbase.region, '彩笔战机');
   assert.equal(airbase.stage, null);
   assert.ok(airbase.art.endsWith('atlas-airbase.png'));
 
