@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playBounds } from './stages.js';
 import { bombGeometry } from './arsenal.js';
 import { branchTip, rabbitEye } from './bosses.js';
-import { visibleTerrain, ENTRY_FRAME, solarSide } from './terrain.js';
+import { visibleTerrain, ENTRY_FRAME } from './terrain.js';
 import { flareWidth } from './flight.js';
 import { paintCrescentBlade, crescentSpin, crescentDrawSize } from './crescent.js';
 import {
@@ -312,6 +312,8 @@ export async function createFlightView(host, onResize, options = {}) {
   );
   const fields = [];
   const starTex = own(starTexture());
+  starTex.wrapS = THREE.RepeatWrapping;
+  starTex.wrapT = THREE.RepeatWrapping;
   materials.set(
     'stars',
     new THREE.MeshBasicMaterial({
@@ -324,6 +326,15 @@ export async function createFlightView(host, onResize, options = {}) {
       blending: THREE.AdditiveBlending,
     }),
   );
+  const quadVertexShader = `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `;
+  let solarMat;
+  let arriveMat;
   let observer;
   function dispose() {
     observer?.disconnect();
@@ -365,11 +376,77 @@ export async function createFlightView(host, onResize, options = {}) {
       fields.push(tex);
       material('field' + i, tex, false);
     });
-    const solar = own(maps[7].clone());
-    solar.repeat.x = -1;
-    solar.offset.x = 1;
-    solar.needsUpdate = true;
-    material('solarRight', solar, false);
+    // 第 7 区「太阳表面」：连续深紫星空底层 + 720 逻辑像素半周期的左右弧形太阳表面，
+    // 在左右切换点顺滑弯回屏幕外侧，消除原先硬拼翻转图产生的水平切割线。
+    solarMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: maps[7] },
+        uScroll: { value: 0 },
+      },
+      vertexShader: quadVertexShader,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform float uScroll;
+        varying vec2 vUv;
+        void main() {
+          float screenY = (1.0 - vUv.y) * 240.0;
+          float wy = uScroll - screenY;
+          float phase = mod(wy + 240.0, 1440.0);
+          bool leftSide = phase < 720.0;
+          float t = leftSide ? (phase / 720.0) : ((phase - 720.0) / 720.0);
+          // 两端留出纯深空过渡并沿竖边切线平滑收弧（端点导数为 0），彻底消除平头切口。
+          float u = smoothstep(0.04, 0.34, t) * smoothstep(0.04, 0.34, 1.0 - t);
+          float arch = u * (2.0 - u);
+          float wobble = (0.011 * sin(wy * 0.023) + 0.005 * sin(wy * 0.057 + 1.3)) * arch;
+          float reach = max(0.0, 0.205 * arch + wobble);
+
+          float vScroll = vUv.y + uScroll / 240.0;
+          vec3 spaceCol = texture2D(uMap, vec2(0.44 + vUv.x * 0.54, vScroll)).rgb;
+
+          float dist = leftSide ? vUv.x : (1.0 - vUv.x);
+          // 随弧面退回屏幕外侧，把外圈红紫热浪光晕一并平顺推出画面。
+          float sunU = dist + (0.215 - reach) + (1.0 - arch) * 0.16;
+          vec3 sunCol = texture2D(uMap, vec2(clamp(sunU, 0.001, 0.999), vScroll)).rgb;
+
+          float fadeDist = 1.0 - smoothstep(0.24, 0.41, sunU);
+          float fadeArch = smoothstep(0.0, 0.08, arch);
+          gl_FragColor = vec4(mix(spaceCol, sunCol, fadeDist * fadeArch), 1.0);
+          #include <colorspace_fragment>
+        }
+      `,
+      depthWrite: false,
+      depthTest: false,
+    });
+    materials.set('solarField', solarMat);
+    // 第 1～6 区从太空进入星球表面时的柔边渐隐过渡，消除硬直线切屏感。
+    arriveMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: maps[1] },
+        uScroll: { value: 0 },
+        uEdge: { value: -40 },
+        uFeather: { value: 34 },
+      },
+      vertexShader: quadVertexShader,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform float uScroll;
+        uniform float uEdge;
+        uniform float uFeather;
+        varying vec2 vUv;
+        void main() {
+          float screenY = (1.0 - vUv.y) * 240.0;
+          float wave = sin(vUv.x * 12.56637 + uScroll * 0.04) * 4.5;
+          float alpha = smoothstep(uEdge + uFeather, uEdge - uFeather, screenY + wave);
+          vec3 col = texture2D(uMap, vec2(vUv.x, vUv.y + uScroll / 240.0)).rgb;
+          gl_FragColor = vec4(col, alpha);
+          #include <colorspace_fragment>
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+    });
+    materials.set('fieldArrive', arriveMat);
   } catch (error) {
     dispose();
     throw error;
@@ -414,22 +491,27 @@ export async function createFlightView(host, onResize, options = {}) {
       }
     };
     const entry = ENTRY_FRAME[s.area];
-    const edge = Math.min(240, Math.max(0, (s.areaTick - entry) * 8));
-    const arriving = entry > 0 && edge < 240;
+    const arriveFeather = 34;
+    const arriveEnd = 240 + arriveFeather + 6;
+    const edge = s.areaTick < entry ? -arriveFeather - 6 : (s.areaTick - entry) * 6 - arriveFeather;
+    const arriving = entry > 0 && edge < arriveEnd;
     const field = arriving ? 0 : s.area;
-    tileField(field, s.scroll / 240);
     if (field === 7) {
-      const row = Math.floor(s.scroll / 240);
-      fields[7].offset.y = 0;
-      for (let i = row; i <= row + 1; i++)
-        draw(solarSide(i) === 1 ? 'field7' : 'solarRight', 128, s.scroll - i * 240 + 120, w, 240);
-    } else draw('field' + field, 128, 120, w, 240);
-    if (arriving && edge > 0) {
-      tileField(s.area, (s.scroll - edge) / 240);
-      draw('field' + s.area, 128, edge - 120, w, 240);
+      solarMat.uniforms.uScroll.value = s.scroll;
+      draw('solarField', 128, 120, w, 240);
+    } else {
+      tileField(field, s.scroll / 240);
+      draw('field' + field, 128, 120, w, 240);
+    }
+    if (arriving && s.areaTick >= entry) {
+      arriveMat.uniforms.uMap.value = fields[s.area];
+      arriveMat.uniforms.uScroll.value = s.scroll;
+      arriveMat.uniforms.uEdge.value = edge;
+      arriveMat.uniforms.uFeather.value = arriveFeather;
+      draw('fieldArrive', 128, 120, w, 240);
     }
     // 远景星点：比地面慢一档滚动，形成视差；减少动态效果时固定不动。
-    if (field !== 7 && !arriving) {
+    if (field !== 7) {
       starTex.repeat.set(w / 128, 1);
       starTex.offset.set(0, motionOn() ? (s.scroll * 0.55) / 240 : 0);
       draw('stars', 128, 120, w, 240);

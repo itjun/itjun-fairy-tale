@@ -506,6 +506,29 @@ test('高清图集：精灵每格 1024，背景 2560×1920，与源图格数一�
   assert.equal(SHIP_CANVAS_SIZE, 512);
 });
 
+test('滚动背景上下边缘无缝衔接，不含硬切割接缝', async () => {
+  for (let i = 0; i < 9; i++) {
+    const file = `field-${i}.webp`;
+    const { data, info } = await sharp(join(GUN_NAC_ART, file))
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const { width, height } = info;
+    let sum = 0;
+    for (let x = 0; x < width; x++) {
+      const top = x * 3;
+      const bot = ((height - 1) * width + x) * 3;
+      sum +=
+        (Math.abs(data[top] - data[bot]) +
+          Math.abs(data[top + 1] - data[bot + 1]) +
+          Math.abs(data[top + 2] - data[bot + 2])) /
+        3;
+    }
+    const meanDiff = sum / width;
+    assert.ok(meanDiff < 4.5, `${file} 上下边缘平均色差过大: ${meanDiff.toFixed(2)}`);
+  }
+});
+
 test('画质默认最高，手动切到标准写入本机存储，存储不可用时不报错', () => {
   const store = new Map();
   globalThis.localStorage = {
