@@ -224,7 +224,7 @@ function findSupportingSurface(stage, x, prevY, nextY) {
  */
 export function tickIsland(state, input = {}) {
   state.events = [];
-  const emit = (type, payload = {}) => state.events.push({ type, ...payload });
+  const emit = (type, payload = {}) => state.events.push({ ...payload, type });
 
   // 更新飘字
   for (const pop of state.popups) {
@@ -601,7 +601,7 @@ export function tickIsland(state, input = {}) {
         en.alive = false;
         const pts = ENEMY_SCORES[en.type] || 200;
         addScore(state, pts, emit, { x: en.x, y: en.y - 10 });
-        emit('enemyKill', { x: en.x, y: en.y, score: pts, type: en.type });
+        emit('enemyKill', { x: en.x, y: en.y, score: pts, enemyType: en.type });
       } else if (p.invuln === 0) {
         triggerMiss(state, emit, 'hit');
         return state;

@@ -314,7 +314,7 @@ export function tickProjectiles(state, emit, onHitBoss) {
           const pts = ENEMY_SCORES[en.type] || 200;
           state.score += pts;
           state.popups.push({ x: en.x, y: en.y - 12, text: `+${pts}`, timer: 34 });
-          emit('enemyKill', { x: en.x, y: en.y, score: pts, type: en.type });
+          emit('enemyKill', { x: en.x, y: en.y, score: pts, enemyType: en.type });
         } else {
           emit('clink', { x: en.x, y: en.y });
         }
