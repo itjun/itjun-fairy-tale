@@ -1,8 +1,10 @@
 // 游玩时长：只统计游戏真正往前走的时间，暂停、菜单、补给和结算不计入。
 export const FLIGHT_PLAYTIME_KEY = 'garden-gun-nac-playtime-v1';
 export const SNOW_PLAYTIME_KEY = 'garden-snow-sisters-playtime-v1';
+export const ISLAND_PLAYTIME_KEY = 'garden-adventure-island-playtime-v1';
 const FLIGHT_SAVE_KEY = 'garden-gun-nac-flight-v1';
 const SNOW_SAVE_KEY = 'garden-snow-sisters-v1';
+const ISLAND_SAVE_KEY = 'garden-adventure-island-v1';
 const LOGIC_FPS = 60;
 
 export function formatPlaytime(value) {
@@ -57,3 +59,4 @@ export function totalPlaytime(key, saveKey, storage = localStorage) {
 
 export const flightPlaytime = (storage = localStorage) => totalPlaytime(FLIGHT_PLAYTIME_KEY, FLIGHT_SAVE_KEY, storage);
 export const snowPlaytime = (storage = localStorage) => totalPlaytime(SNOW_PLAYTIME_KEY, SNOW_SAVE_KEY, storage);
+export const islandPlaytime = (storage = localStorage) => totalPlaytime(ISLAND_PLAYTIME_KEY, ISLAND_SAVE_KEY, storage);
