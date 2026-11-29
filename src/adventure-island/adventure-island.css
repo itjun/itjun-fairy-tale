@@ -1,0 +1,683 @@
+#root .ai-page {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  height: 100dvh;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  overflow: hidden;
+  background: #10324a url('/adventure-island/bg-1.webp') center / cover;
+  color: #fffaf0;
+}
+
+.ai-screen {
+  --ai-rail: clamp(9.6rem, 7.6vw, 13.4rem);
+  position: relative;
+  isolation: isolate;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(255, 224, 92, 0.16), transparent 44%),
+    radial-gradient(circle at 82% 24%, rgba(92, 214, 138, 0.16), transparent 46%),
+    linear-gradient(180deg, #133b5c 0%, #0e2a45 62%, #0a1e33 100%);
+  container-type: size;
+}
+
+.ai-stage {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.ai-arena {
+  position: relative;
+  flex: 0 1 auto;
+  align-self: center;
+  width: min(calc(100dvh * 4 / 3), calc(100vw - 2 * var(--ai-rail) - 1rem));
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 100%;
+  height: auto;
+  overflow: hidden;
+  background: #48b8ee;
+  box-shadow: 0 0 0 4px #ffe07a, 0 14px 36px rgba(0, 0, 0, 0.48);
+  border-radius: 10px;
+}
+
+.ai-page:not([data-ai-page='play']) .ai-arena {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ai-page:not([data-ai-page='play']) .ai-rail {
+  display: none;
+}
+
+.ai-field,
+.ai-field canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ai-rail {
+  flex: 0 0 var(--ai-rail);
+  width: var(--ai-rail);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: clamp(0.45em, 1.3cqh, 0.9em);
+  padding: clamp(12px, 2.2cqh, 24px) clamp(8px, 1.1cqw, 14px);
+  color: #fffaf0;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(13px, 1.22vw, 17px);
+  line-height: 1.28;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.ai-rail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  padding: 0.6em 0.7em;
+  border-radius: 16px;
+  background: rgba(10, 30, 52, 0.72);
+  border: 2px solid rgba(255, 229, 138, 0.45);
+}
+
+.ai-hero-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  min-width: 0;
+}
+
+.ai-hero-badge img {
+  width: 2.05em;
+  height: 2.05em;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #fff7dc;
+  border: 2px solid #ffd85c;
+  padding: 2px;
+}
+
+.ai-hero-badge strong {
+  display: block;
+  font-size: 1.02em;
+  color: #ffe374;
+  white-space: nowrap;
+}
+
+.ai-hero-badge small {
+  display: block;
+  font-size: 0.74em;
+  color: #cfeaff;
+  white-space: nowrap;
+}
+
+.ai-rail-score {
+  display: block;
+  text-align: center;
+  padding: 0.22em 0.25em;
+  border-radius: 12px;
+  background: #236c58;
+  border: 2px solid #9df0b2;
+  color: #fffef4;
+  font-size: 1.04em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.ai-hi-box {
+  text-align: center;
+}
+
+.ai-hi-box span {
+  display: block;
+  font-size: 0.8em;
+  color: #ffe38f;
+}
+
+.ai-hi-box strong {
+  display: block;
+  font-size: 1.16em;
+  color: #ffffff;
+}
+
+.ai-vitality-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+}
+
+.ai-vitality-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84em;
+  color: #ffe8a3;
+}
+
+.ai-vitality-bars {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+
+.ai-vitality-pip {
+  height: 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 240, 190, 0.35);
+}
+
+.ai-vitality-pip.on {
+  background: linear-gradient(180deg, #ffdf4d, #ff7a38);
+  border-color: #fff4c2;
+}
+
+.ai-vitality-pip.low {
+  background: #ff4757;
+}
+
+.ai-gear-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+}
+
+.ai-gear-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16em 0.5em;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: bold;
+  background: #ff9c38;
+  color: #241400;
+}
+
+.ai-gear-pill.fire {
+  background: #ff5842;
+  color: #fff8e6;
+}
+
+.ai-gear-pill.skate {
+  background: #58d68d;
+  color: #0b2b18;
+}
+
+.ai-gear-pill.fairy {
+  background: #ff9ce3;
+  color: #360828;
+}
+
+.ai-gear-pill.bee {
+  background: #ffe04a;
+  color: #2e1d00;
+}
+
+.ai-gear-pill.eggplant {
+  background: #9a5cf0;
+  color: #fff6ff;
+}
+
+.ai-stage-pill {
+  text-align: center;
+  padding: 0.35em 0.45em;
+  border-radius: 12px;
+  background: rgba(255, 224, 122, 0.18);
+  border: 2px solid #ffd85c;
+}
+
+.ai-stage-pill strong {
+  display: block;
+  font-size: 1.25em;
+  color: #ffe878;
+}
+
+.ai-stage-pill small {
+  display: block;
+  font-size: 0.8em;
+  color: #e6f6ff;
+}
+
+.ai-rail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  margin-top: auto;
+}
+
+.ai-rail-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  padding: 0.45em 0.6em;
+  border-radius: 12px;
+  border: 2px solid #ffe49c;
+  background: #1b4b72;
+  color: #fffaf0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ai-rail-actions button:hover,
+.ai-rail-actions button:focus-visible {
+  background: #ffbe3b;
+  color: #1f1706;
+  outline: none;
+}
+
+.ai-rail-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28em;
+  font-size: 0.82em;
+  color: #d6eeff;
+}
+
+.ai-kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0.05em 0.35em;
+  margin: 0 0.16em;
+  border-radius: 6px;
+  background: #fff6d6;
+  color: #1c2438;
+  border: 2px solid #1c2438;
+  font-family: inherit;
+  font-size: 0.85em;
+  font-weight: bold;
+  text-align: center;
+}
+
+/* 舞台顶部浮层：魔王血条与过关横幅 */
+.ai-boss-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(74%, 360px);
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(24, 14, 34, 0.82);
+  border: 2px solid #ffd54f;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.ai-boss-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #ffe878;
+  margin-bottom: 4px;
+}
+
+.ai-boss-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.ai-boss-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff5442, #ffbe3b);
+  transition: width 120ms linear;
+}
+
+.ai-stage-banner {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 26px;
+  border-radius: 20px;
+  background: rgba(20, 42, 72, 0.9);
+  border: 3px solid #ffe066;
+  text-align: center;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.ai-stage-banner strong {
+  display: block;
+  font-size: 24px;
+  color: #ffe86b;
+}
+
+.ai-stage-banner span {
+  font-size: 16px;
+  color: #fffaf0;
+}
+
+/* 全屏覆盖层：标题页、暂停页、Game Over、结局、说明书 */
+.ai-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 3vw, 32px);
+  background: rgba(10, 26, 46, 0.78);
+  z-index: 20;
+  overflow-y: auto;
+}
+
+.ai-overlay.is-title {
+  background:
+    linear-gradient(180deg, rgba(14, 48, 82, 0.42) 0%, rgba(12, 34, 58, 0.84) 100%),
+    url('/adventure-island/title.webp') center / cover no-repeat;
+}
+
+.ai-overlay.is-ending {
+  background:
+    linear-gradient(180deg, rgba(255, 232, 180, 0.25) 0%, rgba(16, 42, 62, 0.82) 100%),
+    url('/adventure-island/ending.webp') center / cover no-repeat;
+}
+
+.ai-panel {
+  width: min(92vw, 760px);
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: 28px;
+  background: rgba(255, 250, 235, 0.96);
+  color: #223046;
+  border: 4px solid #1c2438;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
+}
+
+.ai-eyebrow {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: bold;
+  color: #2f7d4d;
+  margin-bottom: 4px;
+}
+
+.ai-panel h1,
+.ai-panel h2 {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 3.6vw, 40px);
+  color: #1c2438;
+}
+
+.ai-subtitle {
+  margin: 0 0 18px;
+  font-size: 17px;
+  color: #4f5e74;
+}
+
+/* 选角卡片（姐姐 / 妹妹） */
+.ai-hero-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.ai-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  border: 3px solid #1c2438;
+  background: #fff6df;
+  color: #1c2438;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.ai-hero-card img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.ai-hero-card strong {
+  display: block;
+  font-size: 20px;
+}
+
+.ai-hero-card span {
+  display: block;
+  font-size: 14px;
+  color: #54647a;
+}
+
+.ai-hero-card[aria-pressed='true'] {
+  background: #ffd952;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #1c2438;
+}
+
+.ai-hero-card:focus-visible {
+  background: #ffe782;
+  outline: none;
+  box-shadow: 0 0 0 4px #ff6b8b;
+}
+
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ai-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 22px;
+  border-radius: 16px;
+  border: 3px solid #1c2438;
+  background: #ffe066;
+  color: #1c2438;
+  font: inherit;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.ai-btn-primary {
+  background: #5ad46a;
+  color: #102a18;
+}
+
+.ai-btn-quiet {
+  background: #eef5ff;
+  color: #1c2438;
+}
+
+.ai-btn:hover,
+.ai-btn:focus-visible {
+  background: #ff9c38;
+  color: #1c2438;
+  outline: none;
+  box-shadow: 0 4px 0 #1c2438;
+}
+
+.ai-stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #f2ecd9;
+  font-size: 15px;
+  color: #3a4a60;
+}
+
+/* 说明书 */
+.ai-manual {
+  width: min(94vw, 840px);
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 26px;
+  background: #fffbf0;
+  color: #1c2438;
+  border: 4px solid #1c2438;
+}
+
+.ai-manual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ai-manual-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ai-manual-tabs button {
+  padding: 8px 16px;
+  border-radius: 14px;
+  border: 3px solid #1c2438;
+  background: #f0ead8;
+  color: #1c2438;
+  font: inherit;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.ai-manual-tabs button.active,
+.ai-manual-tabs button:focus-visible {
+  background: #ffd84d;
+  outline: none;
+}
+
+.ai-manual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ai-manual-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: #f8f2e0;
+  border: 2px solid #d9cfb4;
+}
+
+.ai-manual-thumb {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 14px;
+  background-color: #ffffff;
+  border: 2px solid #1c2438;
+  background-repeat: no-repeat;
+}
+
+.ai-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ai-card-title strong {
+  font-size: 17px;
+}
+
+.ai-card-title small {
+  font-size: 13px;
+  color: #2f7d4d;
+}
+
+.ai-manual-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #46546a;
+}
+
+.ai-manual-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #f6efd9;
+  font-size: 16px;
+}
+
+.ai-control-note {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: #4c5c72;
+}
+
+/* 触控按键（仅触摸设备可见） */
+.ai-touch-controls {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .ai-touch-controls {
+    position: absolute;
+    inset: auto 10px 10px 10px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .ai-touch-group {
+    display: flex;
+    gap: 10px;
+    pointer-events: auto;
+  }
+  .ai-touch-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 3px solid #1c2438;
+    background: rgba(255, 240, 178, 0.84);
+    color: #1c2438;
+    font-weight: bold;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 780px) {
+  .ai-hero-picker,
+  .ai-manual-grid {
+    grid-template-columns: 1fr;
+  }
+}
