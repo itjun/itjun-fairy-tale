@@ -198,21 +198,48 @@ function menuTask(task) { return () => { task().catch(error => dialog.showErrorB
 async function createWindow() {
   const area = screen.getPrimaryDisplay().workAreaSize;
   const mode = await readWindowMode();
-  win = new BrowserWindow({ width: Math.min(1280,area.width-48), height: Math.min(800,area.height-48), minWidth: Math.min(720,area.width-48), minHeight: Math.min(540,area.height-48), show: false, frame: false, fullscreen: mode === 'fullscreen', fullscreenable: true, backgroundColor: '#faf8f1', title: '花园王国', icon: join(root, 'build/icon.png'), autoHideMenuBar: true,
+  // macOS 无边框窗口若在 show: false 构造阶段直接 fullscreen: true，
+  // 系统全屏空间动画会与首帧加载和显示竞态，偶发 WebContentsView 无法响应点击。
+  // 改为首帧就绪并显示后再进入全屏，同时聚焦主内容视图。
+  const deferMacFullscreen = process.platform === 'darwin' && mode === 'fullscreen';
+  win = new BrowserWindow({ width: Math.min(1280,area.width-48), height: Math.min(800,area.height-48), minWidth: Math.min(720,area.width-48), minHeight: Math.min(540,area.height-48), show: false, frame: false, fullscreen: mode === 'fullscreen' && !deferMacFullscreen, fullscreenable: true, backgroundColor: '#faf8f1', title: '花园王国', icon: join(root, 'build/icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: join(root, 'desktop/preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, autoplayPolicy: 'no-user-gesture-required', spellcheck: false, backgroundThrottling: process.env.GARDEN_DESKTOP_SMOKE !== '1' } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event, url) => { if (!isAppUrl(url)) event.preventDefault(); });
   win.webContents.on('will-attach-webview', event => event.preventDefault());
   win.on('close', event => { if (!mayExit) { event.preventDefault(); requestClose(); } });
-  win.once('ready-to-show', () => {
-    if (mode === 'maximized') win.maximize();
-    win.show();
+  const initialReady = new Promise(resolve => {
+    win.once('closed', resolve);
+    win.once('ready-to-show', () => {
+      if (mode === 'maximized') win.maximize();
+      win.show();
+      win.focus();
+      win.webContents.focus();
+      if (deferMacFullscreen) {
+        const entered = once(win, 'enter-full-screen', { signal: AbortSignal.timeout(5000) }).catch(() => {});
+        win.setFullScreen(true);
+        windowModeChange = windowModeChange.then(() => entered).then(() => {
+          if (win && !win.isDestroyed()) {
+            win.focus();
+            win.webContents.focus();
+          }
+        });
+        windowModeChange.finally(resolve);
+      } else {
+        resolve();
+      }
+    });
   });
   for (const event of ['enter-full-screen', 'leave-full-screen', 'maximize', 'unmaximize']) {
-    win.on(event, () => win.webContents.send('garden:window-mode', getWindowMode()));
+    win.on(event, () => {
+      win.webContents.send('garden:window-mode', getWindowMode());
+      if (event === 'enter-full-screen' || event === 'leave-full-screen') win.webContents.focus();
+    });
   }
+  win.on('focus', () => { if (!win.isDestroyed()) win.webContents.focus(); });
   createTray();
   await win.loadURL(APP_ORIGIN + '/');
+  await initialReady;
   if (!app.isPackaged && process.env.GARDEN_DESKTOP_MENU_SMOKE === '1') {
     try { const { runMenuSmoke } = await import('./menu-smoke.mjs'); await runMenuSmoke({ win, tray, trayMenu, requestClose }); }
     catch (error) { console.error(error); app.exit(1); }
