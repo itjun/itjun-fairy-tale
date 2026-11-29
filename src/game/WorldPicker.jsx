@@ -10,11 +10,13 @@ import { ConfirmAction, DeparturePage } from './DeparturePage.jsx';
 const GAME_SAVE_KEYS = {
   'snow-sisters': 'garden-snow-sisters-v1',
   'gun-nac': 'garden-gun-nac-flight-v1',
+  'adventure-island': 'garden-adventure-island-v1',
 };
 
 const GAME_ACTION_LABELS = {
   'snow-sisters': '进入高塔',
   'gun-nac': '进入机库',
+  'adventure-island': '踏上小岛',
 };
 
 function hasActiveStandaloneSave(game) {
@@ -38,6 +40,7 @@ export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, fres
   const [standaloneSaves] = useState(() => ({
     'snow-sisters': hasActiveStandaloneSave('snow-sisters'),
     'gun-nac': hasActiveStandaloneSave('gun-nac'),
+    'adventure-island': hasActiveStandaloneSave('adventure-island'),
   }));
   const [marked, setMarked] = useState(() => {
     const candidate = initialLandmark || PLAYABLE_WORLDS[levelIndex]?.themeId;
