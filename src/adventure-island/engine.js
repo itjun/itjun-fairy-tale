@@ -198,6 +198,26 @@ function triggerMiss(state, emit, reason = 'hit') {
   emit('miss', { x: p.x, y: p.y, reason });
 }
 
+const PLAYER_HALF_W = 6;
+
+function resolveGroundWalls(stage, p, prevX, prevY) {
+  // 相邻或前方抬高的实心地面段侧面作为实心墙阻挡，防止玩家走进墙内直接穿模掉坑
+  for (const s of stage.segments) {
+    if (prevY <= s.y + 4) continue;
+    const leftEdge = s.x - PLAYER_HALF_W;
+    const rightEdge = s.x + s.w + PLAYER_HALF_W;
+    if (p.x > leftEdge && p.x < rightEdge) {
+      if (prevX <= leftEdge + 2 && p.vx >= 0) {
+        p.x = leftEdge;
+        p.vx = 0;
+      } else if (prevX >= rightEdge - 2 && p.vx <= 0) {
+        p.x = rightEdge;
+        p.vx = 0;
+      }
+    }
+  }
+}
+
 function findSupportingSurface(stage, x, prevY, nextY) {
   // 地面段
   for (const s of stage.segments) {
@@ -382,10 +402,12 @@ export function tickIsland(state, input = {}) {
     emit('throw', { x: p.x, y: p.y - 16, kind: p.weapon });
   }
 
-  // 物理积分与着陆判定
+  // 物理积分、实心台阶侧墙阻挡与着陆判定
+  const prevX = p.x;
   const prevY = p.y;
   p.vy = Math.min(5.2, p.vy + 0.19);
   p.x += p.vx;
+  resolveGroundWalls(stage, p, prevX, prevY);
   p.y += p.vy;
 
   // 边界约束（不能倒退出镜头左边缘）

@@ -318,3 +318,52 @@ test('开局与检查点复活自带石斧可随时打下空中怪，水果分�
   const migrated = decodeIslandGame(JSON.stringify(raw));
   assert.equal(migrated.player.weapon, 'axe');
 });
+
+test('抬高地面的侧墙应可靠拦住角色不穿模掉坑，起跳即可顺利登上高台', () => {
+  const state = newIslandGame({ hero: 'sister', startStage: 0 });
+  state.stage.segments = [
+    { x: 0, w: 140, y: 204, kind: 'ground' },
+    { x: 140, w: 180, y: 188, kind: 'ground' },
+  ];
+  state.stage.enemies = [];
+  state.stage.rocks = [];
+  state.stage.eggs = [];
+  state.stage.fruits = [];
+  state.player.x = 120;
+  state.player.y = 204;
+  state.player.vx = 0;
+  state.player.vy = 0;
+
+  // 一直向右走不跳跃：应被 140 处的台阶侧墙稳稳拦住，绝不掉入深渊
+  for (let i = 0; i < 40; i++) {
+    tickIsland(state, { right: true });
+  }
+  assert.equal(state.phase, 'play', '撞到抬高地面侧墙不应掉坑死亡');
+  assert.equal(state.player.y, 204, '应稳稳停在低处地面');
+  assert.equal(state.player.grounded, true);
+  assert.ok(state.player.x <= 134.1, `应被拦在侧墙左侧（当前 x=${state.player.x}）`);
+
+  // 在墙前按跳＋向右：应顺利跃上 y=188 的高台并继续前进
+  for (let i = 0; i < 45; i++) {
+    tickIsland(state, { right: true, jump: i < 16 });
+  }
+  assert.equal(state.phase, 'play');
+  assert.equal(state.player.y, 188, '起跳后应顺利落上抬高地面');
+  assert.ok(state.player.x > 148, `起跳后应越过台阶前进（当前 x=${state.player.x}）`);
+
+  // 反向测试：从右侧低地向左走撞高台右侧壁也应可靠拦住
+  state.stage.segments = [
+    { x: 0, w: 160, y: 188, kind: 'ground' },
+    { x: 160, w: 160, y: 204, kind: 'ground' },
+  ];
+  state.player.x = 180;
+  state.player.y = 204;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  for (let i = 0; i < 40; i++) {
+    tickIsland(state, { left: true });
+  }
+  assert.equal(state.phase, 'play');
+  assert.equal(state.player.y, 204);
+  assert.ok(state.player.x >= 165.9, `应被拦在右侧壁外（当前 x=${state.player.x}）`);
+});
