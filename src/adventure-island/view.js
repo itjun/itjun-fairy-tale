@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BONUS_THEME_ID, VIEW_H, VIEW_W, sectionAt } from './stages.js';
 import { FLAME_HEIGHT, FRUIT_DATA, hazardPhase } from './entities.js';
+import { blendMotion } from './motion.js';
 
 const BASE = './adventure-island/';
 export const QUALITY_KEY = 'garden-adventure-island-quality';
@@ -142,7 +143,7 @@ const hash = (n) => {
 };
 const wrap = (v, size) => ((v % size) + size) % size;
 
-const lerp = (a, b, t) => (Math.abs(b - a) > 24 ? b : a + (b - a) * t);
+const lerp = blendMotion;
 
 function makeRadialTexture(stops) {
   const c = document.createElement('canvas');
@@ -511,10 +512,17 @@ export async function createIslandView(host, onResize) {
   function capturePose(state) {
     prevPose = {
       stageIndex: state.stageIndex,
+      frame: state.frame,
       cameraX: state.cameraX,
       px: state.player.x,
       py: state.player.y,
       projectiles: new Map(state.projectiles.map((pr) => [pr.id, { x: pr.x, y: pr.y }])),
+      enemies: new Map(state.stage.enemies.map((en) => [en.id, { x: en.x, y: en.y }])),
+      hazards: new Map(state.stage.hazards.map((hz) => [hz.id, { fy: hz.fy }])),
+      platforms: new Map(state.stage.platforms.map((pl) => [pl.id, { x: pl.x, y: pl.y }])),
+      pickups: new Map(state.pickups.map((pk) => [pk.id, { x: pk.x, y: pk.y }])),
+      shots: new Map(state.bossShots.map((shot) => [shot.id, { x: shot.x, y: shot.y }])),
+      boss: state.boss ? { x: state.boss.x, y: state.boss.y, headX: state.boss.headFly?.x, headY: state.boss.headFly?.y } : null,
     };
   }
 
@@ -547,8 +555,7 @@ export async function createIslandView(host, onResize) {
     return caps;
   }
 
-  function drawHazards(state, camX, visLeft, visRight, motionOk) {
-    const frame = state.frame;
+  function drawHazards(state, camX, visLeft, visRight, motionOk, frame, fyOf) {
     for (const hz of state.stage.hazards) {
       if (hz.x < visLeft - 30 || hz.x > visRight + 30) continue;
       const sx = hz.x - camX;
@@ -556,7 +563,7 @@ export async function createIslandView(host, onResize) {
         if (hz.state === 'done') continue;
         const cell = HZ[hz.type];
         const size = hz.type === 'fallRock' ? 24 : hz.type === 'coconut' ? 16 : 20;
-        const y = hz.state === 'fall' ? hz.fy : hz.topY;
+        const y = hz.state === 'fall' ? fyOf(hz) : hz.topY;
         const shake = hz.state === 'warn' && motionOk ? Math.sin(frame * 1.9) * 1.4 : 0;
         sprite(hzMats[cell], sx + shake, y, size, size, 2.3);
         if (hz.state === 'warn' || hz.state === 'fall') {
@@ -679,6 +686,8 @@ export async function createIslandView(host, onResize) {
 
     const useLerp = prevPose && prevPose.stageIndex === state.stageIndex;
     const camX = useLerp ? lerp(prevPose.cameraX, state.cameraX, alpha) : state.cameraX;
+    const visualFrame = useLerp ? state.frame - (1 - alpha) : state.frame;
+    const at = (group, id, key, next) => (useLerp ? lerp(prevPose[group]?.get(id)?.[key], next, alpha) : next);
     const px = useLerp ? lerp(prevPose.px, state.player.x, alpha) : state.player.x;
     const py = useLerp ? lerp(prevPose.py, state.player.y, alpha) : state.player.y;
 
@@ -734,42 +743,45 @@ export async function createIslandView(host, onResize) {
 
     // 2. 平台：薄跳台、浮云、碎石台、木筏、荷叶、浮木、熔岩升降台
     for (const pl of state.stage.platforms) {
-      if (pl.x + pl.w < visLeft - 20 || pl.x > visRight + 20) continue;
-      const cx = pl.x + pl.w * 0.5 - camX;
+      const plx = at('platforms', pl.id, 'x', pl.x);
+      const ply = at('platforms', pl.id, 'y', pl.y);
+      if (plx + pl.w < visLeft - 20 || plx > visRight + 20) continue;
+      const cx = plx + pl.w * 0.5 - camX;
       if (pl.kind === 'cloud') {
-        sprite(bossMats[12], cx, pl.y + 8, pl.w + 10, 22, 1.5);
+        sprite(bossMats[12], cx, ply + 8, pl.w + 10, 22, 1.5);
       } else if (pl.kind === 'crumble') {
         if (pl.crumble === 'gone') continue;
         const shaking = pl.crumble === 'shake';
-        const jitter = shaking && motionOk ? Math.sin(state.frame * 1.7) * 1.2 : 0;
+        const jitter = shaking && motionOk ? Math.sin(visualFrame * 1.7) * 1.2 : 0;
         const cell = pl.theme === 7 ? HZ.iceCrumble : shaking || pl.crumble === 'fall' ? HZ.crumbleCracked : HZ.crumble;
         const w = pl.w + 8;
-        spriteTop(hzMats[cell], cx + jitter, pl.y - 1, w, w, 70 / 256, 1.5);
+        spriteTop(hzMats[cell], cx + jitter, ply - 1, w, w, 70 / 256, 1.5);
       } else if (pl.kind === 'raft') {
         // 停靠时木筏贴近岸边水面，不插进左右泥土地砖（同时兼容旧存档）
-        let left = pl.x;
-        let right = pl.x + pl.w;
+        let left = plx;
+        let right = plx + pl.w;
+        const bob = motionOk ? Math.sin(visualFrame * 0.08 + (pl.startX ?? plx)) * 1.2 : 0;
         for (const seg of state.stage.segments) {
-          if (seg.zone === 'bonus' || seg.y > pl.y + 8) continue;
+          if (seg.zone === 'bonus' || seg.y > ply + 8) continue;
           const sx1 = seg.x + seg.w;
-          if (sx1 <= pl.x + pl.w * 0.5 && sx1 > left - 1) left = sx1 + 1;
-          if (seg.x >= pl.x + pl.w * 0.5 && seg.x < right + 1) right = seg.x - 1;
+          if (sx1 <= plx + pl.w * 0.5 && sx1 > left - 1) left = sx1 + 1;
+          if (seg.x >= plx + pl.w * 0.5 && seg.x < right + 1) right = seg.x - 1;
         }
         const rw = Math.max(pl.w * 0.75, right - left);
         const rcx = (left + right) * 0.5 - camX;
-        spriteTop(hzMats[HZ.raft], rcx, pl.y - 1 + (motionOk ? pl.bob || 0 : 0), rw, rw, 96 / 256, 1.5);
+        spriteTop(hzMats[HZ.raft], rcx, ply - 1 + bob, rw, rw, 96 / 256, 1.5);
       } else if (pl.kind === 'lily' || pl.kind === 'log' || pl.kind === 'lift') {
         const cell = HZ[pl.kind];
         const artTop = { lily: 86, log: 88, lift: 76 }[pl.kind] / 256;
         const w = pl.w + (pl.kind === 'lily' ? 14 : 6);
-        spriteTop(hzMats[cell], cx, pl.y - 1 + (motionOk ? pl.bob || 0 : 0), w, w, artTop, 1.5);
+        spriteTop(hzMats[cell], cx, ply - 1 + (motionOk ? pl.bob || 0 : 0), w, w, artTop, 1.5);
       } else {
-        const row = pl.y < 0 || pl.zone === 'bonus' ? bonusRow : rowOf(pl.theme);
+        const row = ply < 0 || pl.zone === 'bonus' ? bonusRow : rowOf(pl.theme);
         const cols = Math.max(2, Math.round(pl.w / 16));
         const cw = pl.w / cols;
         for (let c = 0; c < cols; c++) {
           const cell = c === 0 ? TILE.thinL : c === cols - 1 ? TILE.thinR : TILE.thinM;
-          sprite(tileMats[row + cell], pl.x + c * cw + cw * 0.5 - camX, pl.y + 8, cw + 0.4, 16.5, 1.5);
+          sprite(tileMats[row + cell], plx + c * cw + cw * 0.5 - camX, ply + 8, cw + 0.4, 16.5, 1.5);
         }
       }
     }
@@ -795,7 +807,7 @@ export async function createIslandView(host, onResize) {
     }
 
     // 2.7 场景机关
-    drawHazards(state, camX, visLeft, visRight, motionOk);
+    drawHazards(state, camX, visLeft, visRight, motionOk, visualFrame, (hz) => at('hazards', hz.id, 'fy', hz.fy));
 
     // 3. 检查点路标旗（立在复活点偏左一旁、旗面高出主角头顶，避免与人物头部重叠）
     for (const cp of state.stage.checkpoints) {
@@ -834,14 +846,16 @@ export async function createIslandView(host, onResize) {
 
     // 7. 蛋里孵出的道具
     for (const pk of state.pickups) {
-      if (pk.collected || pk.x < visLeft || pk.x > visRight) continue;
+      const pkx = at('pickups', pk.id, 'x', pk.x);
+      const pky = at('pickups', pk.id, 'y', pk.y);
+      if (pk.collected || pkx < visLeft || pkx > visRight) continue;
       if (pk.kind === 'warp') {
-        sprite(auraMat, pk.x - camX, pk.y - 2, 34, 34, 2.75);
-        sprite(hzMats[HZ.warp], pk.x - camX, pk.y, 26, 26, 2.8);
+        sprite(auraMat, pkx - camX, pky - 2, 34, 34, 2.75);
+        sprite(hzMats[HZ.warp], pkx - camX, pky, 26, 26, 2.8);
         continue;
       }
       const cell = PICKUP_CELL[pk.kind] ?? 9;
-      sprite(itemMats[cell], pk.x - camX, pk.y, 20, 20, 2.8);
+      sprite(itemMats[cell], pkx - camX, pky, 20, 20, 2.8);
     }
 
     // 8. 敌人
@@ -849,17 +863,19 @@ export async function createIslandView(host, onResize) {
     const fireBit = Math.floor(state.frame / 6) & 1;
     const allowFx = !reduceMotionQuery?.matches && quality === 'high';
     for (const en of state.stage.enemies) {
-      if (!en.alive || en.x < visLeft || en.x > visRight) continue;
+      const ex = at('enemies', en.id, 'x', en.x);
+      const ey = at('enemies', en.id, 'y', en.y);
+      if (!en.alive || ex < visLeft || ex > visRight) continue;
       const pair = ENEMY_CELL[en.type] || [0, 1];
       if (en.type === 'fire') {
-        const pulse = reduceMotionQuery?.matches ? 1 : 0.92 + Math.sin(state.frame * 0.28 + en.x * 0.1) * 0.12;
+        const pulse = reduceMotionQuery?.matches ? 1 : 0.92 + Math.sin(visualFrame * 0.28 + ex * 0.1) * 0.12;
         // 篝火热浪红橙警示光圈 + 火焰摇曳缩放 + 上升火星
-        sprite(fireGlowMat, en.x - camX, en.y + 3, 36 * pulse, 28 * pulse, 2.85);
-        sprite(enemyMats[pair[fireBit]], en.x - camX, en.y - 1, 26, 28 * (0.96 + (fireBit ? 0.08 : 0)), 3);
+        sprite(fireGlowMat, ex - camX, ey + 3, 36 * pulse, 28 * pulse, 2.85);
+        sprite(enemyMats[pair[fireBit]], ex - camX, ey - 1, 26, 28 * (0.96 + (fireBit ? 0.08 : 0)), 3);
         if (allowFx && state.phase === 'play' && (state.frame + Math.round(en.x)) % 9 === 0) {
           particles.push({
-            x: en.x + (Math.random() - 0.5) * 10,
-            y: en.y - 8,
+            x: ex + (Math.random() - 0.5) * 10,
+            y: ey - 8,
             vx: (Math.random() - 0.5) * 0.35,
             vy: -0.65 - Math.random() * 0.55,
             life: 24,
@@ -871,11 +887,11 @@ export async function createIslandView(host, onResize) {
         continue;
       }
       if (en.type === 'boulder' && en.skin === 'snow') {
-        sprite(hzMats[HZ.snowball], en.x - camX, en.y, 24, 24, 3, { rot: en.rot || 0 });
+        sprite(hzMats[HZ.snowball], ex - camX, ey, 24, 24, 3, { rot: en.rot || 0 });
         continue;
       }
       const cell = en.type === 'frog' ? (en.vy !== 0 ? pair[1] : pair[0]) : pair[animBit];
-      sprite(enemyMats[cell], en.x - camX, en.y, 24, 24, 3, {
+      sprite(enemyMats[cell], ex - camX, ey, 24, 24, 3, {
         flipX: en.dir > 0,
         rot: en.rot || 0,
       });
@@ -884,25 +900,29 @@ export async function createIslandView(host, onResize) {
     // 9. 换头大魔王与炽焰弹
     if (state.boss) {
       const b = state.boss;
-      const bx = b.x - camX;
+      const bossX = useLerp && prevPose.boss ? lerp(prevPose.boss.x, b.x, alpha) : b.x;
+      const bossY = useLerp && prevPose.boss ? lerp(prevPose.boss.y, b.y, alpha) : b.y;
+      const bx = bossX - camX;
       if (!b.defeated) {
         const bodyCell = b.hurtTimer > 0 && (b.hurtTimer & 2) ? 2 : b.telegraph > 0 ? 1 : 0;
         if (b.telegraph > 0) {
-          const pulse = 36 + Math.sin(state.frame * 0.6) * 6;
-          sprite(auraMat, bx - 14, b.y - 16, pulse, pulse, 2.9);
+          const pulse = 36 + Math.sin(visualFrame * 0.6) * 6;
+          sprite(auraMat, bx - 14, bossY - 16, pulse, pulse, 2.9);
         }
-        sprite(bossMats[bodyCell], bx, b.y + 2, 46, 46, 3.2);
+        sprite(bossMats[bodyCell], bx, bossY + 2, 46, 46, 3.2);
         const headCell = 4 + (b.headIndex % 8);
-        const headBob = Math.sin(state.frame * 0.14) * 1.5;
-        sprite(bossMats[headCell], bx, b.y - 22 + headBob, 36, 36, 3.4);
+        const headBob = Math.sin(visualFrame * 0.14) * 1.5;
+        sprite(bossMats[headCell], bx, bossY - 22 + headBob, 36, 36, 3.4);
       } else if (b.headFly) {
-        sprite(bossMats[4 + (b.headIndex % 8)], b.headFly.x - camX, b.headFly.y, 36, 36, 3.6, {
+        const headX = useLerp && prevPose.boss ? lerp(prevPose.boss.headX, b.headFly.x, alpha) : b.headFly.x;
+        const headY = useLerp && prevPose.boss ? lerp(prevPose.boss.headY, b.headFly.y, alpha) : b.headFly.y;
+        sprite(bossMats[4 + (b.headIndex % 8)], headX - camX, headY, 36, 36, 3.6, {
           rot: b.headFly.rot,
         });
       }
       for (const shot of state.bossShots) {
         if (!shot.alive) continue;
-        drawBossShot(shot, camX, state.frame);
+        drawBossShot({ ...shot, x: at('shots', shot.id, 'x', shot.x), y: at('shots', shot.id, 'y', shot.y) }, camX, visualFrame);
       }
     }
 
@@ -1002,7 +1022,7 @@ export async function createIslandView(host, onResize) {
     }
 
     // 12.5 环境粒子（减少动效时关闭粒子）
-    if (motionOk && quality === 'high') drawAmbient(themeIdx, state.frame, camX);
+    if (motionOk && quality === 'high') drawAmbient(themeIdx, visualFrame, camX);
 
     // 13. 飘字
     for (const pop of state.popups) {
