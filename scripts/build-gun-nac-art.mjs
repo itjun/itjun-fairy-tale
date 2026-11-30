@@ -3,7 +3,7 @@
 //
 // 精灵用「标签平滑放大」：每格取一个小调色板（保留原画颜色），每种颜色的遮罩放大后模糊，
 // 再逐像素取最强的颜色。边界变成干净的彩笔轮廓，颗粒小斑点被周围颜色吞掉，不会描成碎片。
-// 机库背景用 Lanczos 整体放大并轻度锐化；九个区的中国山川背景见 FIELD_GRADE，先做无缝接缝再调暗。
+// 机库背景用 Lanczos 整体放大并轻度锐化；十区 37 个地貌段背景先做无缝接缝，再按平均亮度自动校准。
 //
 // 用法：node scripts/build-gun-nac-art.mjs
 import sharp from 'sharp';
@@ -26,7 +26,48 @@ const SHEETS = [
   { name: 'craft', cols: 5, rows: 4 },
   { name: 'bosses', cols: 4, rows: 4 },
 ];
-const FIELDS = Array.from({ length: 9 }, (_, i) => `field-${i}`);
+// 十个区共 37 个地貌段，源图见 docs/design/gun-nac-china-map/segments/；cropTop 去掉原图顶部的纯色带。
+const SEG_DIR = join('docs', 'design', 'gun-nac-china-map', 'segments');
+const SEG_SOURCES = {
+  '0a': 'seg-0a-wall-bright',
+  '0b': 'seg-0b-grass-wind',
+  '0c': 'seg-0c-blacksoil-oil',
+  '0d': 'seg-0d-forest',
+  '1a': 'seg-1a-hexi',
+  '1b': 'new-dunhuang',
+  '1c': ['seg-1c-flame-bright', { cropTop: 40 }],
+  '1d': 'seg-1d-tarim',
+  '2a': 'seg-2a-source',
+  '2b': 'seg-2b-hukou-bright',
+  '2c': 'seg-2c-plain',
+  '2d': 'seg-2d-delta',
+  '3a': 'seg-3a-gorges',
+  '3b': 'seg-3b-lakes',
+  '3c': 'seg-3c-zhangjiajie-bright',
+  '3d': 'new-jiangnan2',
+  '3e': 'seg-3d-shanghai',
+  '4a': 'seg-4a-tibet',
+  '4b': 'seg-4b-sichuan',
+  '4c': 'new-rainforest',
+  '4d': 'seg-4d-guizhou',
+  '5a': 'seg-5a-bohai-v2',
+  '5b': 'new-eastsea',
+  '5c': 'seg-5c-fujian-v2',
+  '5d': 'seg-5d-taiwan',
+  '6a': 'seg-6a-gba',
+  '6b': 'seg-6b-hainan',
+  '6c': 'seg-6c-rig',
+  '6d': 'seg-6d-nansha-bright',
+  '7a': 'seg-7a-ranch',
+  '7b': 'seg-7b-jiaolong',
+  '7c': 'new-deepsea2',
+  '8a': 'seg-8a-szx-airport',
+  '8b': 'seg-8b-beidou-v2',
+  '8c': ['seg-8c-tiangong-dusk', { cropTop: 40 }],
+  '9a': 'seg-9a-guanghan-v3',
+  '9b': 'seg-9b-farside-v2',
+};
+const FIELDS = Object.keys(SEG_SOURCES).map((id) => `seg-${id}`);
 
 function clampNum(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -224,19 +265,20 @@ function blendVerticalLoop(src, w, h, O, seam) {
 
 // 中国山川背景：AI 生成的 4∶3 俯视图，没有天然周期。在重叠带里找最小误差接缝融合成上下无缝，
 // 再整体压暗一档，保证小飞机、敌机和子弹在上面始终清楚（调色见 FIELD_GRADE）。
-const FIELD_CROP = { cropTop: 0, cropBot: 0, minO: 96, maxO: 176 };
-// 每个区的亮度与饱和度。山水原图明亮，压到与旧深色背景相当的明度；第 7 区冰川最亮，压得最多。
-const FIELD_GRADE = [
-  { brightness: 0.78, saturation: 0.95 },
-  { brightness: 0.7, saturation: 0.9 },
-  { brightness: 0.72, saturation: 0.95 },
-  { brightness: 0.62, saturation: 0.85 },
-  { brightness: 0.68, saturation: 0.9 },
-  { brightness: 0.55, saturation: 0.85 },
-  { brightness: 0.66, saturation: 0.95 },
-  { brightness: 0.5, saturation: 0.8 },
-  { brightness: 0.8, saturation: 0.95 },
-];
+const FIELD_CROP = { cropTop: 0, cropBot: 0, minO: 96, maxO: 288 };
+// 亮度自动校准：平均亮度压到目标值以下，保证浅蓝白的小飞机始终醒目；本来就暗的段落不提亮。
+const FIELD_LUMA_TARGET = 86;
+const FIELD_MIN_BRIGHTNESS = 0.62;
+function meanLuma(rgb) {
+  let sum = 0;
+  const step = 3 * 17;
+  let n = 0;
+  for (let i = 0; i + 2 < rgb.length; i += step) {
+    sum += rgb[i] * 0.299 + rgb[i + 1] * 0.587 + rgb[i + 2] * 0.114;
+    n++;
+  }
+  return sum / n;
+}
 
 async function seamlessCropSource(srcPath, { cropTop, cropBot, minO, maxO }) {
   const { data, info } = await sharp(srcPath, { limitInputPixels: false })
@@ -443,8 +485,10 @@ async function sheet({ name, cols, rows }) {
 
 // 滚动背景在放大与锐化前做垂直周期延展，避免上下边缘卷积振铃造成 1px 水平接缝。
 async function background(name) {
-  const isField = name.startsWith('field-');
-  const srcPath = join(SOURCE, isField ? `china-${name}.jpg` : `${name}.webp`);
+  const isField = name.startsWith('seg-');
+  const entry = isField ? SEG_SOURCES[name.slice(4)] : null;
+  const [segFile, segCrop] = Array.isArray(entry) ? entry : [entry, {}];
+  const srcPath = isField ? join(SEG_DIR, `${segFile}.jpg`) : join(SOURCE, `${name}.webp`);
   if (!isField) {
     await sharp(srcPath, { limitInputPixels: false })
       .resize(BG.width, BG.height, { kernel: 'lanczos3', fit: 'fill' })
@@ -454,7 +498,7 @@ async function background(name) {
     return `${name}.webp ${BG.width}×${BG.height}`;
   }
 
-  const raw = await seamlessCropSource(srcPath, FIELD_CROP);
+  const raw = await seamlessCropSource(srcPath, { ...FIELD_CROP, ...segCrop });
 
   const { data, width: w, height: h, channels } = raw;
   const pad = Math.min(BG_PAD, Math.floor(h / 4));
@@ -472,18 +516,45 @@ async function background(name) {
 
   await sharp(padded, { raw: { width: w, height: paddedH, channels } })
     .resize(BG.width, fullOutH, { kernel: 'lanczos3', fit: 'fill' })
-    .modulate(FIELD_GRADE[Number(name.slice('field-'.length))])
+    .modulate({
+      brightness: Math.max(FIELD_MIN_BRIGHTNESS, Math.min(1, FIELD_LUMA_TARGET / meanLuma(data))),
+      saturation: 0.95,
+    })
     .sharpen({ sigma: 0.6, m1: 0.4, m2: 0.2 })
     .extract({ left: 0, top: padOut, width: BG.width, height: BG.height })
-    .webp({ quality: 92, effort: 5 })
-    .toFile(join(OUT, `${name}.webp`));
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+    .then(({ data: out, info }) => {
+      closeVerticalLoop(out, info.width, info.height, info.channels);
+      return sharp(out, { raw: { width: info.width, height: info.height, channels: info.channels } })
+        .webp({ quality: 92, effort: 5 })
+        .toFile(join(OUT, `${name}.webp`));
+    });
   return `${name}.webp ${BG.width}×${BG.height}`;
+}
+
+// 接缝收尾：把最后 LOOP_BLEND 行与最前 LOOP_BLEND 行向对方渐变，回绕处两行完全相同。
+const LOOP_BLEND = 48;
+function closeVerticalLoop(buf, width, height, channels) {
+  const row = width * channels;
+  for (let k = 0; k < LOOP_BLEND; k++) {
+    const mix = 0.5 * (1 - k / LOOP_BLEND);
+    const a = k * row;
+    const b = (height - 1 - k) * row;
+    for (let i = 0; i < row; i++) {
+      const va = buf[a + i];
+      const vb = buf[b + i];
+      buf[a + i] = Math.round(va + (vb - va) * mix);
+      buf[b + i] = Math.round(vb + (va - vb) * mix);
+    }
+  }
 }
 
 await mkdir(OUT, { recursive: true });
 const bgOnly = process.argv.includes('--backgrounds');
 const done = [];
 if (!bgOnly) for (const s of SHEETS) done.push(await sheet(s));
-done.push(await background('hangar'));
-for (const f of FIELDS) done.push(await background(f));
+if (!process.argv.some((a) => a.startsWith('--only='))) done.push(await background('hangar'));
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+for (const f of FIELDS) if (!only || only.includes(f.slice(4))) done.push(await background(f));
 console.log(done.join('\n'));
