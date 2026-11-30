@@ -1,4 +1,5 @@
 import { GamepadGate, readXboxPad, nearestControl } from './gamepad-state.js';
+import { createFrameClock } from '../frame-clock.js';
 
 const listeners = new Set();
 let state = { mode: 'keyboard', context: 'menu', connected: false, name: '', notice: '', vibration: true, deadzone: 0.22, hasBack: false, backLabel: '', shoulder: '' };
@@ -108,7 +109,8 @@ function scroll(scope, delta) {
 
 export function startGamepad() {
   const gate = new GamepadGate(), abort = new AbortController();
-  let frame, identity = '', context = null, contextKey = '', lastTime = 0, isFocused = document.hasFocus(), describedAt = 0;
+  let frame, identity = '', context = null, contextKey = '', isFocused = document.hasFocus(), describedAt = 0;
+  const clock = createFrameClock({ maxCatchUpMs: 40 });
   function release() { gameplay?.release(); document.activeElement?.dispatchEvent(new CustomEvent('garden:practice-input', { detail: null })); gate.reset(); }
   function keyboard() { publish({ mode: 'keyboard' }); }
   window.addEventListener('keydown', keyboard, { capture: true, signal: abort.signal });
@@ -118,7 +120,7 @@ export function startGamepad() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); gameplay?.pause(); } }, { signal: abort.signal });
   function tick(time) {
     frame = requestAnimationFrame(tick);
-    const dt = Math.min(40, time - (lastTime || time)); lastTime = time;
+    const dt = clock.delta(time);
     let pads;
     try { pads = [...(navigator.getGamepads?.() || [])].filter(pad => pad?.connected); }
     catch { publish({ notice: '当前环境不能读取手柄，请使用桌面版或本机浏览器。' }); release(); return; }

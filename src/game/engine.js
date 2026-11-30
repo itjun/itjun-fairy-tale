@@ -35,6 +35,7 @@ import { fireLoadout, stepAdventureWave, areaAttack, attackSource } from './adve
 import { ATTACK_KEYS, attackBindings, bindAttack } from './attack-bindings.js';
 import { stepAdventureEnemies, releaseCandyChildren } from './adventure-enemies.js';
 import { createPlayer, landingDamage, rescue, revivalPoint } from './physics.js';
+import { createFrameClock } from '../frame-clock.js';
 import { balloonCeiling, beginCrawl, caveForPlayer, caveMouthAt, climbEntryAt, stepTraversal } from './traversal.js';
 import { DESERT_IMAGES, TRAVERSAL_IMAGES, TraversalViews } from './traversal-view.js';
 import { addSunlightDeck } from './oasis-light.js';
@@ -126,7 +127,8 @@ export class GardenEngine {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.requestPause(); }, options);
     this.renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); this.requestPause(); onError('画面暂时休息了，请返回花园后重新进入探险。'); }, options);
     this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(host); this.resize();
-    this.lastTime = performance.now(); this.accumulator = 0;
+    this.accumulator = 0;
+    this.clock = createFrameClock({ maxCatchUpMs: 60 });
     this.frame = requestAnimationFrame(time => this.animate(time));
     this.load();
   }
@@ -1128,7 +1130,8 @@ export class GardenEngine {
   }
   animate(time) {
     if (this.isDisposed) return;
-    const delta = Math.min((time - this.lastTime) / 1000, 0.06); this.lastTime = time;
+    this.clock ??= createFrameClock({ maxCatchUpMs: 60 });
+    const delta = Math.min(this.clock.delta(time) / 1000, 0.06);
     if (this.isReady) {
       if (!this.isPaused) {
         this.accumulator += delta;

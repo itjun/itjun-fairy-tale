@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFrameClock } from '../frame-clock.js';
 
 async function textureFor(element) {
   let image=element;
@@ -29,7 +30,7 @@ export class PaperView {
     this.quad=new THREE.PlaneGeometry();
     this.dot=new THREE.CircleGeometry(1,12);
     this.items=new Set();
-    this.lastTime=null;
+    this.clock=createFrameClock({ maxCatchUpMs: 60 });
     this.draw=this.draw.bind(this);
     this.wake=this.wake.bind(this);
     document.addEventListener('visibilitychange',this.wake);
@@ -37,7 +38,7 @@ export class PaperView {
   wake() {
     if (document.hidden) {
       cancelAnimationFrame(this.frame);
-      this.frame=0;this.lastTime=null;
+      this.frame=0;this.clock.reset();
     } else if (!this.frame && this.items.size) this.frame=requestAnimationFrame(this.draw);
   }
   remove(item) {
@@ -77,8 +78,7 @@ export class PaperView {
   }
   draw(now) {
     this.frame=0;
-    const dt=this.lastTime==null?0:Math.min(.06,(now-this.lastTime)/1000);
-    this.lastTime=now;
+    const dt=Math.min(this.clock.delta(now)/1000,.06);
     const box=this.canvas.getBoundingClientRect(), w=Math.round(box.width), h=Math.round(box.height);
     if (w && h) {
       if(w!==this.width || h!==this.height) {
@@ -104,7 +104,7 @@ export class PaperView {
       }
       this.renderer.render(this.scene,this.camera);
     }
-    if(this.items.size) this.wake(); else this.lastTime=null;
+    if(this.items.size) this.wake(); else this.clock.reset();
   }
   pose(item,rect) {
     const {art,age,kind}=item;

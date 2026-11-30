@@ -16,6 +16,7 @@ import {
   tickSnow,
 } from './engine.js';
 import { createSnowView, readQuality } from './view.js';
+import { createFrameClock } from '../frame-clock.js';
 import { SNOW_TRACKS, SnowSound } from './sound.js';
 import { SnowManual } from './Manual.jsx';
 import { SNOW_PLAYTIME_KEY, bankSession, formatPlaytime, frameSeconds, recordSession } from '../playtime.js';
@@ -435,8 +436,8 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
     let dead = false;
     let owned = null;
     let raf = 0;
-    let last = 0;
     let carry = 0;
+    const clock = createFrameClock({ maxCatchUpMs: 100 });
     let lastStill = null;
     setReady(false);
     setLoadError('');
@@ -452,11 +453,12 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
         setReady(true);
 
         const loop = (now) => {
+          if (dead) return;
           raf = requestAnimationFrame(loop);
           const g = gameRef.current;
+          const dt = clock.delta(now);
           if (pageRef.current !== 'play' || !g) {
             carry = 0;
-            last = now;
             if (g && g !== lastStill && ['pause', 'over', 'ending'].includes(pageRef.current)) {
               v.frame(g);
               lastStill = g;
@@ -464,8 +466,7 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
             return;
           }
           lastStill = null;
-          carry += Math.min(100, Math.max(0, now - (last || now)));
-          last = now;
+          carry += dt;
 
           while (carry >= FIXED_DT && pageRef.current === 'play') {
             carry -= FIXED_DT;

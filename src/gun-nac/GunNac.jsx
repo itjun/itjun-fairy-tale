@@ -18,6 +18,7 @@ import {
 } from './flight.js';
 import { createFlightView, readQuality } from './view.js';
 import { applyPose, capturePose } from './pose.js';
+import { createFrameClock } from '../frame-clock.js';
 import { FLIGHT_PLAYTIME_KEY, bankSession, formatPlaytime, frameSeconds, recordSession } from '../playtime.js';
 import { FlightSound } from './sound.js';
 import { FlightManual } from './Manual.jsx';
@@ -454,8 +455,8 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
     let dead = false,
       owned = null,
       raf = 0,
-      last = 0,
       carry = 0,
+      clock = createFrameClock({ maxCatchUpMs: 100 }),
       lastStill = null,
       // 上一步逻辑开始前各物体的位置，用于画面插值（见 pose.js）。
       prevPose = null,
@@ -481,11 +482,13 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
         if (flight.current) setFlightWidth(flight.current, viewWidth.current);
         setReady(true);
         const loop = (now) => {
+          if (dead) return;
           raf = requestAnimationFrame(loop);
           const g = flight.current;
+          // 墙钟和帧时间戳取更短的间隔。暂停时清掉结余，恢复后不会把暂停的时间补跑一遍。
+          const dt = clock.delta(now);
           if (pageRef.current !== 'flight' || !g) {
             carry = 0;
-            last = now;
             prevPose = null;
             if (g && g !== lastStill && ['pause', 'over', 'ending', 'shop'].includes(pageRef.current)) {
               v.frame(g);
@@ -494,8 +497,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
             return;
           }
           lastStill = null;
-          carry += Math.min(100, Math.max(0, now - (last || now)));
-          last = now;
+          carry += dt;
           while (carry >= 1000 / 60 && pageRef.current === 'flight') {
             carry -= 1000 / 60;
             const k = press.current,

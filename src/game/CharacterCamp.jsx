@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, GearSix } from '@phosphor-icons/react';
 import { CHARACTERS, newSurvival, takeDamage, applyWeaponTalent, bloomAtHit } from './characters.js';
 import { createPlayer, stepPlayer } from './physics.js';
+import { createFrameClock } from '../frame-clock.js';
 import { fireLoadout, stepAdventureWave, attackSource } from './adventure-combat.js';
 import { WEAPONS, UPGRADES } from './adventure.js';
 import { starterAdventure, recommendedStarter } from './starter-build.js';
@@ -21,7 +22,8 @@ function CharacterPractice({ character, build, isTrying, onError, mixer }) {
     const person = CHARACTERS[character], survival = newSurvival(character), adventure=starterAdventure(0,build);
     const floor = { id:0, x:14, y:0, width:28 }, player = createPlayer(floor), enemy = { id:1, combatVersion:2, x:14, y:0, width:1.5, height:2.5, hp:999, isDefeated:false };
     player.x = build.weapons.includes('lightblade') ? 11.5 : 8.5;
-    let isDisposed = false, frame, previous = 0, elapsed = 0, waves = [], jump = false, effect, nextDemoJump = 0, nextContact = 2;
+    let isDisposed = false, frame, elapsed = 0, waves = [], jump = false, effect, nextDemoJump = 0, nextContact = 2;
+    const clock = createFrameClock({ maxCatchUpMs: 35 });
     let view;
     try { view=new PracticeView(node,person); }
     catch { onError('试用场景暂时打不开，可以返回选角。'); return; }
@@ -42,7 +44,8 @@ function CharacterPractice({ character, build, isTrying, onError, mixer }) {
     view.load().then(() => { if (!isDisposed) frame=requestAnimationFrame(draw); })
       .catch(() => { if (!isDisposed) onError('素材还没准备好，请返回后重试。'); });
     function draw(time) {
-      const dt = previous ? Math.min((time-previous)/1000,0.035) : 0; previous = time; elapsed += dt;
+      if (isDisposed) return;
+      const dt = Math.min(clock.delta(time) / 1000, 0.035); elapsed += dt;
       survival.shieldRemaining = Math.max(0,survival.shieldRemaining-dt);
       if (isTrying && character === 'little' && elapsed >= nextDemoJump) { jump = true; nextDemoJump = player.isGrounded ? elapsed+0.48 : elapsed+2; }
       stepPlayer(player,{ direction:pad.direction || Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')), jump },[floor],dt,{minX:3,maxX:22,minY:-10}); jump=false;

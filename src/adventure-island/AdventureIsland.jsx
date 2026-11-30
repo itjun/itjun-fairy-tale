@@ -18,6 +18,7 @@ import {
 } from './engine.js';
 import { TOTAL_STAGES, themeAt } from './stages.js';
 import { createIslandView, readQuality } from './view.js';
+import { createFrameClock } from '../frame-clock.js';
 import { IslandSound } from './sound.js';
 import { IslandManual } from './Manual.jsx';
 import './adventure-island.css';
@@ -284,15 +285,16 @@ export default function AdventureIsland({ isSound, onSound, onExit, isResuming =
   // 主 60Hz 固定步长循环 + 帧间插值渲染
   useEffect(() => {
     let rafId = 0;
-    let last = performance.now();
+    let stopped = false;
     let acc = 0;
+    const clock = createFrameClock({ maxCatchUpMs: 100 });
     let hudTick = 0;
     let saveTick = 0;
 
     const frameLoop = (now) => {
+      if (stopped) return;
       rafId = requestAnimationFrame(frameLoop);
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
+      const dt = clock.delta(now) / 1000;
 
       const curPage = pageRef.current;
       const state = stateRef.current;
@@ -301,8 +303,14 @@ export default function AdventureIsland({ isSound, onSound, onExit, isResuming =
       if (curPage !== 'play' || !state) {
         if (audio) {
           audio.playTrack(desiredTrack(state, curPage));
-          if (curPage === 'title' || curPage === 'ending') audio.stepFrame();
-        }
+          if (curPage === 'title' || curPage === 'ending') {
+            acc += dt;
+            while (acc >= FIXED_DT) {
+              acc -= FIXED_DT;
+              audio.stepFrame();
+            }
+          } else acc = 0;
+        } else acc = 0;
         return;
       }
 
@@ -368,7 +376,10 @@ export default function AdventureIsland({ isSound, onSound, onExit, isResuming =
     };
 
     rafId = requestAnimationFrame(frameLoop);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // 注册 Xbox 手柄玩家（游玩中直驱，失焦或断开自动暂停并清空输入）
