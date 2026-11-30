@@ -4,6 +4,7 @@ import { PadKey } from '../input/PadKey.jsx';
 const TABS = [
   { id: 'basics', label: '体力与水果' },
   { id: 'eggs', label: '彩蛋与道具' },
+  { id: 'hazards', label: '机关与奖励关' },
   { id: 'enemies', label: '怪物与魔王' },
   { id: 'controls', label: '按键与续关' },
 ];
@@ -41,9 +42,66 @@ const BASICS_CARDS = [
     cell: 19,
     cols: 5,
     rows: 4,
-    name: '路段路标与花牌',
-    tag: '4 段检查点',
-    desc: '每关共有 4 个路段检查点，跑过路标后即使失误也会从最近的路标重新出发。冲过彩笔花牌就过关啦！',
+    name: '路标与花牌',
+    tag: '大约 20 秒一个',
+    desc: '路上每隔一小段就有一个路标，越往后的关卡越长、路标越多。失误后从最近的路标出发，已经吃掉的水果和敲开的蛋都留着，武器也还在。冲过彩笔花牌就过关啦！',
+  },
+];
+
+const HAZARD_CARDS = [
+  {
+    atlas: 'hazards',
+    cell: 0,
+    cols: 5,
+    rows: 4,
+    name: '木筏与荷叶',
+    tag: '海滩 · 飞瀑',
+    desc: '木筏在两岸之间来回漂，靠岸时停一会儿，等它漂过来再站上去。踩着滑板停不下来时，木筏会赶回岸边接你。荷叶和浮木会上下摇晃，看准时机再跳。',
+  },
+  {
+    atlas: 'hazards',
+    cell: 3,
+    cols: 5,
+    rows: 4,
+    name: '落石·椰子·冰柱',
+    tag: '先摇晃再落下',
+    desc: '头顶的石头、椰子和冰柱在你靠近时会先摇一摇，地上出现影子后才落下。快跑过去，或者扔圆月弯刀把它打碎！',
+  },
+  {
+    atlas: 'hazards',
+    cell: 1,
+    cols: 5,
+    rows: 4,
+    name: '会塌的石板与碎冰',
+    tag: '站稳就快走',
+    desc: '有裂纹的石板、碎冰和吊桥木板，踩上去会抖动，一会儿就掉下去。别停留，一口气跑过去；过一阵它会重新长回来。',
+  },
+  {
+    atlas: 'hazards',
+    cell: 8,
+    cols: 5,
+    rows: 4,
+    name: '喷火口与瀑布',
+    tag: '看烟再走',
+    desc: '火山地面的喷火口冒烟就是快要喷火了，等火柱收回再通过。瀑布冲下来时会把你往回推，水流停下再跳。',
+  },
+  {
+    atlas: 'hazards',
+    cell: 16,
+    cols: 5,
+    rows: 4,
+    name: '升降台与冰滑坡',
+    tag: '火山 · 冰原 · 云崖',
+    desc: '熔岩升降台、移动浮云和树干会带着你一起移动。冰原的滑坡一路往下，站稳了再跳到下一块。',
+  },
+  {
+    atlas: 'hazards',
+    cell: 18,
+    cols: 5,
+    rows: 4,
+    name: '云端奖励关',
+    tag: '找找闪光的地方',
+    desc: '有的关卡在平地上方藏着一颗看不见的蛋，旁边会闪闪发光。跳起来顶出它、敲开拿到彩虹，就能飞上云端！奖励关没有怪也不耗体力，走到彩虹门就回到原来的路上。',
   },
 ];
 
@@ -111,8 +169,8 @@ const ENEMY_CARDS = [
     cols: 4,
     rows: 4,
     name: '八大变脸大魔王',
-    tag: '每区第 4 关',
-    desc: '8 个区域各有 4 小关，共 32 关。每区第 4 关终点是换头大魔王，举手发光就是预告发射火球，跳起躲开并反击吧！',
+    tag: '每关终点',
+    desc: '8 座海岛各是一整条长长的大关，路上会穿过四种地貌。每关终点都有一位换头大魔王，每位都有自己的招式：抛火球、落晶石、滑冰锥、喷火柱、劈落雷、跳起来踩地。出招前地上会先出现落点记号，躲开再反击吧！',
   },
   {
     atlas: 'items',
@@ -121,9 +179,11 @@ const ENEMY_CARDS = [
     rows: 4,
     name: '1UP 与无限续关',
     tag: '每轮 5 条命',
-    desc: '每次出发有 5 条命，拿到 1UP 或达到分数里程碑会再加命。命用完也能从本关继续，不怕卡关！',
+    desc: '每次出发有 5 条命，拿到 1UP 或达到分数里程碑会再加命。命用完也能从最后经过的路标继续，不怕卡关！',
   },
 ];
+
+const CARDS_BY_TAB = { basics: BASICS_CARDS, eggs: EGGS_CARDS, hazards: HAZARD_CARDS, enemies: ENEMY_CARDS };
 
 function SpriteThumb({ atlas, cell, cols, rows }) {
   const col = cell % cols;
@@ -151,7 +211,7 @@ export function IslandManual({ isPadUi, onClose }) {
     tabListRef.current?.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
   }, []);
 
-  const cards = tab === 'basics' ? BASICS_CARDS : tab === 'eggs' ? EGGS_CARDS : tab === 'enemies' ? ENEMY_CARDS : null;
+  const cards = CARDS_BY_TAB[tab] ?? null;
 
   return (
     <section className="ai-manual" aria-label="冒险岛游戏说明书">

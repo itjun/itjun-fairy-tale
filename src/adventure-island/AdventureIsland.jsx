@@ -16,6 +16,7 @@ import {
   newIslandGame,
   tickIsland,
 } from './engine.js';
+import { TOTAL_STAGES, themeAt } from './stages.js';
 import { createIslandView, readQuality } from './view.js';
 import { IslandSound } from './sound.js';
 import { IslandManual } from './Manual.jsx';
@@ -91,7 +92,7 @@ function BossBar({ boss }) {
   );
 }
 
-export default function AdventureIsland({ isSound, onSound, onExit }) {
+export default function AdventureIsland({ isSound, onSound, onExit, isResuming = false }) {
   const { isPadUi } = useGamepad();
   const [saved, setSaved] = useState(() => readSaved());
   const [heroChoice, setHeroChoice] = useState(() => readSaved()?.hero || 'sister');
@@ -125,6 +126,11 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
     }
   }
 
+  // 奖励关在主线终点之外，按回去的入口算地貌
+  function playerTheme(state) {
+    return themeAt(state.stage, state.inBonus ? state.inBonus.returnX : state.player.x);
+  }
+
   function syncHud(state) {
     if (!state) return;
     setHud({
@@ -135,8 +141,12 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
       vitality: state.vitality,
       code: state.stage.code,
       areaName: state.stage.areaName,
-      themeName: state.stage.theme.name,
+      themeName: playerTheme(state).name,
+      section: state.sectionIndex + 1,
+      sectionTotal: state.stage.sections.length,
       checkpoint: state.checkpointIndex + 1,
+      checkpointTotal: state.stage.checkpoints.length,
+      inBonus: Boolean(state.inBonus),
       weapon: state.player.weapon,
       skateboard: state.player.skateboard,
       fairyTimer: state.player.fairyTimer,
@@ -157,7 +167,7 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
     if (state.phase === 'miss') return 'miss';
     if (state.player.fairyTimer > 0) return 'invincible';
     if (state.boss && !state.boss.defeated) return 'boss';
-    return state.stage.theme.music || 'island';
+    return playerTheme(state).music || 'island';
   }
 
   function startNewRun(chosenHero = heroChoice) {
@@ -241,6 +251,15 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
   useEffect(() => {
     soundRef.current?.setEnabled(isSound);
   }, [isSound]);
+
+  const didAutoResume = useRef(false);
+  useEffect(() => {
+    if (!isResuming || didAutoResume.current) return;
+    const existing = readSaved();
+    if (!existing || existing.phase === 'ending') return;
+    didAutoResume.current = true;
+    resumeSavedRun();
+  }, [isResuming]);
 
   // 初始化 Three.js 高清舞台
   useEffect(() => {
@@ -554,9 +573,9 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
             </div>
 
             <div className="ai-stage-pill">
-              <strong>第 {hud?.code ?? '1-1'} 关</strong>
-              <small>{hud?.areaName ?? '1区 · 椰风海滩'}</small>
-              <small>路段 {hud?.checkpoint ?? 1} / 4</small>
+              <strong>第 {hud?.code ?? '1'} 关 · {hud?.areaName ?? '椰风海滩'}</strong>
+              <small>{hud ? `地貌 ${hud.section}/${hud.sectionTotal} · ${hud.themeName}` : '地貌 1/4 · 椰林丛林'}</small>
+              <small>{hud?.inBonus ? '云端奖励关' : `路标 ${hud?.checkpoint ?? 1} / ${hud?.checkpointTotal ?? 1}`}</small>
             </div>
 
             <div className="ai-rail-card ai-rail-hints">
@@ -596,7 +615,7 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
               <span className="ai-eyebrow">东海海岛 · FC 经典彩笔版</span>
               <h1>冒险岛</h1>
               <p className="ai-subtitle">
-                8 大海岛 32 小关！一路吃水果补体力、踩彩笔滑板冲刺、扔圆月弯刀打败变脸大魔王。
+                {TOTAL_STAGES} 座海岛，每座都是一整条长长的大关！一路穿过四种地貌，乘木筏、躲落石、踩云梯，找出藏在路上的云端奖励关，扔圆月弯刀打败关底的变脸大魔王。
               </p>
 
               <div className="ai-hero-picker" role="group" aria-label="选择主人公">
@@ -626,7 +645,7 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
                 <span>最高分：{String(readRecord()).padStart(7, '0')}</span>
                 {hasSavedRun && (
                   <span>
-                    已保存：第 {saved.stage.code} 关（{HEROES[saved.hero]?.name || '姐姐'} · {saved.lives} 命）
+                    已保存：第 {saved.stage.code} 关 {saved.stage.areaName} 路标 {saved.checkpointIndex + 1}（{HEROES[saved.hero]?.name || '姐姐'} · {saved.lives} 命）
                   </span>
                 )}
               </div>
@@ -634,7 +653,7 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
               <div className="ai-actions">
                 {hasSavedRun && (
                   <button type="button" className="ai-btn ai-btn-primary" onClick={resumeSavedRun}>
-                    <Play size={20} weight="fill" />继续冒险（{saved.stage.code}）
+                    <Play size={20} weight="fill" />继续冒险（第 {saved.stage.code} 关）
                   </button>
                 )}
                 <button
@@ -661,7 +680,7 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
           <div className="ai-overlay">
             <section className="ai-panel" aria-label="游戏已暂停">
               <span className="ai-eyebrow">休息一下 · 进度已自动保存</span>
-              <h2>第 {hud?.code ?? '1-1'} 关 · {hud?.areaName}</h2>
+              <h2>第 {hud?.code ?? '1'} 关 · {hud?.areaName} · {hud?.themeName}</h2>
               <div className="ai-stats-strip">
                 <span>主角：{activeHero.label}</span>
                 <span>得分：{hud?.score ?? 0}</span>
@@ -681,7 +700,7 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
                   {isSound ? '声音：开' : '声音：关'}
                 </button>
                 <button type="button" className="ai-btn ai-btn-quiet" onClick={() => startNewRun(heroChoice)}>
-                  重新从 1-1 开始
+                  重新从第 1 关开始
                 </button>
                 <button type="button" className="ai-btn ai-btn-quiet" onClick={exitToWorld}>
                   回世界地图
@@ -705,11 +724,11 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
               <span className="ai-eyebrow">休息一下再出发</span>
               <h2>这一轮的 5 条命用完啦</h2>
               <p className="ai-subtitle">
-                你已经闯到了第 {hud?.code ?? '1-1'} 关，拿到 {hud?.score ?? 0} 分！可以从这一关继续，再领 5 条命。
+                你已经闯到了第 {hud?.code ?? '1'} 关的第 {hud?.checkpoint ?? 1} 个路标，拿到 {hud?.score ?? 0} 分！可以从这个路标继续，再领 5 条命。
               </p>
               <div className="ai-actions">
                 <button type="button" className="ai-btn ai-btn-primary" onClick={continueFromGameOver}>
-                  从第 {hud?.code ?? '1-1'} 关继续（+5 命）
+                  从第 {hud?.code ?? '1'} 关路标 {hud?.checkpoint ?? 1} 继续（+5 命）
                 </button>
                 <button type="button" className="ai-btn" onClick={() => setPage('title')}>
                   回标题换角色
@@ -722,11 +741,11 @@ export default function AdventureIsland({ isSound, onSound, onExit }) {
           </div>
         )}
 
-        {/* 8-4 通关彩虹海滩大结局 */}
+        {/* 第 8 关通关彩虹海滩大结局 */}
         {page === 'ending' && (
           <div className="ai-overlay is-ending">
             <section className="ai-panel" aria-label="通关庆祝结局">
-              <span className="ai-eyebrow">全部 32 关大通关！</span>
+              <span className="ai-eyebrow">全部 {TOTAL_STAGES} 座海岛大通关！</span>
               <h1>{activeHero.name}救出了海岛小伙伴！</h1>
               <p className="ai-subtitle">
                 8 位变脸大魔王都被彩笔圆月弯刀和火球打跑啦！海滩上升起大彩虹，大家一起开水果派对吧！

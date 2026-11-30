@@ -1,43 +1,46 @@
-// FC 初代《冒险岛 1》32 关（8 大世界 × 4 小关）确定性关卡生成器。
-// 逻辑视口 256×240，y 轴向下，标准平地顶面 y = 204。
+// FC 初代《冒险岛 1》8 座海岛，每岛一整条长长的大关：4 段地貌按 stageScripts 的段落脚本首尾相接，
+// 关底是换头大魔王。段落内部的细节由按关卡编号固定的随机数决定，同一关每次进入都是同一张图。
 
-export const VIEW_W = 256;
-export const VIEW_H = 240;
-export const GROUND_Y = 204;
-export const TILE_SIZE = 16;
+import { GROUND_Y, MAX_GAP, MAX_RISE, TILE_SIZE, VIEW_H, VIEW_W } from './geometry.js';
+import { SEGMENTS, createBuilder, runSegment, runStart } from './segments.js';
+import { STAGE_SCRIPTS, targetLength } from './stageScripts.js';
+
+export { GROUND_Y, TILE_SIZE, VIEW_H, VIEW_W };
 
 export const THEMES = Object.freeze([
-  { id: 1, name: '椰林丛林', bg: 'bg-1.webp', music: 'island', slippery: false, accent: '#5ad462' },
-  { id: 2, name: '钟乳洞窟', bg: 'bg-2.webp', music: 'cave', slippery: false, accent: '#7f84b8' },
-  { id: 3, name: '碧海云崖', bg: 'bg-3.webp', music: 'island', slippery: false, accent: '#58c474' },
-  { id: 4, name: '夕阳图腾', bg: 'bg-4.webp', music: 'island', slippery: false, accent: '#e8a846' },
-  { id: 5, name: '翡翠飞瀑', bg: 'bg-5.webp', music: 'island', slippery: false, accent: '#4eb88a' },
-  { id: 6, name: '星夜密林', bg: 'bg-6.webp', music: 'cave', slippery: false, accent: '#3c8c84' },
-  { id: 7, name: '极光冰原', bg: 'bg-7.webp', music: 'ice', slippery: true, accent: '#9cd8ff' },
-  { id: 8, name: '火山要塞', bg: 'bg-8.webp', music: 'cave', slippery: false, accent: '#ff7a48' },
+  { id: 1, name: '椰林丛林', music: 'island', slippery: false, accent: '#5ad462' },
+  { id: 2, name: '钟乳洞窟', music: 'cave', slippery: false, accent: '#7f84b8' },
+  { id: 3, name: '碧海云崖', music: 'island', slippery: false, accent: '#58c474' },
+  { id: 4, name: '夕阳图腾', music: 'island', slippery: false, accent: '#e8a846' },
+  { id: 5, name: '翡翠飞瀑', music: 'island', slippery: false, accent: '#4eb88a' },
+  { id: 6, name: '星夜密林', music: 'cave', slippery: false, accent: '#3c8c84' },
+  { id: 7, name: '极光冰原', music: 'ice', slippery: true, accent: '#9cd8ff' },
+  { id: 8, name: '火山要塞', music: 'cave', slippery: false, accent: '#ff7a48' },
 ]);
+
+export const BONUS_THEME_ID = 9;
 
 export const AREA_NAMES = Object.freeze([
-  '1区 · 椰风海滩',
-  '2区 · 珊瑚栈桥',
-  '3区 · 水晶洞窟',
-  '4区 · 极光冰崖',
-  '5区 · 火山峡谷',
-  '6区 · 彩虹云海',
-  '7区 · 暗夜遗迹',
-  '8区 · 魔王赤岛',
+  '椰风海滩',
+  '珊瑚栈桥',
+  '水晶洞窟',
+  '极光冰崖',
+  '火山峡谷',
+  '彩虹云海',
+  '暗夜遗迹',
+  '魔王赤岛',
 ]);
 
-// 8 大区域 × 4 小关的地貌排布：同大区 4 小关背景互不重复，且任意相邻两关都不重复（还原 FC 初代每关换景节奏）
+// 每座岛 4 段地貌的排布：每座岛首段地貌与关名一致（8 关覆盖 8 种开场），同岛 4 段互不重复，相邻两段（含跨岛）也不重复
 const AREA_THEME_MATRIX = [
-  [1, 2, 3, 4], // Area 1: 1-1 椰林丛林 → 1-2 钟乳洞窟 → 1-3 碧海云崖 → 1-4 夕阳图腾
-  [5, 6, 3, 4], // Area 2: 翡翠飞瀑 → 星夜密林 → 碧海云崖 → 夕阳图腾
-  [1, 7, 2, 8], // Area 3: 椰林丛林 → 极光冰原 → 钟乳洞窟 → 火山要塞
-  [5, 6, 7, 4], // Area 4: 翡翠飞瀑 → 星夜密林 → 极光冰原 → 夕阳图腾
-  [3, 2, 6, 8], // Area 5: 碧海云崖 → 钟乳洞窟 → 星夜密林 → 火山要塞
-  [1, 5, 7, 4], // Area 6: 椰林丛林 → 翡翠飞瀑 → 极光冰原 → 夕阳图腾
-  [6, 2, 3, 8], // Area 7: 星夜密林 → 钟乳洞窟 → 碧海云崖 → 火山要塞
-  [7, 5, 6, 8], // Area 8: 极光冰原 → 翡翠飞瀑 → 星夜密林 → 火山要塞
+  [1, 2, 3, 4], // 1 椰风海滩：椰林丛林开场
+  [5, 6, 3, 4], // 2 珊瑚栈桥：翡翠飞瀑开场
+  [2, 1, 7, 8], // 3 水晶洞窟：钟乳洞窟开场
+  [7, 5, 6, 4], // 4 极光冰崖：极光冰原开场
+  [8, 3, 2, 6], // 5 火山峡谷：火山要塞开场
+  [3, 1, 5, 4], // 6 彩虹云海：碧海云崖开场
+  [6, 2, 3, 8], // 7 暗夜遗迹：星夜密林开场
+  [4, 7, 5, 8], // 8 魔王赤岛：夕阳图腾赤红开场 → 火山要塞终战
 ];
 
 function makeRng(seed) {
@@ -48,338 +51,216 @@ function makeRng(seed) {
   };
 }
 
-export const TOTAL_STAGES = 32;
+export const TOTAL_STAGES = 8;
+export const SECTIONS_PER_STAGE = 4;
+export const CHECKPOINT_SPACING = 1300;
 
 export function getStageMeta(stageIndex) {
   const idx = Math.max(0, Math.min(TOTAL_STAGES - 1, stageIndex | 0));
-  const area = Math.floor(idx / 4) + 1;
-  const round = (idx % 4) + 1;
-  const themeId = AREA_THEME_MATRIX[area - 1][round - 1];
-  const theme = THEMES[themeId - 1];
+  const area = idx + 1;
+  const themeId = AREA_THEME_MATRIX[idx][0];
   return {
     index: idx,
     area,
-    round,
-    code: `${area}-${round}`,
-    areaName: AREA_NAMES[area - 1],
+    code: String(area),
+    areaName: AREA_NAMES[idx],
     themeId,
-    theme,
-    isBossStage: round === 4,
-    isSlippery: theme.slippery,
+    theme: THEMES[themeId - 1],
   };
 }
 
-const FRUIT_KINDS = ['banana', 'apple', 'pineapple', 'watermelon', 'melon'];
+// 某个横坐标所在的地貌段；奖励关和终点之外按最近一段算
+export function sectionAt(stage, x) {
+  const list = stage.sections;
+  let sec = list[0];
+  for (const s of list) {
+    if (x >= s.x0) sec = s;
+  }
+  return sec;
+}
 
-function enemyPoolFor(area, themeId) {
-  const base = ['snail', 'snake'];
-  if (area >= 1) base.push('crow', 'fire');
-  if (area >= 2 || themeId === 3 || themeId === 5) base.push('frog', 'fish', 'octopus');
-  if (area >= 3 || themeId === 2 || themeId === 6) base.push('spider', 'bat');
-  if (area >= 4 || themeId === 7) base.push('boulder');
-  if (area >= 5 || themeId === 8) base.push('skull');
-  return base;
+export function themeAt(stage, x) {
+  return THEMES[sectionAt(stage, x).themeId - 1];
+}
+
+function themeSegmentNames(themeId) {
+  return Object.entries(SEGMENTS)
+    .filter(([, seg]) => seg.theme === themeId)
+    .map(([name]) => name);
+}
+
+// 云端奖励关：一个个排在主线终点右侧很远处，进出都由引擎瞬移，掉下去直接回主线
+function buildBonusRoom(b, fromX, entryX, entryY) {
+  const x0 = Math.ceil(fromX / 16) * 16;
+  const padY = GROUND_Y - 10;
+  const zone = (x, w, y) => {
+    b.segments.push({ x, w, y, kind: 'ground', zone: 'bonus' });
+  };
+  zone(x0, 140, padY);
+  b.fruitLine(x0 + 30, x0 + 120, padY - 26, 4);
+  let cx = x0 + 170;
+  const rise = [16, 32, 48, 64, 48, 32];
+  rise.forEach((dy, i) => {
+    b.platform({ x: cx, y: padY - dy, w: 44, kind: 'cloud' });
+    b.fruitArc(cx - 6, cx + 50, padY - dy - 22, 14, 3);
+    if (i === 3) b.fruit(cx + 22, padY - dy - 70, 'milk');
+    cx += 64;
+  });
+  zone(cx, 170, padY);
+  b.spring(cx + 50, padY);
+  const hy = padY - 92;
+  for (let i = 0; i < 3; i++) {
+    b.platform({ x: cx + 80 + i * 62, y: hy, w: 46, kind: 'cloud' });
+    b.fruitLine(cx + 86 + i * 62, cx + 120 + i * 62, hy - 20, 2);
+  }
+  b.fruitArc(cx + 20, cx + 150, padY - 30, 30, 6);
+  cx += 170 + 40;
+  [24, 40, 24, 8].forEach((dy) => {
+    b.platform({ x: cx, y: padY - dy, w: 44, kind: 'cloud', moving: true, axis: 'y', range: 6, speed: 0.04, phase: cx * 0.01 });
+    b.fruitArc(cx - 4, cx + 48, padY - dy - 22, 12, 3);
+    cx += 66;
+  });
+  zone(cx, 220, padY);
+  b.pot(cx + 70, padY);
+  b.fruitLine(cx + 30, cx + 150, padY - 26, 4);
+  const exitX = cx + 180;
+  return {
+    x0,
+    x1: cx + 220,
+    exitX,
+    startX: x0 + 30,
+    startY: padY,
+    returnX: entryX + 36,
+    returnY: entryY,
+  };
+}
+
+function pickCheckpoints(b, limitX) {
+  const blockers = [
+    ...b.enemies.map((e) => e.baseX),
+    ...b.hazards.map((h) => h.x),
+    ...b.rocks.map((r) => r.x),
+  ];
+  // 滚石从发射口往左滚很远，整段坡道都不能放路标
+  const chutes = b.hazards.filter((h) => h.type === 'boulderGen').map((h) => [h.x - 300, h.x + 40]);
+  // 木筏出发岸边缘留出足够起跑和观望空间，不紧贴水岸放路标
+  const raftDocks = b.platforms.filter((pl) => pl.kind === 'raft').map((pl) => pl.startX);
+  const clear = (x) =>
+    blockers.every((bx) => Math.abs(bx - x) > 72) &&
+    chutes.every(([a, z]) => x < a || x > z) &&
+    raftDocks.every((rx) => x < rx - 48 || x > rx + 24);
+  const spots = [
+    ...b.safe,
+    ...b.segments.filter((g) => !g.zone).map((g) => ({ x0: g.x, x1: g.x + g.w, y: g.y })),
+  ].filter((s) => s.x1 <= limitX);
+  const cps = [{ index: 1, x: 32, y: GROUND_Y }];
+  for (;;) {
+    const last = cps[cps.length - 1];
+    const target = last.x + CHECKPOINT_SPACING;
+    if (target > limitX - 400) break;
+    let best = null;
+    for (const maxStep of [1800, 2600, 4000]) {
+      let bestD = Infinity;
+      for (const s of spots) {
+        for (let x = s.x0 + 24; x <= s.x1 - 24; x += 8) {
+          if (x - last.x < 700 || x - last.x > maxStep || !clear(x)) continue;
+          const d = Math.abs(x - target);
+          if (d < bestD) {
+            bestD = d;
+            best = { x, y: s.y };
+          }
+        }
+      }
+      if (best) break;
+    }
+    if (!best) break;
+    cps.push({ index: cps.length + 1, x: best.x, y: best.y });
+  }
+  return cps;
 }
 
 /**
- * 构建指定关卡（0..31）的完整确定性地形、水果、彩蛋、机关、敌人和检查点。
- * 所有跳跃缺口宽度严格控制在 <= 48 逻辑像素以内，保证无滑板单人也能稳定通过。
+ * 构建第 stageIndex 座岛（0..7）的整条大关：4 段地貌依次相接，每段沿用原小关的段落脚本和长度，
+ * 关底是魔王舞台；另有各段隐藏蛋通往的云端奖励关。
  */
 export function buildStage(stageIndex) {
   const meta = getStageMeta(stageIndex);
-  const { area, round, themeId, isBossStage } = meta;
-  const rng = makeRng(19860912 + stageIndex * 7919);
+  const { area } = meta;
+  const rng = makeRng(19860912 + meta.index * 7919);
+  const b = createBuilder({ stageIndex: meta.index, area, rng });
+  const endWidth = 290;
+  const sections = [];
 
-  // 关卡长度随区域温和递进，保持紧凑爽快的 FC 闯关节奏
-  const segmentCount = 10 + Math.min(6, Math.floor(area * 0.75) + (round - 1));
-  const segments = [];
-  const platforms = [];
-  const springs = [];
-  const fruits = [];
-  const eggs = [];
-  const rocks = [];
-  const enemies = [];
-  const pots = [];
+  AREA_THEME_MATRIX[meta.index].forEach((themeId, s) => {
+    const sectionIndex = meta.index * SECTIONS_PER_STAGE + s;
+    const x0 = b.x;
+    const usedFrom = b.used.length;
+    b.setSection(sectionIndex, themeId);
+    if (s === 0) runStart(b);
+    for (const name of STAGE_SCRIPTS[sectionIndex]) runSegment(b, name);
 
-  let cursorX = 0;
-  let idSeq = 1;
-  const nextId = (prefix) => `${prefix}-${stageIndex}-${idSeq++}`;
-
-  // 起点安全平地（保证开局从容起跑，并放置第 1 颗必出彩蛋与少量指引水果）
-  const startW = 240;
-  segments.push({ x: 0, w: startW, y: GROUND_Y, kind: 'ground' });
-  eggs.push({
-    id: nextId('egg'),
-    x: 138,
-    y: GROUND_Y - 16,
-    kind: 'white',
-    reward: 'axe',
-    hidden: false,
-    hits: 0,
-    opened: false,
+    // 不够本段目标长度时用本地貌段落和歇脚段交替补足，最后用一段刚好长度的平地收尾
+    const last = s === SECTIONS_PER_STAGE - 1;
+    const contentTarget = x0 + targetLength(sectionIndex) - (last ? endWidth : 0);
+    const fillers = themeSegmentNames(themeId);
+    let k = 0;
+    while (contentTarget - b.x > 560) {
+      runSegment(b, k % 2 === 0 ? 'rest' : fillers[Math.floor(k / 2) % fillers.length]);
+      k++;
+    }
+    if (contentTarget - b.x > 0) {
+      const w = Math.max(80, contentTarget - b.x);
+      const fx = b.flat(w);
+      b.fruitLine(fx + 30, fx + w - 30, b.y - 26, Math.max(1, Math.round(w / 120)));
+      b.decorRun(fx, fx + w, b.y);
+    }
+    sections.push({ index: s, sectionIndex, themeId, x0, x1: b.x, plan: b.used.slice(usedFrom).map((u) => u.name) });
   });
-  fruits.push(
-    { id: nextId('fr'), x: 98, y: GROUND_Y - 22, kind: 'banana', collected: false },
-  );
-  cursorX = startW;
 
-  const pool = enemyPoolFor(area, themeId);
-  let whiteEggCount = 1;
-  let placedSkate = false;
-  let placedFairy = false;
-  let placedBee = false;
-
-  for (let i = 0; i < segmentCount; i++) {
-    const progress = (i + 1) / segmentCount;
-    // 是否插入深渊缺口（保证缺口 <= 44 像素，平跳或小助跑即可越过）
-    const makeGap = i > 0 && rng() < 0.36 + area * 0.03;
-    if (makeGap) {
-      const gapW = Math.round(28 + rng() * Math.min(16, 8 + area));
-      // 缺口上方放 1 颗高点指引水果（大缺口至多 1 颗，保持画面清爽）
-      const midX = cursorX + gapW * 0.5;
-      if (rng() < 0.72) {
-        const fruitKind = FRUIT_KINDS[Math.floor(rng() * FRUIT_KINDS.length)];
-        fruits.push(
-          { id: nextId('fr'), x: midX, y: GROUND_Y - 48, kind: fruitKind, collected: false },
-        );
-      }
-      // 某些碧海云崖/瀑布/冰原缺口在下方出现跃鱼或上方加移动云
-      if ((themeId === 3 || themeId === 5 || themeId === 7) && rng() < 0.5) {
-        enemies.push({
-          id: nextId('en'),
-          type: 'fish',
-          x: midX,
-          y: VIEW_H + 14,
-          baseX: midX,
-          baseY: VIEW_H + 14,
-          vx: 0,
-          vy: -4.2,
-          dir: -1,
-          hp: 1,
-          alive: true,
-          timer: Math.floor(rng() * 60),
-        });
-      }
-      if (gapW >= 38 || rng() < 0.35) {
-        platforms.push({
-          id: nextId('pl'),
-          x: midX - 18,
-          y: GROUND_Y - 24,
-          w: 36,
-          moving: rng() < 0.55,
-          axis: rng() < 0.5 ? 'x' : 'y',
-          range: 18,
-          speed: 0.03 + area * 0.002,
-          phase: rng() * Math.PI * 2,
-          baseX: midX - 18,
-          baseY: GROUND_Y - 24,
-          kind: 'cloud',
-        });
-      }
-      cursorX += gapW;
-    }
-
-    const segW = Math.round(136 + rng() * 96);
-    // 地势轻度起伏（176..204），相邻落差不超过 20 像素，轻松可跳上
-    const prevY = segments[segments.length - 1].y;
-    let segY = GROUND_Y;
-    if (i > 0 && i < segmentCount - 1 && rng() < 0.42) {
-      const target = rng() < 0.5 ? GROUND_Y - 16 : GROUND_Y - 28;
-      segY = Math.max(176, Math.min(GROUND_Y, prevY + Math.max(-16, Math.min(16, target - prevY))));
-    }
-    segments.push({ x: cursorX, w: segW, y: segY, kind: 'ground' });
-
-    // 高空辅助平台 + 弹簧垫
-    if (segW >= 150 && rng() < 0.48) {
-      const pw = 56;
-      const px = cursorX + Math.round((segW - pw) * 0.5);
-      const py = segY - 46;
-      platforms.push({
-        id: nextId('pl'),
-        x: px,
-        y: py,
-        w: pw,
-        moving: false,
-        axis: 'x',
-        range: 0,
-        speed: 0,
-        phase: 0,
-        baseX: px,
-        baseY: py,
-        kind: themeId === 3 || themeId === 7 ? 'cloud' : 'ledge',
-      });
-      // 高台放置 1 颗奖励水果，避免满屏堆砌
-      fruits.push(
-        { id: nextId('fr'), x: px + Math.round(pw * 0.5), y: py - 18, kind: FRUIT_KINDS[(i + 1) % FRUIT_KINDS.length], collected: false },
-      );
-      if (rng() < 0.45) {
-        springs.push({ id: nextId('sp'), x: Math.max(cursorX + 20, px - 22), y: segY - 14, bounceTimer: 0 });
-      }
-    } else if (rng() < 0.45) {
-      // 平地间隔点缀单颗水果（避开中段彩蛋与靠右怪物位置，保持画面疏密有致）
-      fruits.push({
-        id: nextId('fr'),
-        x: cursorX + 30,
-        y: segY - 26,
-        kind: FRUIT_KINDS[i % FRUIT_KINDS.length],
-        collected: false,
-      });
-    }
-
-    // 绊脚大石头（FC《冒险岛》标志性障碍）
-    if (rng() < 0.45 && segW >= 140) {
-      rocks.push({
-        id: nextId('rk'),
-        x: cursorX + Math.round(segW * 0.34),
-        y: segY - 12,
-        breakable: rng() < 0.55,
-        alive: true,
-      });
-    }
-
-    // 彩蛋放置（白蛋给石斧/火球/滑板/妖精/牛奶/红辣椒/1UP/蜜蜂；偶有紫蛋藏坏茄子）
-    if (i === 2 || i === 5 || i === 8 || (i === 11 && segmentCount > 11)) {
-      let reward = 'fireball';
-      if (!placedSkate && i >= 2) {
-        reward = 'skateboard';
-        placedSkate = true;
-      } else if (whiteEggCount === 2) {
-        reward = 'fireball';
-      } else if (!placedFairy && i >= 5 && rng() < 0.65) {
-        reward = 'fairy';
-        placedFairy = true;
-      } else if (rng() < 0.3) {
-        reward = 'milk';
-      } else if (rng() < 0.25) {
-        reward = 'one_up';
-      } else {
-        reward = 'pepper';
-      }
-      whiteEggCount++;
-      eggs.push({
-        id: nextId('egg'),
-        x: cursorX + Math.round(segW * 0.52),
-        y: segY - 16,
-        kind: 'white',
-        reward,
-        hidden: i === 8 && rng() < 0.5,
-        hits: 0,
-        opened: false,
-      });
-    } else if (i === 4 && area >= 2 && rng() < 0.5) {
-      // 经典紫色斑点蛋（内含坏茄子，可跳过不敲）
-      eggs.push({
-        id: nextId('egg'),
-        x: cursorX + Math.round(segW * 0.6),
-        y: segY - 16,
-        kind: 'purple',
-        reward: 'eggplant',
-        hidden: false,
-        hits: 0,
-        opened: false,
-      });
-    }
-
-    // 经典隐藏哈德森蜜蜂徽章（每区域第 1 关后半段可跳顶显形）
-    if (!placedBee && round === 1 && i === Math.floor(segmentCount * 0.65)) {
-      placedBee = true;
-      eggs.push({
-        id: nextId('egg'),
-        x: cursorX + Math.round(segW * 0.5),
-        y: segY - 46,
-        kind: 'white',
-        reward: 'bee',
-        hidden: true,
-        hits: 0,
-        opened: false,
-      });
-    }
-
-    // 经典隐藏花盆彩蛋（碰触或踩踏奖励高分与满体力水果雨）
-    if (i === Math.floor(segmentCount * 0.72) && round !== 4) {
-      pots.push({
-        id: nextId('pot'),
-        x: cursorX + Math.round(segW * 0.72),
-        y: segY - 16,
-        triggered: false,
-      });
-    }
-
-    // 敌人放置（按区域递增，保证留足安全落脚点）
-    const maxEnemiesHere = area >= 4 ? 2 : 1;
-    const countHere = rng() < 0.8 ? (segW >= 190 ? maxEnemiesHere : 1) : 0;
-    for (let e = 0; e < countHere; e++) {
-      const type = pool[Math.floor(rng() * pool.length)];
-      const ex = cursorX + Math.round(segW * (countHere === 1 ? 0.68 : 0.45 + e * 0.36));
-      let ey = segY - 14;
-      if (type === 'crow' || type === 'bat') ey = segY - 40 - Math.round(rng() * 18);
-      else if (type === 'spider') ey = segY - 52;
-      else if (type === 'fish') ey = VIEW_H + 14;
-      enemies.push({
-        id: nextId('en'),
-        type,
-        x: ex,
-        y: ey,
-        baseX: ex,
-        baseY: ey,
-        vx: type === 'boulder' || type === 'skull' ? -1.35 : type === 'snail' ? -0.32 : -0.65,
-        vy: 0,
-        dir: -1,
-        hp: type === 'boulder' ? 2 : 1,
-        alive: true,
-        timer: Math.floor(rng() * 90),
-      });
-    }
-
-    // 每隔约 3 段放一瓶牛奶，确保体力槽友好可续航
-    if (progress > 0.45 && progress < 0.6 && i === Math.floor(segmentCount * 0.5)) {
-      fruits.push({
-        id: nextId('fr'),
-        x: cursorX + Math.round(segW * 0.8),
-        y: segY - 22,
-        kind: 'milk',
-        collected: false,
-      });
-    }
-
-    cursorX += segW;
+  // 关底：带高低台的魔王舞台
+  b.y = GROUND_Y;
+  const endStartX = b.x;
+  b.ground(endStartX, endWidth, GROUND_Y);
+  b.x += endWidth;
+  const goalX = endStartX + 40;
+  const bossArenaX = endStartX + 16;
+  if (area >= 2) {
+    b.platform({ x: bossArenaX + 52, y: GROUND_Y - 44, w: 48, kind: 'ledge', arena: true });
+    b.platform({ x: bossArenaX + 132, y: GROUND_Y - 44, w: 48, kind: 'ledge', arena: true });
   }
+  const length = b.x;
+  sections[sections.length - 1].x1 = length;
 
-  // 终点区域：普通关为彩笔终点花牌区，第 4 小关为平坦宽阔的魔王战舞台
-  const endStartX = cursorX;
-  const endWidth = isBossStage ? 290 : 210;
-  segments.push({ x: endStartX, w: endWidth, y: GROUND_Y, kind: 'ground' });
-
-  const goalX = isBossStage ? endStartX + 40 : endStartX + 112;
-  const bossArenaX = isBossStage ? endStartX + 16 : null;
-  const length = endStartX + endWidth;
-
-  // 4 个标准检查点区间（1/2/3/4 号路标）
-  const checkpoints = [
-    { index: 1, x: 32, y: GROUND_Y },
-    { index: 2, x: Math.round(endStartX * 0.33), y: GROUND_Y },
-    { index: 3, x: Math.round(endStartX * 0.66), y: GROUND_Y },
-    { index: 4, x: Math.max(120, endStartX - 36), y: GROUND_Y },
-  ].map((cp) => ({
-    ...cp,
-    y: findGroundYAt(segments, cp.x),
-    x: snapToGroundX(segments, cp.x),
-  }));
+  const checkpoints = pickCheckpoints(b, endStartX);
+  b.themeId = BONUS_THEME_ID;
+  const bonusRooms = [];
+  let roomX = length + 900;
+  for (const entry of b.bonusEntries) {
+    const room = buildBonusRoom(b, roomX, entry.x, entry.y);
+    bonusRooms.push(room);
+    roomX = room.x1 + 900;
+  }
 
   return {
     ...meta,
+    sections,
     length,
     goalX,
     bossArenaX,
-    segments,
-    platforms,
-    springs,
-    fruits,
-    eggs,
-    rocks,
-    enemies,
-    pots,
+    segments: b.segments,
+    platforms: b.platforms,
+    springs: b.springs,
+    fruits: b.fruits,
+    eggs: b.eggs,
+    rocks: b.rocks,
+    enemies: b.enemies,
+    pots: b.pots,
+    hazards: b.hazards,
+    decorations: b.decorations,
+    route: b.route,
+    plan: b.used.map((u) => u.name),
     checkpoints,
+    bonusRooms,
   };
 }
 
@@ -390,19 +271,23 @@ export function findGroundYAt(segments, x) {
   return GROUND_Y;
 }
 
-function snapToGroundX(segments, targetX) {
-  for (const s of segments) {
-    if (targetX >= s.x + 12 && targetX <= s.x + s.w - 12) return targetX;
+/**
+ * 主线可达性：按 x 顺序检查每两个相邻落脚面之间的缺口和抬升高度。
+ * 移动平台按最有利的时机计算（玩家可以等它靠近或降下来）。
+ */
+export function validateStageRoute(stage) {
+  const problems = [];
+  const route = [...stage.route].sort((a, b) => a.x0 - b.x0);
+  let prev = route[0];
+  for (let i = 1; i < route.length; i++) {
+    const next = route[i];
+    const gap = next.x0 - prev.x1;
+    const rise = (prev.yTop ?? prev.y) - next.y;
+    if (gap > MAX_GAP) problems.push(`${stage.code} x=${Math.round(prev.x1)} 缺口 ${Math.round(gap)}`);
+    if (rise > MAX_RISE) problems.push(`${stage.code} x=${Math.round(next.x0)} 抬升 ${Math.round(rise)}`);
+    if (next.x1 >= prev.x1) prev = next;
   }
-  let best = segments[0];
-  let bestDist = Infinity;
-  for (const s of segments) {
-    const cx = s.x + s.w * 0.5;
-    const d = Math.abs(cx - targetX);
-    if (d < bestDist) {
-      bestDist = d;
-      best = s;
-    }
-  }
-  return Math.round(best.x + Math.min(32, best.w * 0.5));
+  const last = route.reduce((m, r) => Math.max(m, r.x1), 0);
+  if (last < stage.length) problems.push(`${stage.code} 主线未通到终点`);
+  return problems;
 }

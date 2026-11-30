@@ -51,7 +51,7 @@ export const ATLAS_LANDMARKS = Object.freeze([
     portraitX: 82.5,
     portraitY: 51.4,
     region: '东海海岛',
-    description: '踏上热带彩笔小岛，吃水果踩滑板勇闯 32 关。',
+    description: '踏上热带彩笔小岛，吃水果踩滑板勇闯 8 座长长的海岛。',
   }),
   Object.freeze({
     id: 'meadow',

@@ -14,7 +14,7 @@ const CHROME = [
 ].find(existsSync);
 const CLIENT = resolve('dist/client');
 
-test('冒险岛高清渲染（1080p 窗口 2 倍像素比）打 8-4 大魔王，帧时间中位数与 p95 在预算内', { timeout: 120000 }, async (t) => {
+test('冒险岛高清渲染（1080p 窗口 2 倍像素比）打第 8 关大魔王，帧时间中位数与 p95 在预算内', { timeout: 120000 }, async (t) => {
   if (!CHROME) return t.skip('没有找到 Chrome');
   if (!existsSync(join(CLIENT, 'index.html'))) return t.skip('还没有 npm run build');
 
@@ -70,7 +70,7 @@ test('冒险岛高清渲染（1080p 窗口 2 倍像素比）打 8-4 大魔王，
     const gpu = await run(`(()=>{const g=document.createElement('canvas').getContext('webgl2');if(!g)return 'none';const e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown'})()`);
     if (/none|swiftshader|llvmpipe|software/i.test(String(gpu))) return t.skip(`没有硬件 GPU（${gpu}），不测帧时间`);
 
-    const game = newIslandGame({ hero: 'sister', startStage: 31 });
+    const game = newIslandGame({ hero: 'sister', startStage: 7 });
     game.player.weapon = 'fireball';
     game.player.invuln = 99999;
     game.player.x = game.stage.goalX + 4;

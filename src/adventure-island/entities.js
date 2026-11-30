@@ -31,17 +31,228 @@ export function canWeaponHitEnemy(weaponType, enemyType) {
   return true;
 }
 
-export function tickPlatforms(stage, frame) {
+export function platformSolid(pl) {
+  return !(pl.kind === 'crumble' && (pl.crumble === 'fall' || pl.crumble === 'gone'));
+}
+
+// 木筏每到一岸停靠这么多帧，再往对岸漂（到对岸多等一会儿，方便稳稳上岸）
+const RAFT_DWELL = 66;
+const RAFT_ARRIVE_DWELL = 78;
+// 踩滑板停不下来：滑板主角进到出发岸前这段距离，木筏掉头赶回岸边等她
+const RAFT_SUMMON_RANGE = 420;
+
+// player：玩家上一帧站着的平台 rideId、脚下 x、不能再往左的 minX（镜头不倒退）和是否踩着滑板，
+// 用来让站上去的木筏早点出发、载人回漂时不把人带出画面左边、接滑板主角上船，以及让碎石台开裂
+export function tickPlatforms(stage, frame, player = null) {
   for (const pl of stage.platforms) {
-    if (!pl.moving) continue;
     const prevX = pl.x;
     const prevY = pl.y;
-    const offset = Math.sin(frame * pl.speed + pl.phase) * pl.range;
-    if (pl.axis === 'x') pl.x = pl.baseX + offset;
-    else pl.y = pl.baseY + offset;
+    const ridden = player?.rideId === pl.id;
+    if (pl.kind === 'raft') {
+      const summoned =
+        !ridden && player?.skateboard && player.x < pl.startX + 4 && player.x > pl.startX - RAFT_SUMMON_RANGE;
+      if (pl.mode === 'dock') {
+        pl.timer = summoned ? 0 : pl.timer + 1;
+        if (pl.timer > (ridden ? 16 : RAFT_DWELL)) {
+          pl.mode = 'go';
+          pl.timer = 0;
+        }
+      } else if (pl.mode === 'go') {
+        pl.x = Math.min(pl.endX, pl.x + pl.speed);
+        if (summoned) {
+          pl.mode = 'back';
+          pl.timer = 0;
+        } else if (pl.x >= pl.endX) {
+          pl.mode = 'arrive';
+          pl.timer = 0;
+        }
+      } else if (pl.mode === 'arrive') {
+        pl.timer++;
+        if (summoned || pl.timer > RAFT_ARRIVE_DWELL) {
+          pl.mode = 'back';
+          pl.timer = 0;
+        }
+      } else if (pl.mode === 'back') {
+        const held = ridden && player.x - pl.speed < player.minX;
+        const pace = ridden ? 1 : summoned ? 2 : 1.5;
+        if (!held) pl.x = Math.max(pl.startX, pl.x - pl.speed * pace);
+        if (pl.x <= pl.startX) {
+          pl.mode = 'dock';
+          pl.timer = 0;
+        }
+      }
+      pl.bob = Math.sin(frame * 0.08 + pl.startX) * 1.2;
+    } else if (pl.kind === 'crumble') {
+      if (pl.crumble === 'solid') {
+        if (ridden) {
+          pl.crumble = 'shake';
+          pl.timer = 28;
+        }
+      } else if (pl.crumble === 'shake') {
+        pl.timer--;
+        if (pl.timer <= 0) {
+          pl.crumble = 'fall';
+          pl.vy = 0;
+        }
+      } else if (pl.crumble === 'fall') {
+        pl.vy = Math.min(4, (pl.vy || 0) + 0.22);
+        pl.y += pl.vy;
+        if (pl.y > VIEW_H + 30) {
+          pl.crumble = 'gone';
+          pl.timer = 210;
+        }
+      } else if (pl.crumble === 'gone') {
+        pl.timer--;
+        if (pl.timer <= 0) {
+          pl.crumble = 'solid';
+          pl.y = pl.baseY;
+        }
+      }
+    } else if (pl.moving) {
+      const offset = Math.sin(frame * pl.speed + pl.phase) * pl.range;
+      if (pl.axis === 'x') pl.x = pl.baseX + offset;
+      else pl.y = pl.baseY + offset;
+    }
     pl.dx = pl.x - prevX;
     pl.dy = pl.y - prevY;
   }
+}
+
+// 地面段与可站平台中，位于 (x, y) 下方最近的落脚面高度
+export function surfaceBelow(stage, x, y) {
+  let best = null;
+  for (const s of stage.segments) {
+    if (x >= s.x && x <= s.x + s.w && s.y >= y - 2 && (best === null || s.y < best)) best = s.y;
+  }
+  for (const pl of stage.platforms) {
+    if (!platformSolid(pl)) continue;
+    if (x >= pl.x && x <= pl.x + pl.w && pl.y >= y - 2 && (best === null || pl.y < best)) best = pl.y;
+  }
+  return best;
+}
+
+const FALLING_HAZARDS = new Set(['fallRock', 'coconut', 'icicle']);
+export const FLAME_HEIGHT = 64;
+
+export function isFallingHazard(hz) {
+  return FALLING_HAZARDS.has(hz.type);
+}
+
+// 机关时序：喷火、水滴、瀑布按关卡帧数循环，停在暂停时；落石类由玩家靠近触发
+export function hazardPhase(hz, frame) {
+  const t = (frame + (hz.offset || 0)) % hz.period;
+  if (hz.type === 'flame') {
+    if (t < 80) return { phase: 'idle', t };
+    if (t < 120) return { phase: 'warn', t: t - 80 };
+    return { phase: 'active', t: t - 120 };
+  }
+  if (hz.type === 'gush') {
+    if (t < 110) return { phase: 'idle', t };
+    if (t < 140) return { phase: 'warn', t: t - 110 };
+    return { phase: 'active', t: t - 140 };
+  }
+  if (hz.type === 'drip') {
+    const fallDur = Math.ceil((hz.groundY - hz.topY) / 3.2);
+    const fallStart = hz.period - fallDur;
+    if (t < fallStart - 30) return { phase: 'idle', t };
+    if (t < fallStart) return { phase: 'warn', t: t - (fallStart - 30) };
+    return { phase: 'active', t: t - fallStart, y: hz.topY + (t - fallStart) * 3.2 };
+  }
+  return { phase: 'idle', t };
+}
+
+/**
+ * 推进所有机关并返回本帧对玩家造成的效果：'miss'（掉一命）、'trip'（绊倒扣体力）或 null。
+ */
+export function tickHazards(state, emit) {
+  const { stage, player: p, cameraX, frame } = state;
+  let effect = null;
+  const hit = (kind) => {
+    if (kind === 'miss' || !effect) effect = kind;
+  };
+  const bodyTop = p.y - 26;
+
+  for (const hz of stage.hazards) {
+    const onScreen = hz.x > cameraX - 60 && hz.x < cameraX + VIEW_W + 80;
+    if (isFallingHazard(hz)) {
+      if (hz.state === 'idle') {
+        if (p.x > hz.x - hz.trigger && p.x < hz.x + 40) {
+          hz.state = 'warn';
+          hz.timer = hz.type === 'coconut' ? 30 : 36;
+          emit('hazardWarn', { x: hz.x, y: hz.topY, kind: hz.type });
+        }
+      } else if (hz.state === 'warn') {
+        hz.timer--;
+        if (hz.timer <= 0) {
+          hz.state = 'fall';
+          hz.vy = 0.5;
+        }
+      } else if (hz.state === 'fall') {
+        hz.vy = Math.min(6, hz.vy + 0.3);
+        hz.fy += hz.vy;
+        if (Math.abs(p.x - hz.x) < 12 && hz.fy + 8 > bodyTop && hz.fy - 8 < p.y) {
+          hz.state = 'done';
+          emit('rockBreak', { x: hz.x, y: hz.fy });
+          hit(hz.type === 'fallRock' ? 'miss' : 'trip');
+        } else if (hz.fy >= hz.groundY - 8) {
+          hz.state = 'done';
+          hz.fy = hz.groundY - 8;
+          emit('hazardLand', { x: hz.x, y: hz.groundY - 6, kind: hz.type });
+        }
+      }
+      continue;
+    }
+
+    if (!onScreen) continue;
+    if (hz.type === 'drip') {
+      const ph = hazardPhase(hz, frame);
+      const cycle = Math.floor((frame + hz.offset) / hz.period);
+      if (ph.phase === 'active' && hz.hitCycle !== cycle && Math.abs(p.x - hz.x) < 9 && ph.y + 5 > bodyTop && ph.y - 5 < p.y) {
+        hz.hitCycle = cycle;
+        emit('splash', { x: hz.x, y: ph.y });
+        hit('trip');
+      }
+    } else if (hz.type === 'flame') {
+      const ph = hazardPhase(hz, frame);
+      if (ph.phase === 'warn' && ph.t === 0) emit('hazardWarn', { x: hz.x, y: hz.groundY, kind: 'flame' });
+      if (ph.phase === 'active') {
+        if (ph.t === 0) emit('flame', { x: hz.x, y: hz.groundY });
+        if (Math.abs(p.x - hz.x) < 10 && p.y > hz.groundY - FLAME_HEIGHT) hit('miss');
+      }
+    } else if (hz.type === 'gush') {
+      const ph = hazardPhase(hz, frame);
+      if (ph.phase === 'active' && Math.abs(p.x - hz.x) < 16 && p.y > hz.groundY - 120) {
+        p.x -= 0.95;
+        if (ph.t % 20 === 0) emit('splash', { x: p.x, y: p.y - 10 });
+      }
+    } else if (hz.type === 'boulderGen') {
+      if (p.x > hz.x - 280 && p.x < hz.x - 8) {
+        hz.timer--;
+        const alive = stage.enemies.filter((e) => e.alive && e.genId === hz.id).length;
+        if (hz.timer <= 0 && alive < 2) {
+          hz.timer = hz.period;
+          stage.enemies.push({
+            id: `${hz.id}-b${hz.spawned++}`,
+            type: 'boulder',
+            skin: hz.skin,
+            x: hz.x,
+            y: hz.groundY - 13,
+            baseX: hz.x,
+            baseY: hz.groundY - 13,
+            vx: -1.25,
+            vy: 0,
+            dir: -1,
+            hp: 2,
+            alive: true,
+            timer: 0,
+            genId: hz.id,
+          });
+          emit('hazardWarn', { x: hz.x, y: hz.groundY - 20, kind: 'boulder' });
+        }
+      }
+    }
+  }
+  return effect;
 }
 
 export function tickEnemies(state) {
@@ -158,6 +369,7 @@ export function spawnEggPickup(state, egg) {
     vy: -1.8,
     collected: false,
     timer: 0,
+    ...(egg.room != null ? { room: egg.room } : {}),
   };
   state.pickups.push(pickup);
 }
@@ -166,7 +378,8 @@ export function tickPickups(state) {
   for (const pk of state.pickups) {
     if (pk.collected) continue;
     pk.timer++;
-    const groundY = findGroundYAt(state.stage.segments, pk.x) - 12;
+    const surface = surfaceBelow(state.stage, pk.x, pk.y + 10);
+    const groundY = (surface ?? findGroundYAt(state.stage.segments, pk.x)) - 12;
     pk.vy = Math.min(3.5, pk.vy + 0.16);
     pk.y += pk.vy;
     if (pk.y >= groundY) {
@@ -276,6 +489,21 @@ export function tickProjectiles(state, emit, onHitBoss) {
           spawnEggPickup(state, egg);
           emit('eggCrack', { x: egg.x, y: egg.y, kind: egg.kind });
         }
+        break;
+      }
+    }
+    if (!pr.alive) continue;
+
+    // 打碎正在下落的落石、椰子和冰柱
+    for (const hz of stage.hazards) {
+      if (!isFallingHazard(hz) || (hz.state !== 'fall' && hz.state !== 'warn')) continue;
+      const hy = hz.state === 'fall' ? hz.fy : hz.topY;
+      if (Math.abs(pr.x - hz.x) < 14 && Math.abs(pr.y - hy) < 14) {
+        hz.state = 'done';
+        hz.fy = hy;
+        state.score += 100;
+        emit('rockBreak', { x: hz.x, y: hy });
+        pr.alive = false;
         break;
       }
     }

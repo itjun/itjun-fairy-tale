@@ -1,12 +1,33 @@
 // FC 初代《冒险岛 1》核心 60Hz 确定性游戏引擎。
-// 零 DOM / WebGL 依赖，支持完整 8 大世界 32 关、体力水果、滑板、蛋道具、换头大魔王、姐姐/妹妹选角与存档恢复。
+// 零 DOM / WebGL 依赖，支持 8 座海岛各一整条长关、体力水果、滑板、蛋道具、换头大魔王、姐姐/妹妹选角与存档恢复。
 
-import { TOTAL_STAGES, VIEW_H, VIEW_W, buildStage, getStageMeta } from './stages.js';
-import { FRUIT_DATA, ENEMY_SCORES, spawnEggPickup, tickEnemies, tickPickups, tickPlatforms, tickProjectiles } from './entities.js';
-import { createBoss, damageBoss, tickBoss } from './bosses.js';
+import {
+  SECTIONS_PER_STAGE,
+  TOTAL_STAGES,
+  VIEW_H,
+  VIEW_W,
+  buildStage,
+  findGroundYAt,
+  getStageMeta,
+  sectionAt,
+  themeAt,
+} from './stages.js';
+import {
+  FRUIT_DATA,
+  ENEMY_SCORES,
+  platformSolid,
+  spawnEggPickup,
+  tickEnemies,
+  tickHazards,
+  tickPickups,
+  tickPlatforms,
+  tickProjectiles,
+} from './entities.js';
+import { createBoss, damageBoss, shotHurts, tickBoss } from './bosses.js';
 
 export const SAVE_KEY = 'garden-adventure-island-v1';
 export const RECORD_KEY = 'garden-adventure-island-record-v1';
+export const SAVE_VERSION = 3;
 export const FIXED_DT = 1 / 60;
 export const MAX_VITALITY = 1600; // 16 格体力槽，每 100 为 1 格
 export const INITIAL_LIVES = 5;
@@ -38,6 +59,7 @@ function createPlayer(cp) {
     attackCooldown: 0,
     invuln: 90,
     runFrame: 0,
+    rideId: null,
   };
 }
 
@@ -51,7 +73,7 @@ export function newIslandGame({
   const stage = buildStage(stageIndex);
   const cp = stage.checkpoints[0];
   return {
-    version: 1,
+    version: SAVE_VERSION,
     hero: chosenHero,
     phase: 'play', // play | stageClear | miss | gameOver | ending
     stageIndex,
@@ -76,34 +98,17 @@ export function newIslandGame({
     popups: [],
     events: [],
     lowVitalityWarned: false,
+    inBonus: null,
+    sectionIndex: 0,
+    skateBeforeMiss: false,
   };
 }
 
 export function continueIslandGame(state) {
-  // 儿童友好无限续关：回到当前关卡起点的第 1 检查点，补满 5 条命，保留积分与小蜜蜂奖励
-  const stage = buildStage(state.stageIndex);
-  const cp = stage.checkpoints[0];
-  const player = createPlayer(cp);
-  if (state.hasBee && state.player.weapon) {
-    player.weapon = state.player.weapon;
-  }
-  return {
-    ...state,
-    phase: 'play',
-    checkpointIndex: 0,
-    stage,
-    player,
-    cameraX: 0,
-    vitality: MAX_VITALITY,
-    lives: INITIAL_LIVES,
-    boss: null,
-    bossShots: [],
-    projectiles: [],
-    pickups: [],
-    popups: [],
-    phaseTimer: 0,
-    events: [],
-  };
+  // 儿童友好无限续关：从最后经过的路标继续，补满 5 条命，保留积分、武器与已收集的东西
+  const next = { ...state, lives: INITIAL_LIVES, popups: [], events: [] };
+  respawnAtCheckpoint(next);
+  return next;
 }
 
 function loadStageInto(state, nextStageIndex, keepWeapon) {
@@ -126,21 +131,37 @@ function loadStageInto(state, nextStageIndex, keepWeapon) {
   state.phase = 'play';
   state.phaseTimer = 0;
   state.lowVitalityWarned = false;
+  state.inBonus = null;
+  state.sectionIndex = 0;
 }
 
 function respawnAtCheckpoint(state) {
-  const cp = state.stage.checkpoints[state.checkpointIndex] || state.stage.checkpoints[0];
-  // 重置当前位置前方的敌人与可交互对象，避免卡死
+  const stage = state.stage;
+  const cp = stage.checkpoints[state.checkpointIndex] || stage.checkpoints[0];
   const fresh = buildStage(state.stageIndex);
-  state.stage.enemies = fresh.enemies;
-  state.stage.rocks = fresh.rocks;
-  state.stage.fruits = fresh.fruits;
-  state.stage.eggs = fresh.eggs;
-  // 复活始终至少保留石斧，避免在后半程检查点或魔王前手无寸铁；持有小蜜蜂则连火球一起保留
-  const keepWeapon = state.hasBee && state.player.weapon ? state.player.weapon : 'axe';
+  // 路标前方的小怪复原，身后打倒的保持打倒；机关和平台回到初始状态；已吃的水果和已敲开的蛋保持原样
+  const ahead = cp.x - 32;
+  stage.enemies = [
+    ...stage.enemies.filter((en) => !en.genId && en.baseX < ahead),
+    ...fresh.enemies.filter((en) => en.baseX >= ahead),
+  ];
+  stage.hazards = fresh.hazards;
+  stage.platforms = fresh.platforms;
+  const pending = new Set(state.pickups.filter((pk) => !pk.collected).map((pk) => pk.id));
+  for (const egg of stage.eggs) {
+    if (egg.opened && pending.has(`pk-${egg.id}`)) {
+      egg.opened = false;
+      egg.hits = 0;
+    }
+  }
+  // 复活保留当前武器；滑板只有带着小蜜蜂徽章才能留住
+  const weapon = state.player.weapon || 'axe';
+  const keepSkate = Boolean(state.hasBee && (state.player.skateboard || state.skateBeforeMiss));
   state.player = createPlayer(cp);
-  state.player.weapon = keepWeapon;
-  state.cameraX = Math.max(0, Math.min(state.stage.length - VIEW_W, cp.x - 64));
+  state.player.weapon = weapon;
+  state.player.skateboard = keepSkate;
+  state.skateBeforeMiss = false;
+  state.cameraX = Math.max(0, Math.min(stage.length - VIEW_W, cp.x - 64));
   state.vitality = MAX_VITALITY;
   state.boss = null;
   state.bossShots = [];
@@ -149,6 +170,67 @@ function respawnAtCheckpoint(state) {
   state.phase = 'play';
   state.phaseTimer = 0;
   state.lowVitalityWarned = false;
+  state.inBonus = null;
+  state.sectionIndex = sectionAt(stage, cp.x).index;
+}
+
+export function currentBonusRoom(state) {
+  return state.inBonus ? state.stage.bonusRooms[state.inBonus.room] ?? null : null;
+}
+
+function enterBonus(state, emit, roomIndex) {
+  const room = state.stage.bonusRooms[roomIndex];
+  if (!room || state.inBonus) return;
+  const p = state.player;
+  state.inBonus = { room: roomIndex, returnX: room.returnX, returnY: room.returnY };
+  p.x = room.startX;
+  p.y = room.startY;
+  p.vx = 0;
+  p.vy = 0;
+  p.rideId = null;
+  p.grounded = true;
+  state.cameraX = room.x0;
+  state.projectiles = [];
+  emit('warp', { x: p.x, y: p.y - 20 });
+  state.popups.push({ x: p.x + 40, y: p.y - 40, text: '云端奖励关!', timer: 80 });
+}
+
+function exitBonus(state, emit) {
+  const p = state.player;
+  const back = state.inBonus;
+  if (!back) return;
+  state.inBonus = null;
+  p.x = back.returnX;
+  p.y = findGroundYAt(state.stage.segments, back.returnX);
+  p.vx = 0;
+  p.vy = 0;
+  p.rideId = null;
+  p.grounded = true;
+  p.invuln = Math.max(p.invuln, 60);
+  state.cameraX = Math.max(0, Math.min(state.stage.length - VIEW_W, back.returnX - 84));
+  state.projectiles = [];
+  emit('warp', { x: p.x, y: p.y - 20, back: true });
+}
+
+function stumble(state, emit, x, y, cost = 300) {
+  const p = state.player;
+  if (p.fairyTimer > 0) return false;
+  if (p.skateboard) {
+    triggerMiss(state, emit, 'hit');
+    return false;
+  }
+  if (p.invuln > 0 || p.tripTimer > 0) return false;
+  p.tripTimer = 26;
+  p.invuln = 48;
+  p.vx = -p.dir * 0.8;
+  state.vitality = Math.max(0, state.vitality - cost);
+  emit('trip', { x, y });
+  state.popups.push({ x: p.x, y: p.y - 24, text: '绊倒啦!', timer: 36 });
+  if (state.vitality <= 0) {
+    triggerMiss(state, emit, 'vitality');
+    return true;
+  }
+  return false;
 }
 
 function syncScoreMilestones(state, emit) {
@@ -190,8 +272,10 @@ function triggerMiss(state, emit, reason = 'hit') {
   state.lives--;
   state.phase = 'miss';
   state.phaseTimer = 78;
+  state.skateBeforeMiss = p.skateboard;
   p.vx = 0;
   p.vy = -3.6;
+  p.rideId = null;
   p.skateboard = false;
   p.fairyTimer = 0;
   p.eggplantTimer = 0;
@@ -227,11 +311,12 @@ function findSupportingSurface(stage, x, prevY, nextY) {
       }
     }
   }
-  // 单向平台/浮云
+  // 单向平台/浮云/木筏/碎石台（正在塌落的不能站）
   for (const pl of stage.platforms) {
+    if (!platformSolid(pl)) continue;
     if (x >= pl.x - 5 && x <= pl.x + pl.w + 5) {
       if (prevY <= pl.y + 4 && nextY >= pl.y) {
-        return { y: pl.y, dx: pl.dx || 0, platform: pl };
+        return { y: pl.y, platform: pl };
       }
     }
   }
@@ -309,8 +394,8 @@ export function tickIsland(state, input = {}) {
     if (state.fruitComboTimer === 0) state.fruitCombo = 0;
   }
 
-  // 体力槽衰减（配合精简后的水果节奏，保持友好续航；茄子附身加倍）
-  const baseDrain = p.eggplantTimer > 0 ? 1.32 : p.skateboard ? 0.66 : 0.54;
+  // 体力槽衰减（茄子附身加倍；云端奖励关里不消耗）
+  const baseDrain = state.inBonus ? 0 : p.eggplantTimer > 0 ? 1.32 : p.skateboard ? 0.66 : 0.54;
   state.vitality = Math.max(0, state.vitality - baseDrain);
   if (state.vitality <= 300 && !state.lowVitalityWarned) {
     state.lowVitalityWarned = true;
@@ -323,8 +408,22 @@ export function tickIsland(state, input = {}) {
     return state;
   }
 
-  // 更新动态平台
-  tickPlatforms(stage, state.frame);
+  // 更新动态平台；站在平台上时跟着它一起移动和升降
+  tickPlatforms(stage, state.frame, {
+    rideId: p.grounded ? p.rideId : null,
+    x: p.x,
+    minX: state.boss ? stage.bossArenaX + 12 : state.cameraX + 10,
+    skateboard: p.skateboard,
+  });
+  if (p.rideId) {
+    const ride = stage.platforms.find((pl) => pl.id === p.rideId);
+    if (ride && p.grounded && platformSolid(ride)) {
+      p.x += ride.dx || 0;
+      p.y = ride.y;
+    } else {
+      p.rideId = null;
+    }
+  }
 
   // 处理移动输入（经典助跑加速 + 滑板自动前滑 + 冰原低摩擦）
   const left = Boolean(input.left);
@@ -339,14 +438,16 @@ export function tickIsland(state, input = {}) {
   if (p.tripTimer > 0) {
     p.vx *= 0.82;
   } else if (p.skateboard) {
-    const targetVx = left ? 1.35 : right ? 2.55 : 2.05;
+    const onRaft = p.grounded && p.rideId && stage.platforms.some((pl) => pl.id === p.rideId && pl.kind === 'raft');
+    const targetVx = onRaft ? (left ? -0.6 : right ? 0.9 : 0) : left ? 1.35 : right ? 2.55 : 2.05;
     p.vx += (targetVx - p.vx) * 0.18;
     p.dir = 1;
   } else {
     const runBoost = attack ? 1.32 : 1.0;
     const maxSpeed = 1.65 * runBoost;
-    const accel = stage.isSlippery ? 0.08 : 0.2;
-    const friction = stage.isSlippery ? 0.94 : 0.8;
+    const slippery = !state.inBonus && themeAt(stage, p.x).slippery;
+    const accel = slippery ? 0.08 : 0.2;
+    const friction = slippery ? 0.94 : 0.8;
     if (right && !left) {
       p.vx = Math.min(maxSpeed, p.vx + accel);
       p.dir = 1;
@@ -380,8 +481,8 @@ export function tickIsland(state, input = {}) {
     p.vy *= 0.72;
   }
 
-  // 投掷自动跟踪武器（圆月弯刀 / 红火球，弧线自动追敌并打爆怪物，最多同屏 3 发）
-  if (attackPressed && p.weapon && p.attackCooldown === 0 && p.tripTimer === 0 && state.projectiles.length < 3) {
+  // 投掷自动跟踪武器（圆月弯刀 / 红火球）：同屏只有一把，打中、飞出屏幕或飞到尽头后才能扔下一把
+  if (attackPressed && p.weapon && p.attackCooldown === 0 && p.tripTimer === 0 && state.projectiles.length === 0) {
     const isFire = p.weapon === 'fireball';
     const speed = isFire ? 4.2 : 3.55;
     state.projectiles.push({
@@ -410,9 +511,11 @@ export function tickIsland(state, input = {}) {
   resolveGroundWalls(stage, p, prevX, prevY);
   p.y += p.vy;
 
-  // 边界约束（不能倒退出镜头左边缘）
+  // 边界约束（不能倒退出镜头左边缘；云端奖励关按奖励关范围）
+  const room = currentBonusRoom(state);
+  const regionEnd = room ? room.x1 : stage.length;
   const minX = state.boss ? stage.bossArenaX + 12 : state.cameraX + 10;
-  const maxX = state.boss ? stage.bossArenaX + VIEW_W - 14 : stage.length - 12;
+  const maxX = state.boss ? stage.bossArenaX + VIEW_W - 14 : regionEnd - 12;
   if (p.x < minX) {
     p.x = minX;
     if (p.vx < 0) p.vx = 0;
@@ -423,13 +526,14 @@ export function tickIsland(state, input = {}) {
   }
 
   p.grounded = false;
+  p.rideId = null;
   if (p.vy >= 0) {
     const surface = findSupportingSurface(stage, p.x, prevY, p.y);
     if (surface) {
       p.y = surface.y;
       p.vy = 0;
       p.grounded = true;
-      p.x += surface.dx;
+      p.rideId = surface.platform ? surface.platform.id : null;
     }
   }
 
@@ -439,8 +543,12 @@ export function tickIsland(state, input = {}) {
     p.runFrame = 0;
   }
 
-  // 跌入深渊
+  // 跌入深渊（云端奖励关里掉下去直接回到主线，不扣命）
   if (p.y > VIEW_H + 22) {
+    if (state.inBonus) {
+      exitBonus(state, emit);
+      return state;
+    }
     triggerMiss(state, emit, 'pit');
     return state;
   }
@@ -452,16 +560,36 @@ export function tickIsland(state, input = {}) {
   } else {
     const desiredCam = p.x - 84;
     if (desiredCam > state.cameraX) {
-      state.cameraX = Math.min(stage.length - VIEW_W, desiredCam);
+      state.cameraX = Math.min(regionEnd - VIEW_W, desiredCam);
+    }
+  }
+
+  // 云端奖励关：走到彩虹门回到主线；奖励关里不推进路标、不触发终点
+  if (state.inBonus) {
+    if (p.x >= room.exitX) {
+      addScore(state, 2000, emit, { x: p.x, y: p.y - 30 });
+      exitBonus(state, emit);
+      return state;
     }
   }
 
   // 检查点推进
-  for (let i = state.checkpointIndex + 1; i < stage.checkpoints.length; i++) {
+  for (let i = state.checkpointIndex + 1; !state.inBonus && i < stage.checkpoints.length; i++) {
     if (p.x >= stage.checkpoints[i].x) {
       state.checkpointIndex = i;
       emit('checkpoint', { index: stage.checkpoints[i].index, x: p.x, y: p.y - 24 });
-      state.popups.push({ x: p.x, y: p.y - 28, text: `路段 ${stage.checkpoints[i].index}`, timer: 42 });
+      state.popups.push({ x: p.x, y: p.y - 28, text: `路标 ${stage.checkpoints[i].index}`, timer: 42 });
+    }
+  }
+
+  // 走进下一段地貌：飘字报出新地貌名
+  if (!state.inBonus) {
+    const sec = sectionAt(stage, p.x);
+    if (sec.index > state.sectionIndex) {
+      state.sectionIndex = sec.index;
+      const name = themeAt(stage, p.x).name;
+      emit('section', { index: sec.index, themeId: sec.themeId, x: p.x, y: p.y - 40 });
+      state.popups.push({ x: p.x + 40, y: p.y - 52, text: `来到${name}!`, timer: 96 });
     }
   }
 
@@ -565,6 +693,10 @@ export function tickIsland(state, input = {}) {
           emit('oneUp', { x: pk.x, y: pk.y });
           state.popups.push({ x: pk.x, y: pk.y - 14, text: '1UP!', timer: 50 });
           break;
+        case 'warp':
+          addScore(state, 500, emit, { x: pk.x, y: pk.y - 12 });
+          enterBonus(state, emit, pk.room ?? 0);
+          break;
         case 'eggplant':
           if (p.fairyTimer <= 0) {
             p.eggplantTimer = 420;
@@ -589,18 +721,23 @@ export function tickIsland(state, input = {}) {
       } else if (p.skateboard) {
         rk.alive = false;
         triggerMiss(state, emit, 'hit'); // 滑板挡下并碎裂
-      } else if (p.invuln === 0 && p.tripTimer === 0) {
-        p.tripTimer = 26;
-        p.invuln = 48;
-        p.vx = -p.dir * 0.8;
-        state.vitality = Math.max(0, state.vitality - 300);
-        emit('trip', { x: rk.x, y: rk.y });
-        state.popups.push({ x: p.x, y: p.y - 24, text: '绊倒啦!', timer: 36 });
-        if (state.vitality <= 0) {
-          triggerMiss(state, emit, 'vitality');
-          return state;
-        }
+      } else if (stumble(state, emit, rk.x, rk.y)) {
+        return state;
       }
+    }
+  }
+
+  // 场景机关：落石、椰子、冰柱、水滴、喷火、瀑布、滚石
+  const hazardEffect = tickHazards(state, emit);
+  if (state.phase !== 'play') return state;
+  if (hazardEffect && p.fairyTimer <= 0) {
+    if (hazardEffect === 'miss') {
+      if (p.invuln === 0) {
+        triggerMiss(state, emit, 'hit');
+        return state;
+      }
+    } else if (stumble(state, emit, p.x, p.y - 12, 220)) {
+      return state;
     }
   }
 
@@ -611,7 +748,7 @@ export function tickIsland(state, input = {}) {
       if (state.score > state.hiScore) state.hiScore = state.score;
       state.phase = 'stageClear';
       state.phaseTimer = 110;
-      emit('stageClear', { stageIndex: state.stageIndex, area: stage.area, round: stage.round, boss: true });
+      emit('stageClear', { stageIndex: state.stageIndex, area: stage.area, boss: true });
     }
   });
 
@@ -631,39 +768,35 @@ export function tickIsland(state, input = {}) {
     }
   }
 
-  // 触发魔王战或普通关通关
+  // 走到关底触发魔王战
   syncScoreMilestones(state, emit);
-  if (stage.isBossStage) {
-    if (!state.boss && p.x >= stage.goalX) {
-      state.boss = createBoss(stage.area, stage.bossArenaX);
-      emit('bossAppear', { area: stage.area, name: state.boss.name });
-    }
-    if (state.boss) {
-      tickBoss(state, emit);
-      // 魔王火球伤害判定
-      for (const shot of state.bossShots) {
-        if (!shot.alive) continue;
-        if (Math.abs(p.x - shot.x) < 12 && Math.abs(p.y - 12 - shot.y) < 14) {
-          shot.alive = false;
-          if (p.fairyTimer <= 0 && p.invuln === 0) {
-            triggerMiss(state, emit, 'hit');
-            return state;
-          }
-        }
-      }
-      // 魔王本体碰撞判定
-      if (!state.boss.defeated && Math.abs(p.x - state.boss.x) < 18 && Math.abs(p.y - 14 - (state.boss.y - 10)) < 24) {
+  if (state.inBonus) return state;
+  if (!state.boss && p.x >= stage.goalX) {
+    state.boss = createBoss(stage.area, stage.bossArenaX);
+    emit('bossAppear', { area: stage.area, name: state.boss.name });
+  }
+  if (state.boss) {
+    tickBoss(state, emit);
+    // 魔王招式伤害判定（预告期只显示落点，不伤人；火柱和落雷生效期间持续判定）
+    for (const shot of state.bossShots) {
+      if (!shotHurts(shot)) continue;
+      const hw = (shot.w ?? 14) / 2 + 5;
+      const hh = (shot.h ?? 14) / 2 + 8;
+      if (Math.abs(p.x - shot.x) < hw && Math.abs(p.y - 12 - shot.y) < hh) {
+        if (shot.kind !== 'pillar' && shot.kind !== 'bolt') shot.alive = false;
         if (p.fairyTimer <= 0 && p.invuln === 0) {
           triggerMiss(state, emit, 'hit');
           return state;
         }
       }
     }
-  } else if (p.x >= stage.goalX) {
-    state.phase = 'stageClear';
-    state.phaseTimer = 96;
-    addScore(state, 1000, emit, { x: stage.goalX, y: p.y - 28 });
-    emit('stageClear', { stageIndex: state.stageIndex, area: stage.area, round: stage.round, boss: false });
+    // 魔王本体碰撞判定
+    if (!state.boss.defeated && Math.abs(p.x - state.boss.x) < 18 && Math.abs(p.y - 14 - (state.boss.y - 10)) < 24) {
+      if (p.fairyTimer <= 0 && p.invuln === 0) {
+        triggerMiss(state, emit, 'hit');
+        return state;
+      }
+    }
   }
 
   return state;
@@ -674,19 +807,54 @@ export function encodeIslandGame(state) {
   return JSON.stringify(snapshot);
 }
 
+// 第 1、2 版存档按 32 个小关计关：第 N 小关落到第 ⌊N/4⌋ 座岛那一段地貌的开头，
+// 保留分数、命数、角色、武器与小蜜蜂，按新的整条长关重开
+function migrateSmallStageSave(old) {
+  const small = Math.max(0, Math.min(TOTAL_STAGES * SECTIONS_PER_STAGE - 1, old.stageIndex | 0));
+  const next = newIslandGame({
+    hero: HEROES[old.hero] ? old.hero : 'sister',
+    startStage: Math.floor(small / SECTIONS_PER_STAGE),
+    hiScore: old.hiScore,
+  });
+  next.score = Math.max(0, Number(old.score) || 0);
+  next.lives = old.lives > 0 ? old.lives : INITIAL_LIVES;
+  next.hasBee = Boolean(old.hasBee);
+  next.frame = Math.max(0, old.frame | 0);
+  next.nextExtraLifeIndex = Math.max(0, old.nextExtraLifeIndex | 0);
+  const weapon = old.player?.weapon === 'fireball' ? 'fireball' : 'axe';
+  const sectionX = next.stage.sections[small % SECTIONS_PER_STAGE].x0;
+  const cps = next.stage.checkpoints;
+  let cpIndex = 0;
+  for (let i = 0; i < cps.length; i++) {
+    if (cps[i].x <= sectionX + 400) cpIndex = i;
+  }
+  next.checkpointIndex = cpIndex;
+  respawnAtCheckpoint(next);
+  next.player.weapon = weapon;
+  if (old.phase === 'ending') next.phase = 'ending';
+  return next;
+}
+
 export function decodeIslandGame(raw) {
   if (!raw) return null;
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!parsed || parsed.version !== 1 || !parsed.player || !parsed.stage) return null;
+    if (!parsed || !parsed.player || !parsed.stage) return null;
+    if (parsed.version === 1 || parsed.version === 2) return migrateSmallStageSave(parsed);
+    if (parsed.version !== SAVE_VERSION) return null;
     if (!HEROES[parsed.hero]) parsed.hero = 'sister';
     if (!parsed.player.weapon) parsed.player.weapon = 'axe';
-    if (!Array.isArray(parsed.stage.segments) || parsed.stage.segments.length === 0) return null;
-    // 读档同步最新 8 主题地貌映射，确保旧档每关也能立刻呈现对应 FC 独立背景
+    for (const key of ['segments', 'checkpoints', 'sections']) {
+      if (!Array.isArray(parsed.stage[key]) || parsed.stage[key].length === 0) return null;
+    }
+    for (const key of ['platforms', 'springs', 'fruits', 'eggs', 'rocks', 'enemies', 'pots', 'hazards', 'decorations', 'bonusRooms']) {
+      if (!Array.isArray(parsed.stage[key])) parsed.stage[key] = [];
+    }
+    if (parsed.inBonus && !parsed.stage.bonusRooms[parsed.inBonus.room]) parsed.inBonus = null;
+    parsed.sectionIndex = Math.max(0, parsed.sectionIndex | 0);
     const meta = getStageMeta(parsed.stageIndex ?? 0);
     parsed.stage.themeId = meta.themeId;
     parsed.stage.theme = meta.theme;
-    parsed.stage.isSlippery = meta.isSlippery;
     parsed.events = [];
     parsed.popups = Array.isArray(parsed.popups) ? parsed.popups : [];
     parsed.bossShots = Array.isArray(parsed.bossShots) ? parsed.bossShots : [];

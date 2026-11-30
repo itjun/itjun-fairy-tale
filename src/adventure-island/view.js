@@ -1,9 +1,9 @@
-// Three.js 4:3 高清正交彩笔卷轴渲染器：绘制《冒险岛》32 关地形、五大主题视差背景、
-// 女儿原画主角（红裙姐姐/紫裙妹妹）、滑板、水果、彩蛋、11 种小怪、换头大魔王与彩笔粒子。
+// Three.js 4:3 高清正交彩笔卷轴渲染器：绘制《冒险岛》8 条长关的地形、9 套三层视差背景（跨地貌处渐变）与前景、
+// 分地貌地砖与机关、女儿原画主角（红裙姐姐/紫裙妹妹）、滑板、水果、彩蛋、小怪、换头大魔王招式与环境粒子。
 
 import * as THREE from 'three';
-import { VIEW_H, VIEW_W } from './stages.js';
-import { FRUIT_DATA } from './entities.js';
+import { BONUS_THEME_ID, VIEW_H, VIEW_W, sectionAt } from './stages.js';
+import { FLAME_HEIGHT, FRUIT_DATA, hazardPhase } from './entities.js';
 
 const BASE = './adventure-island/';
 export const QUALITY_KEY = 'garden-adventure-island-quality';
@@ -49,6 +49,98 @@ const PICKUP_CELL = {
   eggplant: 16,
   milk: 5,
 };
+
+const DECOR_CELL = {
+  palm: 0,
+  flowerBush: 1,
+  shell: 2,
+  crystal: 3,
+  mushroom: 4,
+  stalagmite: 5,
+  totem: 6,
+  tikiTorch: 7,
+  reeds: 8,
+  mossRock: 9,
+  nightTree: 10,
+  glowFlower: 11,
+  snowPine: 12,
+  snowman: 13,
+  lavaRock: 14,
+  skullPost: 15,
+  sparkle: 16,
+  tuft: 17,
+  gate: 18,
+  fgRock: 19,
+};
+
+const HZ = {
+  raft: 0,
+  crumble: 1,
+  crumbleCracked: 2,
+  fallRock: 3,
+  drip: 4,
+  icicle: 5,
+  coconut: 6,
+  vent: 7,
+  flame: 8,
+  bolt: 9,
+  iceCone: 10,
+  crystal: 11,
+  bubble: 12,
+  gush: 13,
+  lily: 14,
+  log: 15,
+  lift: 16,
+  warn: 17,
+  warp: 18,
+  iceCrumble: 19,
+  snowball: 20,
+  chute: 21,
+  smoke: 22,
+  splash: 23,
+  lavaPillar: 24,
+};
+
+// 地砖每行 9 格：草皮顶 / 左收边 / 右收边、土层 / 左收边 / 右收边、薄平台左 / 中 / 右
+const TILE = { top: 0, topL: 1, topR: 2, fill: 3, fillL: 4, fillR: 5, thinL: 6, thinM: 7, thinR: 8 };
+const BG_LAYERS = ['far', 'mid', 'near'];
+const BG_RATES = [0.1, 0.3, 0.6];
+// 两段地貌交界处，镜头中心前后这么宽的一段里背景逐渐换成下一段
+const THEME_BLEND = 320;
+
+// 镜头中心所在的地貌；走到交界附近时返回前后两段和下一段的混合比例
+function sceneThemes(state, camX) {
+  if (state.inBonus) return { from: BONUS_THEME_ID, to: BONUS_THEME_ID, t: 0 };
+  const center = camX + VIEW_W / 2;
+  const secs = state.stage.sections;
+  for (let i = 1; i < secs.length; i++) {
+    const d = center - secs[i].x0;
+    if (Math.abs(d) < THEME_BLEND / 2) {
+      return { from: secs[i - 1].themeId, to: secs[i].themeId, t: (d + THEME_BLEND / 2) / THEME_BLEND };
+    }
+  }
+  const id = sectionAt(state.stage, center).themeId;
+  return { from: id, to: id, t: 0 };
+}
+
+// 每个地貌的环境粒子：海滩飘叶、洞窟闪光、云崖花瓣、夕阳飞尘、飞瀑水雾、夜林萤火、冰原飘雪、火山火星、奖励关星光
+const AMBIENT = [
+  { kind: 'leaf', count: 10, vx: -0.25, vy: 0.22, size: 4.5 },
+  { kind: 'glint', count: 12, vx: 0, vy: 0, size: 4 },
+  { kind: 'petal', count: 10, vx: -0.35, vy: 0.12, size: 3.5 },
+  { kind: 'dust', count: 14, vx: -0.12, vy: -0.05, size: 3 },
+  { kind: 'mist', count: 14, vx: -0.1, vy: -0.12, size: 6 },
+  { kind: 'firefly', count: 12, vx: 0.05, vy: 0, size: 5 },
+  { kind: 'snow', count: 22, vx: -0.18, vy: 0.42, size: 3.4 },
+  { kind: 'ember', count: 16, vx: 0.08, vy: -0.38, size: 3.6 },
+  { kind: 'glint', count: 16, vx: 0, vy: 0, size: 5 },
+];
+
+const hash = (n) => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+const wrap = (v, size) => ((v % size) + size) % size;
 
 const lerp = (a, b, t) => (Math.abs(b - a) > 24 ? b : a + (b - a) * t);
 
@@ -132,20 +224,19 @@ export async function createIslandView(host, onResize) {
       loader.load(BASE + file, (tex) => resolve(setupTex(tex, opts)), undefined, reject);
     });
 
-  const [charsTex, enemiesTex, itemsTex, bossesTex, tilesTex, ...bgTexList] = await Promise.all([
+  const bgFiles = [];
+  for (let t = 1; t <= BONUS_THEME_ID; t++) {
+    for (const layer of BG_LAYERS) bgFiles.push({ file: `bg-${t}-${layer}.webp`, alpha: layer !== 'far' });
+  }
+  const [charsTex, enemiesTex, itemsTex, bossesTex, tilesTex, decorTex, hazardsTex, ...bgTexList] = await Promise.all([
     loadTex('characters.webp', { alpha: true }),
     loadTex('enemies.webp', { alpha: true }),
     loadTex('items.webp', { alpha: true }),
     loadTex('bosses.webp', { alpha: true }),
     loadTex('tiles.webp', { alpha: true }),
-    loadTex('bg-1.webp', { alpha: false, repeat: true }),
-    loadTex('bg-2.webp', { alpha: false, repeat: true }),
-    loadTex('bg-3.webp', { alpha: false, repeat: true }),
-    loadTex('bg-4.webp', { alpha: false, repeat: true }),
-    loadTex('bg-5.webp', { alpha: false, repeat: true }),
-    loadTex('bg-6.webp', { alpha: false, repeat: true }),
-    loadTex('bg-7.webp', { alpha: false, repeat: true }),
-    loadTex('bg-8.webp', { alpha: false, repeat: true }),
+    loadTex('decor.webp', { alpha: true }),
+    loadTex('hazards.webp', { alpha: true }),
+    ...bgFiles.map(({ file, alpha }) => loadTex(file, { alpha, repeat: true })),
   ]);
 
   // 为图集每一格创建带独立 UV offset/repeat 的共享材质，避免运行时分配
@@ -181,18 +272,54 @@ export async function createIslandView(host, onResize) {
   const enemyMats = sliceAtlas(enemiesTex, 5, 4);
   const itemMats = sliceAtlas(itemsTex, 5, 4);
   const bossMats = sliceAtlas(bossesTex, 4, 4);
-  const tileMats = sliceAtlas(tilesTex, 8, 2);
+  const tileMats = sliceAtlas(tilesTex, 9, 9);
+  const decorMats = sliceAtlas(decorTex, 5, 4);
+  const hzMats = sliceAtlas(hazardsTex, 5, 5);
 
-  // 背景平面
-  const bgMats = bgTexList.map((tex) => {
-    const m = new THREE.MeshBasicMaterial({ map: tex, depthWrite: false, depthTest: false });
+  // 三层视差背景：远景不透明，中景和近景透明叠加
+  const bgMats = bgTexList.map((tex, i) => {
+    const alpha = i % 3 !== 0;
+    const m = new THREE.MeshBasicMaterial({
+      map: tex,
+      depthWrite: false,
+      depthTest: false,
+      transparent: alpha,
+      premultipliedAlpha: alpha,
+    });
     ownedMaterials.add(m);
     return m;
   });
-  const bgMesh = new THREE.Mesh(plane, bgMats[0]);
-  bgMesh.scale.set(VIEW_W, VIEW_H, 1);
-  bgMesh.position.set(VIEW_W * 0.5, VIEW_H * 0.5, 0);
-  scene.add(bgMesh);
+  const bgMeshes = BG_LAYERS.map((_, layer) => {
+    const mesh = new THREE.Mesh(plane, bgMats[layer]);
+    mesh.scale.set(VIEW_W, VIEW_H, 1);
+    mesh.position.set(VIEW_W * 0.5, VIEW_H * 0.5, layer * 0.1);
+    mesh.renderOrder = -10 + layer;
+    scene.add(mesh);
+    return mesh;
+  });
+  // 跨地貌渐变：下一段的三层背景按比例淡入，盖在当前三层之上
+  const bgFadeMats = bgTexList.map((tex, i) => {
+    const alpha = i % 3 !== 0;
+    const m = new THREE.MeshBasicMaterial({
+      map: tex,
+      depthWrite: false,
+      depthTest: false,
+      transparent: true,
+      premultipliedAlpha: alpha,
+      opacity: 0,
+    });
+    ownedMaterials.add(m);
+    return m;
+  });
+  const bgFadeMeshes = BG_LAYERS.map((_, layer) => {
+    const mesh = new THREE.Mesh(plane, bgFadeMats[layer]);
+    mesh.scale.set(VIEW_W, VIEW_H, 1);
+    mesh.position.set(VIEW_W * 0.5, VIEW_H * 0.5, 0.35 + layer * 0.1);
+    mesh.renderOrder = -7 + layer;
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  });
 
   // 软影、柔光环与篝火炽热警示材质
   const shadowTex = makeRadialTexture([[0, 'rgba(16,24,48,0.42)'], [0.7, 'rgba(16,24,48,0.2)'], [1, 'rgba(16,24,48,0)']]);
@@ -232,6 +359,60 @@ export async function createIslandView(host, onResize) {
   ownedMaterials.add(auraMat);
   ownedMaterials.add(fireGlowMat);
   ownedMaterials.add(emberMat);
+
+  function glowMat(stops) {
+    const tex = makeRadialTexture(stops);
+    ownedTextures.add(tex);
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false });
+    ownedMaterials.add(m);
+    return m;
+  }
+  function shapeMat(draw) {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    draw(c.getContext('2d'));
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    ownedTextures.add(tex);
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false });
+    ownedMaterials.add(m);
+    return m;
+  }
+  const ambientMats = {
+    leaf: shapeMat((ctx) => {
+      ctx.fillStyle = '#5fc46a';
+      ctx.strokeStyle = '#2f7a3e';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(32, 32, 26, 12, 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }),
+    petal: shapeMat((ctx) => {
+      ctx.fillStyle = '#ffd6ec';
+      ctx.strokeStyle = '#e88aa6';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(32, 32, 22, 14, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }),
+    glint: bossMats[15],
+    dust: glowMat([[0, 'rgba(255,230,170,0.9)'], [0.6, 'rgba(255,200,120,0.35)'], [1, 'rgba(255,200,120,0)']]),
+    mist: glowMat([[0, 'rgba(240,255,255,0.75)'], [0.6, 'rgba(200,244,255,0.3)'], [1, 'rgba(200,244,255,0)']]),
+    firefly: glowMat([[0, 'rgba(255,255,200,1)'], [0.3, 'rgba(255,240,110,0.85)'], [1, 'rgba(255,230,80,0)']]),
+    snow: glowMat([[0, 'rgba(255,255,255,1)'], [0.55, 'rgba(255,255,255,0.8)'], [1, 'rgba(255,255,255,0)']]),
+    ember: emberMat,
+  };
+
+  // 按图集格子的实际画面位置对齐：artTop 为画面顶边在格子里的比例，让平台表面正好落在碰撞高度
+  function spriteTop(mat, x, topY, w, h, artTop, z, opts) {
+    return sprite(mat, x, topY - artTop * h + h * 0.5, w, h, z, opts);
+  }
+  function spriteBottom(mat, x, bottomY, w, h, z, opts) {
+    return sprite(mat, x, bottomY - h * 0.5, w, h, z, opts);
+  }
 
   // 轻量级 Mesh 池（每帧复用，零对象分配）
   const pool = [];
@@ -309,7 +490,9 @@ export async function createIslandView(host, onResize) {
       else if (ev.type === 'enemyKill') blastPop(ev.x, ev.y, 46);
       else if (ev.type === 'bossHit') blastPop(ev.x, ev.y, 38);
       else if (ev.type === 'bossDefeat') blastPop(ev.x, ev.y, 76);
-      else if (ev.type === 'powerup' || ev.type === 'oneUp') burst(ev.x, ev.y, 12);
+      else if (ev.type === 'powerup' || ev.type === 'oneUp' || ev.type === 'warp' || ev.type === 'section') burst(ev.x, ev.y, 12);
+      else if (ev.type === 'hazardLand' || ev.type === 'bossLand') burst(ev.x, ev.y, 6);
+      else if (ev.type === 'flame') burst(ev.x, ev.y - 20, 8, 'blast');
     }
   }
 
@@ -331,7 +514,163 @@ export async function createIslandView(host, onResize) {
       cameraX: state.cameraX,
       px: state.player.x,
       py: state.player.y,
+      projectiles: new Map(state.projectiles.map((pr) => [pr.id, { x: pr.x, y: pr.y }])),
     };
+  }
+
+  // 地面段两端是否需要收边：相邻地面与本段同高或更高时视为连续，不画收边；
+  // leftBelow / rightBelow 为侧面露出到哪一高度（相邻较矮地面的表面，或屏幕底）
+  const capCache = new WeakMap();
+  function segmentCaps(stage) {
+    let caps = capCache.get(stage);
+    if (caps) return caps;
+    caps = new Map();
+    for (const seg of stage.segments) {
+      let left = true;
+      let right = true;
+      let leftBelow = VIEW_H + 32;
+      let rightBelow = VIEW_H + 32;
+      for (const o of stage.segments) {
+        if (o === seg || o.zone !== seg.zone) continue;
+        if (Math.abs(o.x + o.w - seg.x) < 2) {
+          if (o.y <= seg.y) left = false;
+          else leftBelow = Math.min(leftBelow, o.y);
+        }
+        if (Math.abs(o.x - (seg.x + seg.w)) < 2) {
+          if (o.y <= seg.y) right = false;
+          else rightBelow = Math.min(rightBelow, o.y);
+        }
+      }
+      caps.set(seg, { left, right, leftBelow, rightBelow });
+    }
+    capCache.set(stage, caps);
+    return caps;
+  }
+
+  function drawHazards(state, camX, visLeft, visRight, motionOk) {
+    const frame = state.frame;
+    for (const hz of state.stage.hazards) {
+      if (hz.x < visLeft - 30 || hz.x > visRight + 30) continue;
+      const sx = hz.x - camX;
+      if (hz.type === 'fallRock' || hz.type === 'coconut' || hz.type === 'icicle') {
+        if (hz.state === 'done') continue;
+        const cell = HZ[hz.type];
+        const size = hz.type === 'fallRock' ? 24 : hz.type === 'coconut' ? 16 : 20;
+        const y = hz.state === 'fall' ? hz.fy : hz.topY;
+        const shake = hz.state === 'warn' && motionOk ? Math.sin(frame * 1.9) * 1.4 : 0;
+        sprite(hzMats[cell], sx + shake, y, size, size, 2.3);
+        if (hz.state === 'warn' || hz.state === 'fall') {
+          const drop = hz.state === 'fall' ? Math.min(1, (hz.fy - hz.topY) / Math.max(1, hz.groundY - hz.topY)) : 0.2;
+          sprite(shadowMat, sx, hz.groundY - 1, 12 + drop * 14, 4 + drop * 2, 2.2);
+          if (hz.state === 'warn') sprite(hzMats[HZ.warn], sx, hz.groundY - 6, 20, 20, 2.25);
+        }
+      } else if (hz.type === 'drip') {
+        const ph = hazardPhase(hz, frame);
+        if (ph.phase === 'active') {
+          sprite(hzMats[HZ.drip], sx, ph.y, 9, 11, 2.3);
+        } else {
+          const grow = ph.phase === 'warn' ? 0.5 + (ph.t / 30) * 0.5 : 0.45;
+          sprite(hzMats[HZ.drip], sx, hz.topY + 4 * grow, 9 * grow, 11 * grow, 2.3);
+          if (ph.phase === 'warn') sprite(shadowMat, sx, hz.groundY - 1, 10, 3, 2.2);
+        }
+      } else if (hz.type === 'flame') {
+        const ph = hazardPhase(hz, frame);
+        if (ph.phase === 'active') {
+          const flick = motionOk ? 1 + Math.sin(frame * 0.9) * 0.06 : 1;
+          const rise = Math.min(1, (ph.t + 1) / 8);
+          const h = FLAME_HEIGHT * rise;
+          sprite(fireGlowMat, sx, hz.groundY - h * 0.5, 36, h + 16, 2.5);
+          spriteBottom(hzMats[HZ.flame], sx, hz.groundY - 4, 22 * flick, h, 2.6);
+        } else if (ph.phase === 'warn') {
+          const puff = (ph.t % 20) / 20;
+          sprite(hzMats[HZ.smoke], sx + (motionOk ? Math.sin(frame * 0.3) * 2 : 0), hz.groundY - 12 - puff * 18, 14 + puff * 8, 14 + puff * 8, 2.5);
+          sprite(fireGlowMat, sx, hz.groundY - 6, 22, 12, 2.45);
+        }
+        spriteBottom(hzMats[HZ.vent], sx, hz.groundY + 4, 26, 26, 2.7);
+      } else if (hz.type === 'gush') {
+        const ph = hazardPhase(hz, frame);
+        const w = ph.phase === 'active' ? 30 : ph.phase === 'warn' ? 12 : 5;
+        sprite(hzMats[HZ.gush], sx, hz.groundY * 0.5, w, hz.groundY + 4, 0.95);
+        if (ph.phase === 'active') {
+          const bounce = motionOk ? Math.sin(frame * 0.5) * 2 : 0;
+          sprite(hzMats[HZ.splash], sx, hz.groundY - 8 + bounce, 34, 20, 2.35);
+        }
+      } else if (hz.type === 'boulderGen') {
+        spriteBottom(hzMats[HZ.chute], sx + 10, hz.groundY + 2, 44, 44, 0.95);
+      }
+    }
+  }
+
+  // 环境粒子：位置只由游戏帧数和镜头决定，暂停时自然冻结
+  function drawAmbient(themeIdx, frame, camX) {
+    const cfg = AMBIENT[themeIdx];
+    const mat = ambientMats[cfg.kind];
+    for (let i = 0; i < cfg.count; i++) {
+      const depth = 0.35 + hash(i * 3.1 + themeIdx) * 0.6;
+      const baseX = hash(i * 7.7 + themeIdx * 13) * (VIEW_W + 40);
+      const baseY = hash(i * 5.3 + themeIdx * 17) * (VIEW_H + 40);
+      const sway = Math.sin(frame * 0.03 + i * 1.7) * 6;
+      let x = wrap(baseX + frame * cfg.vx * depth - camX * depth * 0.6 + sway, VIEW_W + 40) - 20;
+      let y = wrap(baseY + frame * cfg.vy * depth, VIEW_H + 40) - 20;
+      let size = cfg.size * (0.6 + depth * 0.6);
+      if (cfg.kind === 'firefly') {
+        y = 110 + baseY * 0.4 + Math.sin(frame * 0.02 + i) * 12;
+        size *= 0.6 + Math.max(0, Math.sin(frame * 0.05 + i * 2.3)) * 0.8;
+      } else if (cfg.kind === 'glint') {
+        size *= Math.max(0, Math.sin(frame * 0.04 + i * 1.9));
+        if (size < 0.4) continue;
+      } else if (cfg.kind === 'mist') {
+        y = 120 + wrap(baseY + frame * cfg.vy * depth, 100);
+      }
+      sprite(mat, x, y, size, size, 4.6, { rot: cfg.kind === 'leaf' || cfg.kind === 'petal' ? frame * 0.02 + i : 0 });
+    }
+  }
+
+  // 魔王招式：预告期在落点画警示圈，生效后画对应主题的火球、泡泡、晶石、冰锥、火柱、落雷或骷髅
+  function drawBossShot(shot, camX, frame) {
+    const GROUND = 204;
+    const sx = shot.x - camX;
+    if (shot.markX != null && (shot.warn > 0 || shot.kind === 'fire' || shot.kind === 'crystal' || shot.kind === 'icicle')) {
+      const pulse = 0.85 + Math.sin(frame * 0.5) * 0.15;
+      sprite(hzMats[HZ.warn], shot.markX - camX, GROUND - 7, 24 * pulse, 24 * pulse, 2.2);
+    }
+    if (shot.warn > 0) {
+      if (shot.kind === 'pillar') {
+        sprite(hzMats[HZ.smoke], sx, GROUND - 10 - (frame % 16), 16, 16, 2.4);
+        sprite(fireGlowMat, sx, GROUND - 4, 28, 14, 2.3);
+      } else if (shot.kind === 'bolt') {
+        sprite(hzMats[HZ.smoke], sx, 26, 44, 26, 3.7);
+        sprite(hzMats[HZ.smoke], sx - 14, 30, 30, 20, 3.7);
+      }
+      return;
+    }
+    switch (shot.kind) {
+      case 'bubble':
+        sprite(hzMats[HZ.bubble], sx, shot.y, 18, 18, 3.8);
+        break;
+      case 'crystal':
+        sprite(hzMats[HZ.crystal], sx, shot.y, 12, 20, 3.8);
+        break;
+      case 'icicle':
+        sprite(hzMats[HZ.icicle], sx, shot.y, 14, 20, 3.8);
+        break;
+      case 'iceCone':
+        sprite(hzMats[HZ.iceCone], sx, shot.y - 2, 24, 24, 3.8);
+        break;
+      case 'pillar':
+        sprite(fireGlowMat, sx, shot.y, 34, shot.h + 14, 3.75);
+        sprite(hzMats[HZ.lavaPillar], sx, shot.y, shot.w + 6, shot.h, 3.8);
+        break;
+      case 'bolt':
+        sprite(auraMat, sx, shot.y, 36, shot.h, 3.75);
+        sprite(hzMats[HZ.bolt], sx, shot.y, 28, shot.h, 3.8);
+        break;
+      case 'skull':
+        sprite(enemyMats[ENEMY_CELL.skull[0]], sx, shot.y, 18, 18, 3.8, { rot: frame * 0.2 });
+        break;
+      default:
+        sprite(bossMats[3], sx, shot.y, 18, 18, 3.8, { rot: frame * 0.25 });
+    }
   }
 
   function render(state, alpha = 1) {
@@ -343,56 +682,126 @@ export async function createIslandView(host, onResize) {
     const px = useLerp ? lerp(prevPose.px, state.player.x, alpha) : state.player.x;
     const py = useLerp ? lerp(prevPose.py, state.player.y, alpha) : state.player.y;
 
-    const themeIdx = Math.max(0, Math.min(bgMats.length - 1, (state.stage.themeId || 1) - 1));
-    const bgMat = bgMats[themeIdx];
-    bgMesh.material = bgMat;
-    if (!reduceMotionQuery?.matches) {
-      bgMat.map.offset.x = (camX * 0.0011) % 1;
+    const stageTheme = state.stage.themeId || 1;
+    const themes = sceneThemes(state, camX);
+    const fromIdx = themes.from - 1;
+    const toIdx = themes.to - 1;
+    const themeIdx = themes.t < 0.5 ? fromIdx : toIdx;
+    const motionOk = !reduceMotionQuery?.matches;
+    const fading = toIdx !== fromIdx && themes.t > 0;
+    for (let layer = 0; layer < bgMeshes.length; layer++) {
+      const mat = bgMats[fromIdx * 3 + layer];
+      bgMeshes[layer].material = mat;
+      if (motionOk) mat.map.offset.x = wrap((camX * BG_RATES[layer]) / VIEW_W, 1);
+      bgFadeMeshes[layer].visible = fading;
+      if (fading) {
+        const fade = bgFadeMats[toIdx * 3 + layer];
+        fade.opacity = themes.t;
+        bgFadeMeshes[layer].material = fade;
+        if (motionOk) fade.map.offset.x = wrap((camX * BG_RATES[layer]) / VIEW_W, 1);
+      }
     }
 
     const visLeft = camX - 24;
     const visRight = camX + VIEW_W + 24;
-    const topTileMat = tileMats[themeIdx];
-    const fillTileMat = tileMats[8 + themeIdx];
+    const bonusRow = (BONUS_THEME_ID - 1) * 9;
+    const rowOf = (theme) => ((theme ?? stageTheme) - 1) * 9;
+    const caps = segmentCaps(state.stage);
 
-    // 1. 地面段
+    // 1. 地面段（两端带收边，与相邻同高或更高的地面相接时不收边）
     for (const seg of state.stage.segments) {
       if (seg.x + seg.w < visLeft || seg.x > visRight) continue;
-      const startCol = Math.max(0, Math.floor((visLeft - seg.x) / 16));
-      const endCol = Math.ceil((Math.min(seg.x + seg.w, visRight) - seg.x) / 16);
+      const row = seg.zone === 'bonus' ? bonusRow : rowOf(seg.theme);
+      const cap = caps.get(seg);
+      const cols = Math.max(1, Math.round(seg.w / 16));
+      const cw = seg.w / cols;
+      const startCol = Math.max(0, Math.floor((visLeft - seg.x) / cw));
+      const endCol = Math.min(cols, Math.ceil((visRight - seg.x) / cw));
       for (let c = startCol; c < endCol; c++) {
-        const wx = seg.x + c * 16 + 8;
-        const sx = wx - camX;
-        sprite(topTileMat, sx, seg.y + 8, 16.5, 16.5, 1);
+        const sx = seg.x + c * cw + cw * 0.5 - camX;
+        const edgeL = c === 0 && cap.left;
+        const edgeR = c === cols - 1 && cap.right;
+        const topCell = edgeL && !edgeR ? TILE.topL : edgeR && !edgeL ? TILE.topR : TILE.top;
+        sprite(tileMats[row + topCell], sx, seg.y + 8, cw + 0.5, 16.5, 1);
         for (let rowY = seg.y + 24; rowY <= VIEW_H + 16; rowY += 16) {
-          sprite(fillTileMat, sx, rowY, 16.5, 16.5, 1);
+          const sideL = edgeL && rowY - 8 < cap.leftBelow;
+          const sideR = edgeR && rowY - 8 < cap.rightBelow;
+          const fillCell = sideL && !sideR ? TILE.fillL : sideR && !sideL ? TILE.fillR : TILE.fill;
+          sprite(tileMats[row + fillCell], sx, rowY, cw + 0.5, 16.5, 1);
         }
       }
     }
 
-    // 2. 高空平台与移动浮云
+    // 2. 平台：薄跳台、浮云、碎石台、木筏、荷叶、浮木、熔岩升降台
     for (const pl of state.stage.platforms) {
-      if (pl.x + pl.w < visLeft || pl.x > visRight) continue;
-      const sx = pl.x + pl.w * 0.5 - camX;
+      if (pl.x + pl.w < visLeft - 20 || pl.x > visRight + 20) continue;
+      const cx = pl.x + pl.w * 0.5 - camX;
       if (pl.kind === 'cloud') {
-        sprite(bossMats[12], sx, pl.y + 8, pl.w + 10, 22, 1.5);
+        sprite(bossMats[12], cx, pl.y + 8, pl.w + 10, 22, 1.5);
+      } else if (pl.kind === 'crumble') {
+        if (pl.crumble === 'gone') continue;
+        const shaking = pl.crumble === 'shake';
+        const jitter = shaking && motionOk ? Math.sin(state.frame * 1.7) * 1.2 : 0;
+        const cell = pl.theme === 7 ? HZ.iceCrumble : shaking || pl.crumble === 'fall' ? HZ.crumbleCracked : HZ.crumble;
+        const w = pl.w + 8;
+        spriteTop(hzMats[cell], cx + jitter, pl.y - 1, w, w, 70 / 256, 1.5);
+      } else if (pl.kind === 'raft') {
+        // 停靠时木筏贴近岸边水面，不插进左右泥土地砖（同时兼容旧存档）
+        let left = pl.x;
+        let right = pl.x + pl.w;
+        for (const seg of state.stage.segments) {
+          if (seg.zone === 'bonus' || seg.y > pl.y + 8) continue;
+          const sx1 = seg.x + seg.w;
+          if (sx1 <= pl.x + pl.w * 0.5 && sx1 > left - 1) left = sx1 + 1;
+          if (seg.x >= pl.x + pl.w * 0.5 && seg.x < right + 1) right = seg.x - 1;
+        }
+        const rw = Math.max(pl.w * 0.75, right - left);
+        const rcx = (left + right) * 0.5 - camX;
+        spriteTop(hzMats[HZ.raft], rcx, pl.y - 1 + (motionOk ? pl.bob || 0 : 0), rw, rw, 96 / 256, 1.5);
+      } else if (pl.kind === 'lily' || pl.kind === 'log' || pl.kind === 'lift') {
+        const cell = HZ[pl.kind];
+        const artTop = { lily: 86, log: 88, lift: 76 }[pl.kind] / 256;
+        const w = pl.w + (pl.kind === 'lily' ? 14 : 6);
+        spriteTop(hzMats[cell], cx, pl.y - 1 + (motionOk ? pl.bob || 0 : 0), w, w, artTop, 1.5);
       } else {
-        const cols = Math.max(1, Math.round(pl.w / 16));
+        const row = pl.y < 0 || pl.zone === 'bonus' ? bonusRow : rowOf(pl.theme);
+        const cols = Math.max(2, Math.round(pl.w / 16));
+        const cw = pl.w / cols;
         for (let c = 0; c < cols; c++) {
-          sprite(topTileMat, pl.x + c * 16 + 8 - camX, pl.y + 7, 16.5, 14, 1.5);
+          const cell = c === 0 ? TILE.thinL : c === cols - 1 ? TILE.thinR : TILE.thinM;
+          sprite(tileMats[row + cell], pl.x + c * cw + cw * 0.5 - camX, pl.y + 8, cw + 0.4, 16.5, 1.5);
         }
       }
     }
 
-    // 3. 检查点路标 & 终点彩笔花牌
+    // 2.5 地貌装饰（立在地面上，位于地砖之后；闪光提示隐藏蛋位置）
+    for (const d of state.stage.decorations) {
+      if (d.x < visLeft - 40 || d.x > visRight + 40) continue;
+      const cell = DECOR_CELL[d.kind];
+      if (cell === undefined) continue;
+      if (d.kind === 'sparkle') {
+        const tw = motionOk ? 0.75 + Math.sin(state.frame * 0.15 + d.x) * 0.25 : 1;
+        sprite(decorMats[cell], d.x - camX, d.y, 14 * d.scale * tw, 14 * d.scale * tw, 2.4, { rot: motionOk ? state.frame * 0.02 : 0 });
+        continue;
+      }
+      const size = 40 * d.scale;
+      spriteBottom(decorMats[cell], d.x - camX, d.y + 3, size, size, 0.9, { flipX: d.flip });
+    }
+
+    // 2.6 云端奖励关出口彩虹门
+    for (const room of state.stage.bonusRooms) {
+      if (room.exitX < visLeft || room.exitX > visRight) continue;
+      spriteBottom(decorMats[DECOR_CELL.gate], room.exitX - camX, room.startY + 2, 54, 54, 0.95);
+    }
+
+    // 2.7 场景机关
+    drawHazards(state, camX, visLeft, visRight, motionOk);
+
+    // 3. 检查点路标旗（立在复活点偏左一旁、旗面高出主角头顶，避免与人物头部重叠）
     for (const cp of state.stage.checkpoints) {
       if (cp.index === 1 || cp.x < visLeft || cp.x > visRight) continue;
-      sprite(itemMats[19], cp.x - camX, cp.y - 16, 28, 32, 1.6);
+      spriteBottom(itemMats[19], cp.x - 16 - camX, cp.y + 1, 24, 44, 1.6);
     }
-    if (!state.stage.isBossStage && state.stage.goalX >= visLeft && state.stage.goalX <= visRight) {
-      sprite(itemMats[19], state.stage.goalX - camX, 204 - 22, 38, 44, 1.8);
-    }
-
     // 4. 弹簧垫、花盆与绊脚大石头
     for (const sp of state.stage.springs) {
       if (sp.x < visLeft || sp.x > visRight) continue;
@@ -426,6 +835,11 @@ export async function createIslandView(host, onResize) {
     // 7. 蛋里孵出的道具
     for (const pk of state.pickups) {
       if (pk.collected || pk.x < visLeft || pk.x > visRight) continue;
+      if (pk.kind === 'warp') {
+        sprite(auraMat, pk.x - camX, pk.y - 2, 34, 34, 2.75);
+        sprite(hzMats[HZ.warp], pk.x - camX, pk.y, 26, 26, 2.8);
+        continue;
+      }
       const cell = PICKUP_CELL[pk.kind] ?? 9;
       sprite(itemMats[cell], pk.x - camX, pk.y, 20, 20, 2.8);
     }
@@ -456,6 +870,10 @@ export async function createIslandView(host, onResize) {
         }
         continue;
       }
+      if (en.type === 'boulder' && en.skin === 'snow') {
+        sprite(hzMats[HZ.snowball], en.x - camX, en.y, 24, 24, 3, { rot: en.rot || 0 });
+        continue;
+      }
       const cell = en.type === 'frog' ? (en.vy !== 0 ? pair[1] : pair[0]) : pair[animBit];
       sprite(enemyMats[cell], en.x - camX, en.y, 24, 24, 3, {
         flipX: en.dir > 0,
@@ -484,7 +902,7 @@ export async function createIslandView(host, onResize) {
       }
       for (const shot of state.bossShots) {
         if (!shot.alive) continue;
-        sprite(bossMats[3], shot.x - camX, shot.y, 18, 18, 3.8, { rot: state.frame * 0.25 });
+        drawBossShot(shot, camX, state.frame);
       }
     }
 
@@ -530,9 +948,11 @@ export async function createIslandView(host, onResize) {
       if (!pr.alive) continue;
       const cell = pr.kind === 'fireball' ? 10 : 9;
       const sz = pr.kind === 'fireball' ? 18 : 20;
-      const sx = pr.x - camX;
-      sprite(pr.kind === 'fireball' ? fireGlowMat : auraMat, sx, pr.y, sz * 1.35, sz * 1.35, 4.1);
-      sprite(itemMats[cell], sx, pr.y, sz, sz, 4.2, { rot: pr.rot });
+      const prev = useLerp ? prevPose.projectiles.get(pr.id) : null;
+      const sx = (prev ? lerp(prev.x, pr.x, alpha) : pr.x) - camX;
+      const sy = prev ? lerp(prev.y, pr.y, alpha) : pr.y;
+      sprite(pr.kind === 'fireball' ? fireGlowMat : auraMat, sx, sy, sz * 1.35, sz * 1.35, 4.1);
+      sprite(itemMats[cell], sx, sy, sz, sz, 4.2, { rot: pr.rot });
       if (allowFx && state.phase === 'play' && state.frame % 2 === 0) {
         particles.push({
           x: pr.x - pr.vx * 0.8,
@@ -580,6 +1000,9 @@ export async function createIslandView(host, onResize) {
         sprite(bossMats[15], pt.x - camX, pt.y, scale, scale, 4.5, { rot: pt.life * 0.25 });
       }
     }
+
+    // 12.5 环境粒子（减少动效时关闭粒子）
+    if (motionOk && quality === 'high') drawAmbient(themeIdx, state.frame, camX);
 
     // 13. 飘字
     for (const pop of state.popups) {

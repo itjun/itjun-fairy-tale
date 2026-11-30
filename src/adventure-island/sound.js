@@ -465,6 +465,39 @@ export class IslandSound {
         this.tone(587, 0.06, 'square', 0.045);
         this.tone(880, 0.09, 'square', 0.045, null, 0.06);
         break;
+      case 'section':
+        // 走进下一段地貌：上行琶音
+        [440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.07, 'square', 0.045, null, i * 0.07));
+        break;
+      case 'hazardWarn':
+        // 落石摇晃、喷火口冒烟、滚石出洞前的提醒：短促双音
+        this.tone(payload.kind === 'flame' ? 300 : 520, 0.05, 'square', 0.04, null);
+        this.tone(payload.kind === 'flame' ? 260 : 440, 0.05, 'square', 0.04, null, 0.07);
+        break;
+      case 'hazardLand':
+        this.noise(0.1, 0.05, 420);
+        this.tone(130, 0.1, 'triangle', 0.06, 70);
+        break;
+      case 'splash':
+        this.noise(0.09, 0.04, 2400);
+        this.tone(700, 0.06, 'triangle', 0.035, 380);
+        break;
+      case 'flame':
+        this.noise(0.22, 0.05, 700);
+        this.tone(160, 0.2, 'sawtooth', 0.04, 90);
+        break;
+      case 'warp':
+        [523, 659, 784, 1047].forEach((f, i) =>
+          this.tone(payload.back ? f * 0.75 : f, 0.08, 'square', 0.045, null, (payload.back ? 3 - i : i) * 0.05),
+        );
+        break;
+      case 'bossWarn':
+        this.tone(196, 0.16, 'square', 0.05, 392);
+        break;
+      case 'bossLand':
+        this.noise(0.14, 0.06, 300);
+        this.tone(90, 0.14, 'triangle', 0.08, 50);
+        break;
       case 'stageClear':
         this.playTrack('clear');
         break;
