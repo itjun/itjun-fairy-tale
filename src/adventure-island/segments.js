@@ -33,7 +33,7 @@ export const THEME_DECOR = {
 
 const WATER_THEMES = new Set([1, 3, 5]);
 
-// 每关蛋里奖励的轮换顺序（开局固定一颗圆月弯刀蛋，之后从这里依次取）
+// 每关蛋里奖励的轮换顺序（开局固定一颗石斧蛋，之后从这里依次取）
 const EGG_SEQUENCE = ['skateboard', 'fireball', 'milk', 'fairy', 'pepper', 'skateboard', 'one_up', 'fireball', 'milk', 'pepper'];
 
 // 一个大关由 4 段地貌接成：themeId、diff 随 setSection 切换，id 在整个大关内唯一
@@ -260,7 +260,7 @@ export function createBuilder({ stageIndex, area, rng }) {
 // ---------------------------------------------------------------- 通用段落
 
 function start(b) {
-  // 开局安全平地：开局白蛋给圆月弯刀，一颗指引香蕉
+  // 开局安全平地：开局白蛋给石斧，一颗指引香蕉
   b.ground(0, 240, GROUND_Y);
   b.egg(138, GROUND_Y - 16, 'axe');
   b.fruit(98, GROUND_Y - 22, 'banana');

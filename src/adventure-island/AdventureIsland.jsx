@@ -503,7 +503,7 @@ export default function AdventureIsland({ isSound, onSound, onExit, isResuming =
 
             <div className="ai-rail-card">
               <div className="ai-gear-tags" aria-label="装备与状态">
-                {(hud?.weapon ?? 'axe') === 'axe' && <span className="ai-gear-pill">圆月弯刀</span>}
+                {(hud?.weapon ?? 'axe') === 'axe' && <span className="ai-gear-pill">石斧</span>}
                 {hud?.weapon === 'fireball' && <span className="ai-gear-pill fire">红火球</span>}
                 {hud?.skateboard && <span className="ai-gear-pill skate">彩笔滑板</span>}
                 {(hud?.fairyTimer ?? 0) > 0 && <span className="ai-gear-pill fairy">妖精无敌</span>}
@@ -615,7 +615,7 @@ export default function AdventureIsland({ isSound, onSound, onExit, isResuming =
               <span className="ai-eyebrow">东海海岛 · FC 经典彩笔版</span>
               <h1>冒险岛</h1>
               <p className="ai-subtitle">
-                {TOTAL_STAGES} 座海岛，每座都是一整条长长的大关！一路穿过四种地貌，乘木筏、躲落石、踩云梯，找出藏在路上的云端奖励关，扔圆月弯刀打败关底的变脸大魔王。
+                {TOTAL_STAGES} 座海岛，每座都是一整条长长的大关！一路穿过四种地貌，乘木筏、躲落石、踩云梯，找出藏在路上的云端奖励关，扔石斧打败关底的变脸大魔王。
               </p>
 
               <div className="ai-hero-picker" role="group" aria-label="选择主人公">
@@ -748,7 +748,7 @@ export default function AdventureIsland({ isSound, onSound, onExit, isResuming =
               <span className="ai-eyebrow">全部 {TOTAL_STAGES} 座海岛大通关！</span>
               <h1>{activeHero.name}救出了海岛小伙伴！</h1>
               <p className="ai-subtitle">
-                8 位变脸大魔王都被彩笔圆月弯刀和火球打跑啦！海滩上升起大彩虹，大家一起开水果派对吧！
+                8 位变脸大魔王都被彩笔石斧和火球打跑啦！海滩上升起大彩虹，大家一起开水果派对吧！
               </p>
               <div className="ai-stats-strip">
                 <span>最终得分：{hud?.score ?? 0}</span>

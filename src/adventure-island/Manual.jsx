@@ -17,7 +17,7 @@ const BASICS_CARDS = [
     rows: 4,
     name: '一路吃水果',
     tag: '回复体力',
-    desc: '顶部有 16 格体力槽，会随奔跑慢慢消耗。香蕉、苹果、菠萝、西瓜和草莓都能补体力并加分，连续吃还能拿连击奖励！',
+    desc: '顶部有 16 格体力槽，会随奔跑慢慢消耗。香蕉、苹果、甜瓜、番茄和胡萝卜都能补体力并加分，连续吃还能拿连击奖励！',
   },
   {
     atlas: 'items',
@@ -35,7 +35,7 @@ const BASICS_CARDS = [
     rows: 4,
     name: '绊脚大石头',
     tag: '小心绊倒',
-    desc: '踩到路上的大石头不会立刻掉命，但会绊倒并扣掉 3 格体力。按跳越过去，或者用圆月弯刀和火球敲碎它！',
+    desc: '踩到路上的大石头不会立刻掉命，但会绊倒并扣掉 3 格体力。按跳越过去，或者用石斧和火球敲碎它！',
   },
   {
     atlas: 'items',
@@ -65,7 +65,7 @@ const HAZARD_CARDS = [
     rows: 4,
     name: '落石·椰子·冰柱',
     tag: '先摇晃再落下',
-    desc: '头顶的石头、椰子和冰柱在你靠近时会先摇一摇，地上出现影子后才落下。快跑过去，或者扔圆月弯刀把它打碎！',
+    desc: '头顶的石头、椰子和冰柱在你靠近时会先摇一摇，地上出现影子后才落下。快跑过去，或者扔石斧把它打碎！',
   },
   {
     atlas: 'hazards',
@@ -111,9 +111,9 @@ const EGGS_CARDS = [
     cell: 9,
     cols: 5,
     rows: 4,
-    name: '圆月弯刀与红火球',
+    name: '石斧与红火球',
     tag: '自动跟踪打爆怪物',
-    desc: '主角随身自带圆月弯刀，扔出后会自动沿弧线跟踪附近怪物并一击打爆！敲开白色斑点蛋还能升级为威力双倍、可跟踪扑灭燃烧营火的红火球。',
+    desc: '主角随身自带石斧，扔出后会自动沿弧线跟踪附近怪物并一击打爆！敲开白色斑点蛋还能升级为威力双倍、可跟踪扑灭燃烧营火的红火球。',
   },
   {
     atlas: 'items',
@@ -152,7 +152,7 @@ const ENEMY_CARDS = [
     rows: 4,
     name: '海岛小怪',
     tag: '蜗牛 / 毒蛇 / 蛙',
-    desc: '蜗牛慢慢爬、青蛙定时起跳、乌鸦和蝙蝠会波浪飞行、跃鱼从水面跳出。看清节奏跳过去，或者扔圆月弯刀打败它们！',
+    desc: '蜗牛慢慢爬、青蛙定时起跳、乌鸦和蝙蝠会波浪飞行、跃鱼从水面跳出。看清节奏跳过去，或者扔石斧打败它们！',
   },
   {
     atlas: 'enemies',
@@ -161,7 +161,7 @@ const ENEMY_CARDS = [
     rows: 4,
     name: '营火与滚石',
     tag: '火球克星',
-    desc: '燃烧的营火不怕普通圆月弯刀，必须跳过或者用红火球扑灭；滚石要打两下弯刀，或者一发火球击碎。',
+    desc: '燃烧的营火不怕普通石斧，必须跳过或者用红火球扑灭；滚石要打两下石斧，或者一发火球击碎。',
   },
   {
     atlas: 'bosses',
@@ -268,7 +268,7 @@ export function IslandManual({ isPadUi, onClose }) {
               <span>{isPadUi ? <PadKey name="A" /> : <><kbd className="ai-kbd">K</kbd> / <kbd className="ai-kbd">Space</kbd> / <kbd className="ai-kbd">↑</kbd></>}</span>
             </div>
             <div className="ai-control-row">
-              <strong>投掷圆月弯刀·火球 / 按住加速跑</strong>
+              <strong>投掷石斧·火球 / 按住加速跑</strong>
               <span>{isPadUi ? <PadKey name="X" /> : <><kbd className="ai-kbd">J</kbd> / <kbd className="ai-kbd">Z</kbd></>}</span>
             </div>
             <div className="ai-control-row">

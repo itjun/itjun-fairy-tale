@@ -481,7 +481,7 @@ export function tickIsland(state, input = {}) {
     p.vy *= 0.72;
   }
 
-  // 投掷自动跟踪武器（圆月弯刀 / 红火球）：同屏只有一把，打中、飞出屏幕或飞到尽头后才能扔下一把
+  // 投掷自动跟踪武器（石斧 / 红火球）：同屏只有一把，打中、飞出屏幕或飞到尽头后才能扔下一把
   if (attackPressed && p.weapon && p.attackCooldown === 0 && p.tripTimer === 0 && state.projectiles.length === 0) {
     const isFire = p.weapon === 'fireball';
     const speed = isFire ? 4.2 : 3.55;

@@ -5,9 +5,9 @@ import { GROUND_Y, VIEW_H, VIEW_W, findGroundYAt } from './stages.js';
 export const FRUIT_DATA = Object.freeze({
   banana: { name: '香蕉', vitality: 240, score: 50, cell: 0 },
   apple: { name: '苹果', vitality: 280, score: 100, cell: 1 },
-  pineapple: { name: '菠萝', vitality: 340, score: 200, cell: 2 },
-  watermelon: { name: '西瓜', vitality: 380, score: 300, cell: 3 },
-  melon: { name: '草莓', vitality: 320, score: 250, cell: 4 },
+  pineapple: { name: '甜瓜', vitality: 340, score: 200, cell: 2 },
+  watermelon: { name: '番茄', vitality: 380, score: 300, cell: 3 },
+  melon: { name: '胡萝卜', vitality: 320, score: 250, cell: 4 },
   milk: { name: '牛奶', vitality: 1600, score: 500, cell: 5 },
 });
 
@@ -509,7 +509,7 @@ export function tickProjectiles(state, emit, onHitBoss) {
     }
     if (!pr.alive) continue;
 
-    // 击碎石头（火球必碎，圆月弯刀可碎碎石）
+    // 击碎石头（火球必碎，石斧可碎碎石）
     for (const rk of stage.rocks) {
       if (!rk.alive) continue;
       if (Math.abs(pr.x - rk.x) < 14 && Math.abs(pr.y - rk.y) < 14) {

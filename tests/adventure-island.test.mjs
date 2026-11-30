@@ -73,7 +73,7 @@ test('8 座岛各是一整条长关：4 段地貌依次相接、主线可达、�
     for (const room of stage.bonusRooms) assert.ok(room.x0 > stage.length, '奖励关应在主线之外');
     bonusTotal += stage.bonusRooms.length;
 
-    // 起点安全区必有一颗给圆月弯刀的白蛋
+    // 起点安全区必有一颗给石斧的白蛋
     assert.ok(stage.eggs.some((e) => e.kind === 'white' && e.reward === 'axe' && !e.hidden), `第 ${stage.code} 关开局必有武器白蛋`);
   }
   assert.ok(bonusTotal >= 16, `一共 ${bonusTotal} 间云端奖励关`);
@@ -351,7 +351,7 @@ test('开局与检查点复活自带石斧可随时打下空中怪，水果分�
     }
   }
 
-  // 高空偏置乌鸦：圆月弯刀直线扔出后应自动向上转弯跟踪并打爆怪物
+  // 高空偏置乌鸦：石斧直线扔出后应自动向上转弯跟踪并打爆怪物
   const crow = {
     id: 'test-crow',
     type: 'crow',
@@ -375,8 +375,8 @@ test('开局与检查点复活自带石斧可随时打下空中怪，水果分�
     if (state.projectiles.some((pr) => pr.vy < -1.2)) curvedUp = true;
     if (state.events.some((e) => e.type === 'enemyKill')) exploded = true;
   }
-  assert.equal(curvedUp, true, '圆月弯刀应主动向上转弯自动跟踪高空目标');
-  assert.equal(crow.alive, false, '自动跟踪的圆月弯刀应命中并打爆高空乌鸦');
+  assert.equal(curvedUp, true, '石斧应主动向上转弯自动跟踪高空目标');
+  assert.equal(crow.alive, false, '自动跟踪的石斧应命中并打爆高空乌鸦');
   assert.equal(exploded, true, '击破怪物应触发 enemyKill 爆炸事件');
 
   // 中段检查点掉命复活后仍保留基础石斧，不会手无寸铁

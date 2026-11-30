@@ -943,7 +943,7 @@ export async function createIslandView(host, onResize) {
       sprite(itemMats[16], psx, py - 38 + Math.sin(state.frame * 0.2) * 2, 16, 16, 4.3);
     }
 
-    // 11. 主角投掷武器（自动跟踪圆月弯刀 / 红火球 + 跟踪尾迹）
+    // 11. 主角投掷武器（石斧翻滚 / 红火球 + 尾迹）
     for (const pr of state.projectiles) {
       if (!pr.alive) continue;
       const cell = pr.kind === 'fireball' ? 10 : 9;
@@ -951,7 +951,7 @@ export async function createIslandView(host, onResize) {
       const prev = useLerp ? prevPose.projectiles.get(pr.id) : null;
       const sx = (prev ? lerp(prev.x, pr.x, alpha) : pr.x) - camX;
       const sy = prev ? lerp(prev.y, pr.y, alpha) : pr.y;
-      sprite(pr.kind === 'fireball' ? fireGlowMat : auraMat, sx, sy, sz * 1.35, sz * 1.35, 4.1);
+      if (pr.kind === 'fireball') sprite(fireGlowMat, sx, sy, sz * 1.35, sz * 1.35, 4.1);
       sprite(itemMats[cell], sx, sy, sz, sz, 4.2, { rot: pr.rot });
       if (allowFx && state.phase === 'play' && state.frame % 2 === 0) {
         particles.push({
@@ -961,8 +961,8 @@ export async function createIslandView(host, onResize) {
           vy: -pr.vy * 0.12,
           life: 10,
           maxLife: 10,
-          size: pr.kind === 'fireball' ? 7 : 6,
-          kind: pr.kind === 'fireball' ? 'ember' : 'star',
+          size: pr.kind === 'fireball' ? 7 : 5,
+          kind: 'ember',
         });
       }
     }
