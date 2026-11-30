@@ -1,13 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { paintCrescentBlade, crescentSpin, crescentDrawSize, crescentRadius } from './crescent.js';
+import { crescentRadius } from './crescent.js';
 import { makeShipCanvas } from './ship-art.js';
+import { WEAPON_SPRITES, shotArt, fireOrbs, boltChain, iceWallArt, waterDropArt, waterSeedArt } from './weapon-art.js';
 
 const BLUE = '#70dcff';
-const PURPLE = '#dc8cff';
 const FLAME = '#ffad22';
-const BEAM = '#66ffd9';
 const GOLD = '#ffd442';
-const ICE = '#92e3ff';
 const W = 256;
 const H = 240;
 
@@ -23,11 +21,6 @@ function paintShape(g, shape, color, x, y, w, h = w, rot = 0) {
   g.lineWidth = 9;
   g.fillStyle = color;
   g.beginPath();
-  if (shape === 'blade') {
-    paintCrescentBlade(g, { enemy: false });
-    g.restore();
-    return;
-  }
   if (shape === 'beam') {
     g.roundRect(27, 5, 42, 86, 17);
   } else if (shape === 'flame') {
@@ -49,6 +42,25 @@ function paintShape(g, shape, color, x, y, w, h = w, rot = 0) {
   g.stroke();
   g.fillStyle = 'rgba(255,255,255,.75)';
   g.fillRect(36, 27, 10, 6);
+  g.restore();
+}
+
+// 原版武器的高清重绘图集，和战场共用同一张图与同一套选图规则。
+let sharedWeapons;
+function weaponImage() {
+  if (!sharedWeapons) {
+    sharedWeapons = new Image();
+    sharedWeapons.src = './gun-nac/weapons.webp';
+  }
+  return sharedWeapons;
+}
+function drawSprite(g, img, art, x, y, rot = 0) {
+  if (!img?.complete || !img.naturalWidth) return;
+  const r = WEAPON_SPRITES[art.name];
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.drawImage(img, r.x, r.y, r.w, r.h, -art.w / 2, -art.h / 2, art.w, art.h);
   g.restore();
 }
 
@@ -164,7 +176,6 @@ function makeGunDemo(gun, level = 4) {
             r,
             life,
             age: 0,
-            trail: [],
             ...extra,
           });
         };
@@ -234,10 +245,6 @@ function makeGunDemo(gun, level = 4) {
         if (s.blast > 0) {
           s.blast += 1;
           s.r = 12 + s.blast * 1.6;
-        }
-        if (s.home) {
-          s.trail.push({ x: s.x, y: s.y, spin: crescentSpin(s.age, s.spinDir || 1) });
-          if (s.trail.length > 3) s.trail.shift();
         }
         for (const f of foes) {
           if (!f.alive) continue;
@@ -422,38 +429,22 @@ function makeDropDemo(kind) {
         shipX,
         shipY,
         winged: false,
-        float: { kind: 'badge', tag: '05', x: W * 0.5, y: 90 + Math.sin(t * 0.06) * 5, tone: GOLD },
-        hidden: true,
+        float: { kind: 'badge', tag: 'P', x: W * 0.5, y: 90 + Math.sin(t * 0.06) * 5, tone: GOLD },
       };
     },
   };
 }
 
-function drawBombFx(g, bomb, shipX) {
+function drawBombFx(g, img, bomb, shipX) {
   if (!bomb) return;
   const t = bomb.age,
     p = bomb.power;
   if (bomb.kind === 'F') {
     const ring = Math.min(t * 3, 48 + p * 10);
-    g.strokeStyle = FLAME;
-    g.lineWidth = Math.max(14, ring * 0.28);
-    g.beginPath();
-    g.arc(bomb.x, bomb.y, ring, 0, Math.PI * 2);
-    g.stroke();
-    g.strokeStyle = '#fff6de';
-    g.lineWidth = Math.max(3, ring * 0.06);
-    g.stroke();
+    for (const orb of fireOrbs(bomb.x, bomb.y, ring, t)) drawSprite(g, img, orb, orb.x, orb.y);
   } else if (bomb.kind === 'B') {
     const x = W * 0.5 - W * 0.55 * Math.cos(t * 0.05);
-    g.strokeStyle = ICE;
-    g.lineWidth = 8 + p;
-    g.beginPath();
-    g.moveTo(x, 8);
-    g.lineTo(x, H - 8);
-    g.stroke();
-    g.strokeStyle = '#fff6de';
-    g.lineWidth = 2;
-    g.stroke();
+    drawSprite(g, img, iceWallArt((6 + p * 2) * 2.5), x, H / 2);
   } else if (bomb.kind === 'T') {
     const x = shipX + Math.sin(t * 0.12) * 40;
     const rx = (k) => W * 0.5 + (x - W * 0.5) * k;
@@ -464,20 +455,17 @@ function drawBombFx(g, bomb, shipX) {
       [rx(-0.8), 155],
       [x, H - 8],
     ];
-    g.strokeStyle = GOLD;
-    g.lineWidth = 3 + p;
-    g.lineJoin = 'round';
-    g.beginPath();
-    pts.forEach((pt, i) => (i ? g.lineTo(...pt) : g.moveTo(...pt)));
-    g.stroke();
+    for (const bolt of boltChain(pts, 3 + p, t)) drawSprite(g, img, bolt, bolt.x, bolt.y, bolt.turn);
   } else if (bomb.kind === 'W') {
     if (t < 24) {
-      for (let j = 0; j < 4; j++) paintShape(g, 'dot', BLUE, bomb.x + (j - 1.5) * t * 0.7, bomb.y - t * 5.2, 10 + p);
+      const seed = waterSeedArt(p);
+      for (let j = 0; j < 4; j++) drawSprite(g, img, seed, bomb.x + (j - 1.5) * t * 0.7, bomb.y - t * 5.2);
     } else {
+      const drop = waterDropArt();
       for (let i = 0; i < 5; i++) {
         const dx = (29 + i * 36 + Math.floor(t / 40) * 14) % W;
         const dy = (((t - 24) * 3.2 + i * 34) % (H + 40)) - 20;
-        paintShape(g, 'flame', BLUE, dx, dy, 14, 20);
+        drawSprite(g, img, drop, dx, dy);
       }
     }
   }
@@ -511,6 +499,7 @@ export function ManualDemo({ tab, item, level = 4 }) {
     else if (tab === 'drops') demo = makeDropDemo(item.demo || item.sprite || item.tag);
     else demo = makeItemDemo(item.sprite || item.tag);
     const craft = craftImage();
+    const weapons = weaponImage();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
@@ -543,18 +532,12 @@ export function ManualDemo({ tab, item, level = 4 }) {
         }
         for (const s of shots) {
           const gun = Number(item.tag);
-          if (gun === 3) {
-            const size = crescentDrawSize(s.r);
-            paintShape(g, 'blade', BLUE, s.x, s.y, size, size, crescentSpin(s.age, s.spinDir || 1));
-            continue;
-          }
-          const a = Math.atan2(s.vy, s.vx) + Math.PI / 2;
-          const shape = ['', 'beam', 'dot', 'blade', 'flame', 'beam'][gun];
-          const color = ['', BLUE, PURPLE, BLUE, FLAME, BEAM][gun];
           const fade = gun === 4 ? Math.max(0.35, 1 - s.age / Math.max(8, s.life + s.age)) : 1;
-          const rw = s.blast > 0 ? Math.min(28, 8 + s.blast) : gun === 5 ? 2.4 : gun === 1 ? 2 : s.r * 2;
-          const rh = s.blast > 0 ? Math.min(28, 8 + s.blast) : gun === 5 ? 10 : gun === 4 ? 8 + fade * 14 : gun === 1 ? 7 : s.r * 2;
-          paintShape(g, shape, color, s.x, s.y, rw, rh, a);
+          const art = shotArt(
+            { ...s, gun, span: 8 + fade * 14 },
+            s.blast > 0 ? { diameter: Math.min(28, 8 + s.blast) } : {},
+          );
+          drawSprite(g, weapons, art, s.x, s.y, art.turn ? Math.atan2(s.vy, s.vx) + Math.PI / 2 : 0);
         }
         drawCraft(g, craft, shipX, shipY, winged, t);
       } else if (tab === 'bombs') {
@@ -565,10 +548,10 @@ export function ManualDemo({ tab, item, level = 4 }) {
           g.arc(b.x, b.y, 3, 0, Math.PI * 2);
           g.fill();
         }
-        drawBombFx(g, bomb, shipX);
+        drawBombFx(g, weapons, bomb, shipX);
         drawCraft(g, craft, shipX, shipY, true, t);
       } else if (tab === 'drops') {
-        const { shipX, shipY, winged, float, couriers, barge, shop, hidden } = state;
+        const { shipX, shipY, winged, float, couriers, barge, shop } = state;
         if (barge) {
           g.fillStyle = '#3a8f5a';
           g.strokeStyle = '#fff6de';
@@ -606,19 +589,10 @@ export function ManualDemo({ tab, item, level = 4 }) {
           g.fillStyle = '#ffdf7b';
           g.font = 'bold 16px sans-serif';
           g.textAlign = 'center';
-          g.fillText('星际补给站', W * 0.5, 56);
+          g.fillText('前线补给站', W * 0.5, 56);
           g.fillStyle = '#fff4da';
           g.font = '13px sans-serif';
           g.fillText('枪 / 机翼 ¥10　连射 ¥6', W * 0.5, 78);
-        }
-        if (hidden) {
-          g.fillStyle = '#9be8fa';
-          g.font = 'bold 14px sans-serif';
-          g.textAlign = 'center';
-          g.fillText('声音测试 → 05', W * 0.5, 48);
-          g.fillStyle = '#fff4da';
-          g.font = '13px sans-serif';
-          g.fillText('出发地区 → 0 隐藏星域', W * 0.5, 70);
         }
         if (float?.kind === 'badge') {
           g.fillStyle = float.tone;

@@ -2,9 +2,19 @@ import * as THREE from 'three';
 import { playBounds } from './stages.js';
 import { bombGeometry } from './arsenal.js';
 import { branchTip, rabbitEye } from './bosses.js';
-import { visibleTerrain, ENTRY_FRAME } from './terrain.js';
 import { flareWidth } from './flight.js';
-import { paintCrescentBlade, crescentSpin, crescentDrawSize } from './crescent.js';
+import {
+  WEAPON_ATLAS,
+  WEAPON_SPRITES,
+  shotArt,
+  enemyCrescentArt,
+  itemIconArt,
+  fireOrbs,
+  boltChain,
+  iceWallArt,
+  waterDropArt,
+  waterSeedArt,
+} from './weapon-art.js';
 import {
   SHIP_CANVAS_SIZE,
   BASE_SHIP_WIDTH,
@@ -95,45 +105,8 @@ function radialTexture(stops, size = 128) {
     g.fillRect(0, 0, size, size);
   }, size);
 }
-// 星点贴图：128×240，与战场一个区块同比例，首尾相接；种子固定，画面可重现。
-function starTexture() {
-  const W = 128,
-    H = 240;
-  return textureFrom(
-    (g) => {
-      let seed = 7;
-      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 46; i++) {
-        const x = rnd() * W,
-          y = rnd() * H,
-          r = 0.5 + rnd() * 1.1,
-          a = 0.25 + rnd() * 0.55;
-        for (const dx of [-W, 0, W])
-          for (const dy of [-H, 0, H]) {
-            const px = x + dx,
-              py = y + dy;
-            if (px < -3 || px > W + 3 || py < -3 || py > H + 3) continue;
-            g.fillStyle = `rgba(232, 246, 255, ${a})`;
-            g.beginPath();
-            g.arc(px, py, r, 0, Math.PI * 2);
-            g.fill();
-          }
-      }
-    },
-    W,
-    H,
-  );
-}
 function inkTexture(shape, color, text = '', size = 256) {
   return textureFrom((g) => {
-    if (shape === 'blade') {
-      paintCrescentBlade(g, { enemy: false, scale: size / 96 });
-      return;
-    }
-    if (shape === 'crescent') {
-      paintCrescentBlade(g, { enemy: true, scale: size / 96 });
-      return;
-    }
     // 设计坐标仍按 96 画，贴图按 size 放大，线宽和字号同比例。
     g.scale(size / 96, size / 96);
     g.strokeStyle = '#fff6de';
@@ -206,7 +179,7 @@ export async function createFlightView(host, onResize, options = {}) {
   const pixelRatio = (q) => Math.min(window.devicePixelRatio || 1, q === 'high' ? 3 : 1.5);
   renderer.setPixelRatio(pixelRatio(quality));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute('aria-label', '彩笔战机飞行战场');
+  renderer.domElement.setAttribute('aria-label', '中国战机飞行战场');
   host.append(renderer.domElement);
   const maxAnisotropy = renderer.capabilities.getMaxAnisotropy?.() ?? 1;
   let viewWidth = 256;
@@ -311,30 +284,6 @@ export async function createFlightView(host, onResize, options = {}) {
     true,
   );
   const fields = [];
-  const starTex = own(starTexture());
-  starTex.wrapS = THREE.RepeatWrapping;
-  starTex.wrapT = THREE.RepeatWrapping;
-  materials.set(
-    'stars',
-    new THREE.MeshBasicMaterial({
-      map: starTex,
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0.7,
-      depthWrite: false,
-      depthTest: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-  const quadVertexShader = `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `;
-  let solarMat;
-  let arriveMat;
   let observer;
   function dispose() {
     observer?.disconnect();
@@ -346,13 +295,20 @@ export async function createFlightView(host, onResize, options = {}) {
     renderer.forceContextLoss();
   }
   try {
-    const [craft, boss, terrain, ...maps] = await Promise.all([
-      ...['craft', 'bosses', 'landmarks'].map((n) => loader.loadAsync(BASE + n + '.webp').then(own)),
+    const [craft, boss, weapons, ...maps] = await Promise.all([
+      ...['craft', 'bosses', 'weapons'].map((n) => loader.loadAsync(BASE + n + '.webp').then(own)),
       ...Array.from({ length: 9 }, (_, i) => loader.loadAsync(BASE + 'field-' + i + '.webp').then(own)),
     ]);
     tileAtlas('c', craft, 5, 4);
     tileAtlas('b', boss, 4, 4);
-    tileAtlas('t', terrain, 4, 4);
+    // 武器图集：每张精灵一块矩形，材质名 w:精灵名。
+    for (const [name, r] of Object.entries(WEAPON_SPRITES)) {
+      const tile = own(weapons.clone());
+      tile.repeat.set(r.w / WEAPON_ATLAS.width, r.h / WEAPON_ATLAS.height);
+      tile.offset.set(r.x / WEAPON_ATLAS.width, 1 - (r.y + r.h) / WEAPON_ATLAS.height);
+      tile.needsUpdate = true;
+      material('w:' + name, tile);
+    }
     material('shipBase', own(textureFrom(paintBaseShip, SHIP_CANVAS_SIZE)), true);
     material('shipWinged', own(textureFrom(paintWingedShip, SHIP_CANVAS_SIZE)), true);
     const haloTex = own(
@@ -372,81 +328,10 @@ export async function createFlightView(host, onResize, options = {}) {
     material('wingHalo', haloTex, true);
     maps.forEach((tex, i) => {
       tex.wrapT = THREE.RepeatWrapping;
-      if (i !== 7) tex.wrapS = THREE.MirroredRepeatWrapping;
+      tex.wrapS = THREE.MirroredRepeatWrapping;
       fields.push(tex);
       material('field' + i, tex, false);
     });
-    // 第 7 区「太阳表面」：连续深紫星空底层 + 720 逻辑像素半周期的左右弧形太阳表面，
-    // 在左右切换点顺滑弯回屏幕外侧，消除原先硬拼翻转图产生的水平切割线。
-    solarMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uMap: { value: maps[7] },
-        uScroll: { value: 0 },
-      },
-      vertexShader: quadVertexShader,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        uniform float uScroll;
-        varying vec2 vUv;
-        void main() {
-          float screenY = (1.0 - vUv.y) * 240.0;
-          float wy = uScroll - screenY;
-          float phase = mod(wy + 240.0, 1440.0);
-          bool leftSide = phase < 720.0;
-          float t = leftSide ? (phase / 720.0) : ((phase - 720.0) / 720.0);
-          // 两端留出纯深空过渡并沿竖边切线平滑收弧（端点导数为 0），彻底消除平头切口。
-          float u = smoothstep(0.04, 0.34, t) * smoothstep(0.04, 0.34, 1.0 - t);
-          float arch = u * (2.0 - u);
-          float wobble = (0.011 * sin(wy * 0.023) + 0.005 * sin(wy * 0.057 + 1.3)) * arch;
-          float reach = max(0.0, 0.205 * arch + wobble);
-
-          float vScroll = vUv.y + uScroll / 240.0;
-          vec3 spaceCol = texture2D(uMap, vec2(0.44 + vUv.x * 0.54, vScroll)).rgb;
-
-          float dist = leftSide ? vUv.x : (1.0 - vUv.x);
-          // 随弧面退回屏幕外侧，把外圈红紫热浪光晕一并平顺推出画面。
-          float sunU = dist + (0.215 - reach) + (1.0 - arch) * 0.16;
-          vec3 sunCol = texture2D(uMap, vec2(clamp(sunU, 0.001, 0.999), vScroll)).rgb;
-
-          float fadeDist = 1.0 - smoothstep(0.24, 0.41, sunU);
-          float fadeArch = smoothstep(0.0, 0.08, arch);
-          gl_FragColor = vec4(mix(spaceCol, sunCol, fadeDist * fadeArch), 1.0);
-          #include <colorspace_fragment>
-        }
-      `,
-      depthWrite: false,
-      depthTest: false,
-    });
-    materials.set('solarField', solarMat);
-    // 第 1～6 区从太空进入星球表面时的柔边渐隐过渡，消除硬直线切屏感。
-    arriveMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uMap: { value: maps[1] },
-        uScroll: { value: 0 },
-        uEdge: { value: -40 },
-        uFeather: { value: 34 },
-      },
-      vertexShader: quadVertexShader,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        uniform float uScroll;
-        uniform float uEdge;
-        uniform float uFeather;
-        varying vec2 vUv;
-        void main() {
-          float screenY = (1.0 - vUv.y) * 240.0;
-          float wave = sin(vUv.x * 12.56637 + uScroll * 0.04) * 4.5;
-          float alpha = smoothstep(uEdge + uFeather, uEdge - uFeather, screenY + wave);
-          vec3 col = texture2D(uMap, vec2(vUv.x, vUv.y + uScroll / 240.0)).rgb;
-          gl_FragColor = vec4(col, alpha);
-          #include <colorspace_fragment>
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-    });
-    materials.set('fieldArrive', arriveMat);
   } catch (error) {
     dispose();
     throw error;
@@ -481,43 +366,13 @@ export async function createFlightView(host, onResize, options = {}) {
       camera.right = 128 + w / 2;
       camera.updateProjectionMatrix();
     }
-    const tileField = (idx, offsetY) => {
-      const tex = fields[idx];
-      tex.offset.y = offsetY;
-      if (idx !== 7) {
-        const rep = w / 256;
-        tex.repeat.x = rep;
-        tex.offset.x = (1 - rep) / 2;
-      }
-    };
-    const entry = ENTRY_FRAME[s.area];
-    const arriveFeather = 34;
-    const arriveEnd = 240 + arriveFeather + 6;
-    const edge = s.areaTick < entry ? -arriveFeather - 6 : (s.areaTick - entry) * 6 - arriveFeather;
-    const arriving = entry > 0 && edge < arriveEnd;
-    const field = arriving ? 0 : s.area;
-    if (field === 7) {
-      solarMat.uniforms.uScroll.value = s.scroll;
-      draw('solarField', 128, 120, w, 240);
-    } else {
-      tileField(field, s.scroll / 240);
-      draw('field' + field, 128, 120, w, 240);
-    }
-    if (arriving && s.areaTick >= entry) {
-      arriveMat.uniforms.uMap.value = fields[s.area];
-      arriveMat.uniforms.uScroll.value = s.scroll;
-      arriveMat.uniforms.uEdge.value = edge;
-      arriveMat.uniforms.uFeather.value = arriveFeather;
-      draw('fieldArrive', 128, 120, w, 240);
-    }
-    // 远景星点：比地面慢一档滚动，形成视差；减少动态效果时固定不动。
-    if (field !== 7) {
-      starTex.repeat.set(w / 128, 1);
-      starTex.offset.set(0, motionOn() ? (s.scroll * 0.55) / 240 : 0);
-      draw('stars', 128, 120, w, 240);
-    }
-    for (const m of visibleTerrain(s.area, s.scroll, s.areaTick, w))
-      draw('t' + m.tile, m.x, m.y, m.width, m.width, m.turn);
+    // 每个区一张中国山川背景，按战场宽度横向铺满，沿飞行方向无缝滚动。
+    const tex = fields[s.area];
+    tex.offset.y = s.scroll / 240;
+    const rep = w / 256;
+    tex.repeat.x = rep;
+    tex.offset.x = (1 - rep) / 2;
+    draw('field' + s.area, 128, 120, w, 240);
     for (const h of s.hazards) {
       if (h.kind === 'flare') {
         if (h.age < 42) draw(symbol('ring', GOLD), h.x + h.sign * 4, h.y, 8 + Math.sin(h.age * 0.3) * 2);
@@ -577,41 +432,20 @@ export async function createFlightView(host, onResize, options = {}) {
     for (const i of s.items) {
       if (i.age < 0) continue;
       const id = { life: 19, money: 17, wing: 18 }[i.kind];
+      const icon = id == null ? itemIconArt(i.kind) : null;
       // 拾取物底下加一圈暖光，远远就能认出来。
       const halo = { life: '#ff8fb5', money: '#ffe27a', wing: '#8ff0ff' }[i.kind] || '#cdf6ff';
       if (motionOn()) draw(glow(halo), i.x, i.y, 22);
       if (id != null) draw('c' + id, i.x, i.y, i.kind === 'wing' ? 18 : 15);
-      else {
-        const tag = i.kind.startsWith('gun')
-          ? i.kind.slice(3)
-          : i.kind.startsWith('bomb')
-            ? i.kind.slice(4)
-            : i.kind === 'chip'
-              ? 'P'
-              : '★';
-        const badgeSize = 12;
-        draw(
-          symbol('badge', i.kind.startsWith('bomb') ? '#fac081' : '#aceaf1', tag),
-          i.x,
-          i.y,
-          badgeSize,
-        );
-      }
+      else if (icon) draw('w:' + icon.name, i.x, i.y, icon.w, icon.h);
+      else draw(symbol('badge', '#aceaf1', '★'), i.x, i.y, 12);
     }
     for (const shot of s.shots) {
-      if (shot.gun === 3) {
-        const spin = crescentSpin(shot.age, shot.spinDir || 1);
-        const size = crescentDrawSize(shot.r);
-        if (motionOn()) draw(glow('#7ad8ff'), shot.x, shot.y, size * 1.5);
-        draw(symbol('blade', '#7ad8ff'), shot.x, shot.y, size, size, spin);
-        continue;
-      }
-      const a = Math.atan2(shot.vy, shot.vx) + Math.PI / 2;
-      const shape = ['', 'beam', 'dot', 'blade', 'flame', 'beam'][shot.gun],
-        color = ['', BLUE, '#dc8cff', '#38c6ff', '#ffad22', '#66ffd9'][shot.gun];
-      const height = shot.gun === 4 ? shot.span || 12 : shot.gun === 5 ? 9 : shot.gun === 1 ? 6 : shot.r * 2.4;
-      if (motionOn()) draw(glow(color), shot.x, shot.y, shot.r * 4.4, height * 1.7, a);
-      draw(symbol(shape, color), shot.x, shot.y, shot.gun === 5 ? 2.2 : shot.r * 2, height, a);
+      const art = shotArt(shot);
+      const a = art.turn ? Math.atan2(shot.vy, shot.vx) + Math.PI / 2 : 0;
+      const color = ['', BLUE, '#ffad22', '#7ad8ff', '#ffad22', '#66ffd9'][shot.gun];
+      if (motionOn()) draw(glow(color), shot.x, shot.y, Math.max(art.w, art.h) * 1.7, Math.max(art.w, art.h) * 1.7);
+      draw('w:' + art.name, shot.x, shot.y, art.w, art.h, a);
     }
     const p = s.ship;
     if (p.inv <= 0 || Math.floor(p.inv / 6) % 2 === 0) {
@@ -628,21 +462,39 @@ export async function createFlightView(host, onResize, options = {}) {
       const a = Math.atan2(h.vy, h.vx) + Math.PI / 2;
       if (h.kind === 'elbow' || h.kind === 'laser') draw(laser, h.x, h.y, 3.6, 12, a);
       else if (h.kind === 'carrot') draw(symbol('flame', '#ff8b24'), h.x, h.y, 6, 11, a);
-      else if (h.kind === 'moon') draw(symbol('crescent', GOLD), h.x, h.y, 9, 10, a);
+      else if (h.kind === 'moon') {
+        const moon = enemyCrescentArt(h.age);
+        draw('w:' + moon.name, h.x, h.y, moon.w, moon.h);
+      }
       else if (h.kind === 'returnCoin') draw(symbol('ring', GOLD), h.x, h.y, 9);
       else if (h.kind === 'bubble' || h.kind === 'pearl') draw(symbol('dot', '#a47af8'), h.x, h.y, h.r * 2.8);
       else draw(h.kind === 'shard' ? symbol('shard', HOT) : dot, h.x, h.y, h.r * 2.6);
     }
     for (const b of s.bombs) {
       const g = bombGeometry(b, p, w);
-      if (b.kind === 'F') draw(symbol('firering', '#ff9732'), g.x, g.y, g.ring * 2.34);
-      if (b.kind === 'B') line(symbol('beam', '#92e3ff'), g.x, 0, g.x, 240, g.width * 2);
+      if (b.kind === 'F')
+        for (const orb of fireOrbs(g.x, g.y, g.ring, b.age)) {
+          if (motionOn()) draw(glow('#ff9a3c'), orb.x, orb.y, orb.w * 1.9);
+          draw('w:' + orb.name, orb.x, orb.y, orb.w, orb.h);
+        }
+      if (b.kind === 'B') {
+        const wall = iceWallArt(g.width * 2.5);
+        if (motionOn()) draw(glow('#92e3ff'), g.x, 120, wall.w * 2.6, 240);
+        draw('w:' + wall.name, g.x, 120, wall.w, wall.h);
+      }
       if (b.kind === 'T')
-        g.points.slice(1).forEach((v, i) => line(symbol('beam', GOLD), ...g.points[i], ...v, g.width));
-      if (b.kind === 'W' && b.age < 24)
-        for (let j = 0; j < 4; j++)
-          draw(symbol('dot', BLUE), b.x + (j - 1.5) * b.age * 0.74, b.y - b.age * 6, 6 + b.power);
-      if (b.kind === 'W') g.drops.forEach((d) => draw(symbol('flame', BLUE), d.x, d.y, 13, 19));
+        for (const bolt of boltChain(g.points, g.width, b.age)) {
+          if (motionOn()) draw(glow(GOLD), bolt.x, bolt.y, bolt.w * 1.6);
+          draw('w:' + bolt.name, bolt.x, bolt.y, bolt.w, bolt.h, bolt.turn);
+        }
+      if (b.kind === 'W' && b.age < 24) {
+        const seed = waterSeedArt(b.power);
+        for (let j = 0; j < 4; j++) draw('w:' + seed.name, b.x + (j - 1.5) * b.age * 0.74, b.y - b.age * 6, seed.w, seed.h);
+      }
+      if (b.kind === 'W') {
+        const drop = waterDropArt();
+        g.drops.forEach((d) => draw('w:' + drop.name, d.x, d.y, drop.w, drop.h));
+      }
     }
     for (const f of s.effects) {
       const large = ['clear', 'boss', 'hurt', 'blast'].includes(f.kind);

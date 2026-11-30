@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createGardenServer } from '../../server/app.mjs';
 
-// 加纳战机高清渲染的帧时间守护：用真实 Chrome 的硬件 GPU，在 1080p 窗口 2 倍像素比（2880 宽的战场）里持续射击，量 requestAnimationFrame 间隔。
+// 中国战机高清渲染的帧时间守护：用真实 Chrome 的硬件 GPU，在 1080p 窗口 2 倍像素比（2880 宽的战场）里持续射击，量 requestAnimationFrame 间隔。
 // 没有 Chrome、没有构建产物或只有软件渲染时跳过，不拿慢机器的数字误报。
 const CHROME = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -15,7 +15,7 @@ const CHROME = [
 ].find(existsSync);
 const CLIENT = resolve('dist/client');
 
-test('加纳战机 2880 宽战场持续射击，帧时间中位数与 95% 分位都在预算内', { timeout: 120000 }, async (t) => {
+test('中国战机 2880 宽战场持续射击，帧时间中位数与 95% 分位都在预算内', { timeout: 120000 }, async (t) => {
   if (!CHROME) return t.skip('没有找到 Chrome');
   if (!existsSync(join(CLIENT, 'index.html'))) return t.skip('还没有 npm run build');
   if (process.env.CI) return t.skip('CI 虚拟机的帧时间不代表真机，只在本机用真实显卡验收');
@@ -105,7 +105,7 @@ test('加纳战机 2880 宽战场持续射击，帧时间中位数与 95% 分位
         return JSON.stringify({ n: gaps.length, p50: gaps[Math.floor(gaps.length * 0.5)], p95: gaps[Math.floor(gaps.length * 0.95)], worst: gaps[gaps.length - 1], width: canvas.width, height: canvas.height });
       })()`),
     );
-    console.log(`  加纳战机帧时间：p50 ${result.p50.toFixed(1)}ms，p95 ${result.p95.toFixed(1)}ms，最差 ${result.worst.toFixed(1)}ms（${result.n} 帧，战场 ${result.width}×${result.height}）`);
+    console.log(`  中国战机帧时间：p50 ${result.p50.toFixed(1)}ms，p95 ${result.p95.toFixed(1)}ms，最差 ${result.worst.toFixed(1)}ms（${result.n} 帧，战场 ${result.width}×${result.height}）`);
     assert.ok(result.width >= 2800, `战场画布应跟随 2 倍像素比，实际 ${result.width}`);
     assert.ok(result.n > 200, `6 秒应有足够多的帧，实际 ${result.n}`);
     assert.ok(result.p50 <= 20, `中位帧时间 ${result.p50}ms 超过 20ms`);

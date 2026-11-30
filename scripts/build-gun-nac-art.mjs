@@ -1,9 +1,9 @@
-// 加纳战机高清图集：以已确认的彩笔原图为唯一源，生成 1024 格精灵与 2560×1920 背景。
+// 中国战机高清图集：以已确认的彩笔原图为唯一源，生成 1024 格精灵与 2560×1920 背景。
 // 源图在 docs/design/gun-nac-hd/source/，输出写入 public/gun-nac/，同名替换，代码路径不变。
 //
 // 精灵用「标签平滑放大」：每格取一个小调色板（保留原画颜色），每种颜色的遮罩放大后模糊，
 // 再逐像素取最强的颜色。边界变成干净的彩笔轮廓，颗粒小斑点被周围颜色吞掉，不会描成碎片。
-// 背景是纯色纸纹与风景，用 Lanczos 整体放大并轻度锐化，不做分割。
+// 机库背景用 Lanczos 整体放大并轻度锐化；九个区的中国山川背景见 FIELD_GRADE，先做无缝接缝再调暗。
 //
 // 用法：node scripts/build-gun-nac-art.mjs
 import sharp from 'sharp';
@@ -25,7 +25,6 @@ const BG_PAD = 32; // 垂直周期延展边距（源图像素），消除放大�
 const SHEETS = [
   { name: 'craft', cols: 5, rows: 4 },
   { name: 'bosses', cols: 4, rows: 4 },
-  { name: 'landmarks', cols: 4, rows: 4 },
 ];
 const FIELDS = Array.from({ length: 9 }, (_, i) => `field-${i}`);
 
@@ -223,16 +222,21 @@ function blendVerticalLoop(src, w, h, O, seam) {
   return { data: tile, width: w, height: tileH, channels: 3 };
 }
 
-// 切掉原图上下边缘的旧叠化模糊暗带，在清晰原画内搜索最佳重叠高度并做无缝融合。
-const CROP_FIELDS = {
-  'field-0': { cropTop: 26, cropBot: 30, minO: 60, maxO: 100 },
-  'field-2': { cropTop: 30, cropBot: 44, minO: 64, maxO: 112 },
-  'field-3': { cropTop: 32, cropBot: 42, minO: 64, maxO: 108 },
-  'field-4': { cropTop: 18, cropBot: 22, minO: 64, maxO: 112 },
-  'field-5': { cropTop: 38, cropBot: 42, minO: 64, maxO: 116 },
-  'field-6': { cropTop: 38, cropBot: 42, minO: 64, maxO: 116 },
-  'field-8': { cropTop: 36, cropBot: 42, minO: 64, maxO: 120 },
-};
+// 中国山川背景：AI 生成的 4∶3 俯视图，没有天然周期。在重叠带里找最小误差接缝融合成上下无缝，
+// 再整体压暗一档，保证小飞机、敌机和子弹在上面始终清楚（调色见 FIELD_GRADE）。
+const FIELD_CROP = { cropTop: 0, cropBot: 0, minO: 96, maxO: 176 };
+// 每个区的亮度与饱和度。山水原图明亮，压到与旧深色背景相当的明度；第 7 区冰川最亮，压得最多。
+const FIELD_GRADE = [
+  { brightness: 0.78, saturation: 0.95 },
+  { brightness: 0.7, saturation: 0.9 },
+  { brightness: 0.72, saturation: 0.95 },
+  { brightness: 0.62, saturation: 0.85 },
+  { brightness: 0.68, saturation: 0.9 },
+  { brightness: 0.55, saturation: 0.85 },
+  { brightness: 0.66, saturation: 0.95 },
+  { brightness: 0.5, saturation: 0.8 },
+  { brightness: 0.8, saturation: 0.95 },
+];
 
 async function seamlessCropSource(srcPath, { cropTop, cropBot, minO, maxO }) {
   const { data, info } = await sharp(srcPath, { limitInputPixels: false })
@@ -273,224 +277,6 @@ async function seamlessCropSource(srcPath, { cropTop, cropBot, minO, maxO }) {
   return blendVerticalLoop(cropped, w, ch, bestO, bestSeam);
 }
 
-// 第 1 区「月面基地」：原图底边月面大陆被横切压黑。改用 4 个完整周期的无接缝深蓝星空作底，
-// 再把两侧月面大陆用对岸 180° 旋转的岩石坡自然收口成完整不对称的月面岛屿，零黑带、零双胞胎感。
-async function seamlessMoonSource(srcPath) {
-  const { data, info } = await sharp(srcPath, { limitInputPixels: false })
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const { width: w, height: h } = info;
-
-  const bgCrop = data.subarray(70 * w * 3, 250 * w * 3);
-  const bh = 180;
-  const O = 44;
-  const btH = bh - O; // 136px，4 周期正好 544px，零错位
-  const baseTile = Buffer.alloc(w * btH * 3);
-  for (let y = 0; y < O; y++) {
-    const t = y / (O - 1);
-    const s = t * t * (3 - 2 * t);
-    for (let x = 0; x < w; x++) {
-      for (let c = 0; c < 3; c++) {
-        const i = (y * w + x) * 3 + c;
-        const ti = ((btH + y) * w + x) * 3 + c;
-        baseTile[i] = Math.round(bgCrop[ti] * (1 - s) + bgCrop[i] * s);
-      }
-    }
-  }
-  bgCrop.copy(baseTile, O * w * 3, O * w * 3, btH * w * 3);
-
-  const outH = btH * 4;
-  const bg = Buffer.alloc(w * outH * 3);
-  for (let y = 0; y < outH; y++) baseTile.copy(bg, y * w * 3, (y % btH) * w * 3, ((y % btH) + 1) * w * 3);
-
-  let br = 0,
-    bgc = 0,
-    bb = 0;
-  for (let i = 0; i < baseTile.length; i += 3) {
-    br += baseTile[i];
-    bgc += baseTile[i + 1];
-    bb += baseTile[i + 2];
-  }
-  const n = baseTile.length / 3;
-  br /= n;
-  bgc /= n;
-  bb /= n;
-
-  const cleanTop = 260;
-  const cleanBot = 492;
-  const fgAlphaRaw = new Float32Array(w * h);
-  for (let y = cleanTop; y <= cleanBot; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 3;
-      const dist = Math.hypot(data[i] - br, data[i + 1] - bgc, data[i + 2] - bb);
-      fgAlphaRaw[y * w + x] = clampNum((dist - 14) / 22, 0, 1);
-    }
-  }
-  const fgAlpha = blurFloat(fgAlphaRaw, w, h, 1, 3);
-
-  const astAlphaRaw = new Float32Array(w * h);
-  for (let y = 75; y <= 235; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 3;
-      const dist = Math.hypot(data[i] - br, data[i + 1] - bgc, data[i + 2] - bb);
-      astAlphaRaw[y * w + x] = clampNum((dist - 18) / 20, 0, 1);
-    }
-  }
-  const astAlpha = blurFloat(astAlphaRaw, w, h, 1, 2);
-
-  const out = Buffer.from(bg);
-  for (let y = 75; y <= 235; y++) {
-    const dy = y - 40;
-    const edgeF = clampNum((y - 75) / 18, 0, 1) * clampNum((235 - y) / 18, 0, 1);
-    for (let x = 0; x < w; x++) {
-      const a = astAlpha[y * w + x] * edgeF;
-      if (a <= 0.001) continue;
-      const si = (y * w + x) * 3;
-      const di = (dy * w + x) * 3;
-      out[di] = clampNum(Math.round(out[di] * (1 - a) + data[si] * a), 0, 255);
-      out[di + 1] = clampNum(Math.round(out[di + 1] * (1 - a) + data[si + 1] * a), 0, 255);
-      out[di + 2] = clampNum(Math.round(out[di + 2] * (1 - a) + data[si + 2] * a), 0, 255);
-    }
-  }
-
-  const eqY = 385;
-  const blendHalf = 22;
-  for (let y = 155; y < outH - 18; y++) {
-    const syUp = cleanBot - (eqY + blendHalf - y);
-    const hasUp = syUp >= cleanTop && syUp <= cleanBot;
-    const dyDown = y - (eqY - blendHalf);
-    const syDown = Math.round(cleanBot - dyDown * 1.48);
-    const hasDown = dyDown >= 0 && syDown >= cleanTop && syDown <= cleanBot;
-    if (!hasUp && !hasDown) continue;
-
-    const t = clampNum((y - (eqY - blendHalf)) / (blendHalf * 2), 0, 1);
-    const wDown = t * t * (3 - 2 * t);
-    const wUp = 1 - wDown;
-    const botClear = clampNum((outH - 18 - y) / 16, 0, 1);
-
-    for (let x = 0; x < w; x++) {
-      let aUp = 0,
-        rU = 0,
-        gU = 0,
-        bU = 0;
-      if (hasUp) {
-        aUp = fgAlpha[syUp * w + x];
-        const si = (syUp * w + x) * 3;
-        rU = data[si];
-        gU = data[si + 1];
-        bU = data[si + 2];
-      }
-      let aDn = 0,
-        rD = 0,
-        gD = 0,
-        bD = 0;
-      if (hasDown) {
-        const rx = w - 1 - x;
-        aDn = fgAlpha[syDown * w + rx];
-        const si = (syDown * w + rx) * 3;
-        const shade = 1 - 0.14 * clampNum(dyDown / 140, 0, 1);
-        rD = data[si] * shade;
-        gD = data[si + 1] * shade;
-        bD = data[si + 2] * shade;
-      }
-      const a = clampNum((aUp * wUp + aDn * wDown) * botClear, 0, 1);
-      if (a <= 0.001) continue;
-      const denom = aUp * wUp + aDn * wDown || 1;
-      const fgR = (rU * aUp * wUp + rD * aDn * wDown) / denom;
-      const fgG = (gU * aUp * wUp + gD * aDn * wDown) / denom;
-      const fgB = (bU * aUp * wUp + bD * aDn * wDown) / denom;
-      const di = (y * w + x) * 3;
-      out[di] = clampNum(Math.round(out[di] * (1 - a) + fgR * a), 0, 255);
-      out[di + 1] = clampNum(Math.round(out[di + 1] * (1 - a) + fgG * a), 0, 255);
-      out[di + 2] = clampNum(Math.round(out[di + 2] * (1 - a) + fgB * a), 0, 255);
-    }
-  }
-  return { data: out, width: w, height: outH, channels: 3 };
-}
-
-// 第 7 区「太阳表面」源图底部火墙收窄并错位，先沿二次亮边曲线无反射扶正，
-// 再通过重叠带最小误差接缝与三频段拉普拉斯融合生成垂直完全无缝的太阳火墙带。
-async function seamlessSolarSource(srcPath) {
-  const { data, info } = await sharp(srcPath, { limitInputPixels: false })
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const { width: w, height: h } = info;
-  const cropH = Math.min(h, 408);
-
-  const rawEdge = new Float32Array(cropH);
-  for (let y = 0; y < cropH; y++) {
-    let bestX = 120;
-    let bestScore = -1e9;
-    for (let x = 40; x < 210; x++) {
-      const i = (y * w + x) * 3;
-      const score = data[i] + 1.2 * data[i + 1] - 0.8 * data[i + 2];
-      if (score > bestScore) {
-        bestScore = score;
-        bestX = x;
-      }
-    }
-    rawEdge[y] = bestX;
-  }
-
-  let sx0 = 0,
-    sx1 = 0,
-    sx2 = 0,
-    sx3 = 0,
-    sx4 = 0,
-    sy0 = 0,
-    sy1 = 0,
-    sy2 = 0;
-  for (let y = 0; y < cropH; y++) {
-    const t = y / cropH;
-    const e = rawEdge[y];
-    sx0 += 1;
-    sx1 += t;
-    sx2 += t * t;
-    sx3 += t * t * t;
-    sx4 += t * t * t * t;
-    sy0 += e;
-    sy1 += t * e;
-    sy2 += t * t * e;
-  }
-  const [qa, qb, qc] = solve3x3(
-    [
-      [sx0, sx1, sx2],
-      [sx1, sx2, sx3],
-      [sx2, sx3, sx4],
-    ],
-    [sy0, sy1, sy2],
-  );
-
-  // 目标亮边位于 ~21.5% 屏宽，与原画顶部比例一致，供运行时弧形着色器平滑伸缩。
-  const targetEdge = Math.round(w * 0.215);
-  const straight = new Float32Array(w * cropH * 3);
-  for (let y = 0; y < cropH; y++) {
-    const t = y / cropH;
-    const te = qa + qb * t + qc * t * t;
-    for (let x = 0; x < w; x++) {
-      const srcX =
-        x <= targetEdge
-          ? (x / targetEdge) * te
-          : te + ((x - targetEdge) / (w - 1 - targetEdge)) * (w - 1 - te);
-      const rgb = sampleRgb(data, w, h, srcX, y);
-      const di = (y * w + x) * 3;
-      straight[di] = rgb[0];
-      straight[di + 1] = rgb[1];
-      straight[di + 2] = rgb[2];
-    }
-  }
-
-  const single = blendVerticalLoop(straight, w, cropH, 84);
-  // 两份无缝段拼成一屏高度，既保持熔岩气泡自然圆润不拉长，又严格垂直周期无缝。
-  const doubleTile = Buffer.alloc(single.data.length * 2);
-  doubleTile.set(single.data, 0);
-  doubleTile.set(single.data, single.data.length);
-  return { data: doubleTile, width: w, height: single.height * 2, channels: 3 };
-}
-
-// 单通道遮罩经过 sharp 后会被扩成三通道，必须 extractChannel(0) 才能按字节索引。
 function mask1(buf, size) {
   return sharp(buf, { raw: { width: size, height: size, channels: 1 } });
 }
@@ -657,8 +443,9 @@ async function sheet({ name, cols, rows }) {
 
 // 滚动背景在放大与锐化前做垂直周期延展，避免上下边缘卷积振铃造成 1px 水平接缝。
 async function background(name) {
-  const srcPath = join(SOURCE, `${name}.webp`);
-  if (!name.startsWith('field-')) {
+  const isField = name.startsWith('field-');
+  const srcPath = join(SOURCE, isField ? `china-${name}.jpg` : `${name}.webp`);
+  if (!isField) {
     await sharp(srcPath, { limitInputPixels: false })
       .resize(BG.width, BG.height, { kernel: 'lanczos3', fit: 'fill' })
       .sharpen({ sigma: 0.6, m1: 0.4, m2: 0.2 })
@@ -667,20 +454,7 @@ async function background(name) {
     return `${name}.webp ${BG.width}×${BG.height}`;
   }
 
-  let raw;
-  if (name === 'field-7') {
-    raw = await seamlessSolarSource(srcPath);
-  } else if (name === 'field-1') {
-    raw = await seamlessMoonSource(srcPath);
-  } else if (CROP_FIELDS[name]) {
-    raw = await seamlessCropSource(srcPath, CROP_FIELDS[name]);
-  } else {
-    const { data, info } = await sharp(srcPath, { limitInputPixels: false })
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    raw = { data, width: info.width, height: info.height, channels: 3 };
-  }
+  const raw = await seamlessCropSource(srcPath, FIELD_CROP);
 
   const { data, width: w, height: h, channels } = raw;
   const pad = Math.min(BG_PAD, Math.floor(h / 4));
@@ -698,6 +472,7 @@ async function background(name) {
 
   await sharp(padded, { raw: { width: w, height: paddedH, channels } })
     .resize(BG.width, fullOutH, { kernel: 'lanczos3', fit: 'fill' })
+    .modulate(FIELD_GRADE[Number(name.slice('field-'.length))])
     .sharpen({ sigma: 0.6, m1: 0.4, m2: 0.2 })
     .extract({ left: 0, top: padOut, width: BG.width, height: BG.height })
     .webp({ quality: 92, effort: 5 })

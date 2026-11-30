@@ -10,7 +10,7 @@ import {
   nextSpeed,
   setFlightWidth,
 } from '../src/gun-nac/flight.js';
-import { BOSS, ROUTES, playBounds, spawnFoe } from '../src/gun-nac/stages.js';
+import { AREA_NAMES, BOSS, ROUTES, playBounds, spawnFoe } from '../src/gun-nac/stages.js';
 import { bomb, bombGeometry, bombTouches, collect, shoot, supply } from '../src/gun-nac/arsenal.js';
 import { enterBoss, bossTargets, hitBoss, updateBoss } from '../src/gun-nac/bosses.js';
 import { STAGE_THEMES, BOSS_THEME } from '../src/gun-nac/sound.js';
@@ -153,7 +153,7 @@ test('五种武器、机翼与四档机速通过实际拾取与开火生效', ()
   }
 });
 test('击落、续关、商店和预送炸弹各结算一次', () => {
-  const s = newFlight();
+  const s = newFlight({ area: 1 });
   assert.equal(s.ship.lives, 15);
   assert.equal(s.ship.gun, 1);
   assert.equal(s.ship.power, 1);
@@ -253,7 +253,7 @@ test('兔眼独立，海底、沙下与陶偶行走期间不受枪击', () => {
     }
   }
 });
-test('正常输入从隐藏区飞到一区，再连续打过八区与结局', () => {
+test('正常输入从 0 号开场区起飞，经一区连续打过八区与结局', () => {
   const s = newFlight({ area: 0, seed: 0x16f00d }),
     pilot = makePilot(),
     seen = new Map(),
@@ -316,7 +316,7 @@ test('汉化版首段固定输入保留四档位移、子弹与补给时序', ()
     for (let f = 0; f < 20; f++) tick(s, { x: 1 });
     assert.equal(Math.trunc(s.ship.x - 128), speeds[i]);
   }
-  const s = newFlight();
+  const s = newFlight({ area: 1 });
   let firstEnemy, firstItem, firstKind;
   for (let f = 1; f <= 800; f++) {
     tick(s, { x: f <= 34 ? -1 : 0, fire: true });
@@ -495,7 +495,7 @@ test('高清图集：精灵每格 1024，背景 2560×1920，与源图格数一�
   const expected = {
     'craft.webp': [5120, 4096],
     'bosses.webp': [4096, 4096],
-    'landmarks.webp': [4096, 4096],
+    'weapons.webp': [2048, 1780],
     'hangar.webp': [2560, 1920],
   };
   for (let i = 0; i < 9; i++) expected[`field-${i}.webp`] = [2560, 1920];
@@ -584,4 +584,21 @@ test('画面插值：按时间比例取位置，渲染后还原，瞬移与换�
   assert.equal(s.ship.x, 200);
   // 没有上一步记录时什么都不做
   assert.doesNotThrow(() => applyPose(s, null, 0.3)());
+});
+
+test('新局默认从 0 号区起飞，不再需要声音测试解锁', () => {
+  const s = newFlight();
+  assert.equal(s.area, 0);
+  assert.equal(AREA_NAMES[0], '昆仑雪山');
+});
+
+test('原版音效表：每条映射都指向存在的采样，新增击破与首领爆炸事件', async () => {
+  const { SFX_MAP, SFX_COUNT } = await import('../src/gun-nac/original-sfx.js');
+  const { existsSync } = await import('node:fs');
+  for (const [id, spec] of Object.entries(SFX_MAP)) {
+    assert.ok(spec.n >= 1 && spec.n <= SFX_COUNT, id);
+    assert.ok(existsSync(join(GUN_NAC_ART, 'sfx', `${spec.n}.ogg`)), `${id} → ${spec.n}.ogg`);
+  }
+  for (const id of ['shot1', 'shot5', 'hit1', 'hit5', 'boom', 'bossboom', 'bombF', 'bombW', 'pulseT', 'endB', 'pickup', 'life', 'warning', 'hurt', 'victory', 'clear', 'over'])
+    assert.ok(SFX_MAP[id], id);
 });

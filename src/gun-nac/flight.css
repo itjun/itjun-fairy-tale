@@ -1026,3 +1026,28 @@ html[data-input-mode='gamepad'] .gn-touch-buttons {
 .gn-sprite-courier {
   background-position: 100% 0%;
 }
+
+/* 五星红旗：左栏顶部一面小旗，机库标题上方一面大旗。 */
+.gn-flag {
+  display: block;
+  box-shadow: 1px 2px 0 rgba(10, 14, 36, 0.55);
+  border: 1px solid #fff3d6;
+  border-radius: 2px;
+}
+.gn-flag-rail {
+  width: clamp(26px, 4.2cqw, 54px);
+  height: auto;
+  margin-bottom: 0.5em;
+}
+.gn-flag-title {
+  width: clamp(54px, 9cqw, 120px);
+  height: auto;
+  margin-bottom: 0.4em;
+}
+.gn-title .gn-story {
+  max-width: 48%;
+  color: #ffe9b8;
+  line-height: 1.5;
+  text-align: left;
+  text-shadow: 1px 2px #252741;
+}

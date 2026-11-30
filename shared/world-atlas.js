@@ -123,8 +123,8 @@ export const ATLAS_LANDMARKS = Object.freeze([
     y: 18.5,
     portraitX: 16.5,
     portraitY: 11.5,
-    region: '彩笔战机',
-    description: '从彩笔机场起飞，驾驶小战机飞过星际关卡。',
+    region: '中国战机',
+    description: '启动无人机，飞越祖国山川海洋，抵抗侵略者，保家卫国。',
   }),
 ]);
 

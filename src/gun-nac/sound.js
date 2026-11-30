@@ -5,7 +5,7 @@ const _ = null;
 const H = '=';
 
 export const STAGE_THEMES = [
-  // 第 0 区：隐藏星域 —— 梦幻深空水晶曲（A Lydian，舒缓空灵琶音）
+  // 第 0 区：昆仑雪山（开场关） —— 梦幻深空水晶曲（A Lydian，舒缓空灵琶音）
   {
     id: 'hidden-cosmos',
     root: 220,
@@ -29,7 +29,7 @@ export const STAGE_THEMES = [
     ],
     drums: '. . h . . . h . . . h . . . h .',
   },
-  // 第 1 区：月面基地 —— 昂扬星际出击进行曲（C 大调，明快双声部方波）
+  // 第 1 区：长城烽火 —— 昂扬星际出击进行曲（C 大调，明快双声部方波）
   {
     id: 'lunar-march',
     root: 261.63,
@@ -53,7 +53,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'K h S h K K S h K h S h K S h S',
   },
-  // 第 2 区：熔岩火山 —— 炽热疾驰摇滚脉冲（E 弗里吉亚小调，高速锯齿合成器）
+  // 第 2 区：火焰山 —— 炽热疾驰摇滚脉冲（E 弗里吉亚小调，高速锯齿合成器）
   {
     id: 'magma-drive',
     root: 164.81,
@@ -77,7 +77,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'K K S h K K S S K h S h K K S S',
   },
-  // 第 3 区：海上舰队 —— 蔚蓝海风波萨轻舞曲（G 大调，柔美木笛与水波琶音）
+  // 第 3 区：南海 —— 蔚蓝海风波萨轻舞曲（G 大调，柔美木笛与水波琶音）
   {
     id: 'ocean-breeze',
     root: 196.0,
@@ -101,7 +101,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'K . h w . h K . . h w . K . h .',
   },
-  // 第 4 区：深林树冠 —— 童话精灵五声木笛跳跃曲（F 大调五声，清脆断奏与木鱼节拍）
+  // 第 4 区：张家界 —— 童话精灵五声木笛跳跃曲（F 大调五声，清脆断奏与木鱼节拍）
   {
     id: 'forest-canopy',
     root: 349.23,
@@ -125,7 +125,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'w . h w . h w . w h . w . h w h',
   },
-  // 第 5 区：金钱世界 —— 黄金都市爵士摇摆曲（Bb 大调 Swing 摇摆拍 + Walking Bass）
+  // 第 5 区：黄河壶口 —— 黄金都市爵士摇摆曲（Bb 大调 Swing 摇摆拍 + Walking Bass）
   {
     id: 'golden-swing',
     root: 233.08,
@@ -149,7 +149,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'K . h h S . h h K . h h S . h S',
   },
-  // 第 6 区：陶土遗迹 —— 千年沙海异域回旋曲（D 希贾兹增二度神秘音阶 + 手鼓律动）
+  // 第 6 区：兵马俑 —— 千年沙海异域回旋曲（D 希贾兹增二度神秘音阶 + 手鼓律动）
   {
     id: 'clay-mirage',
     root: 293.66,
@@ -173,7 +173,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'K . h w . h K . K . w h S . w .',
   },
-  // 第 7 区：太阳表面 —— 烈日破风极速电音曲（F# 小调，高速 16 分琶音 + 翱翔长音旋律）
+  // 第 7 区：珠穆朗玛 —— 烈日破风极速电音曲（F# 小调，高速 16 分琶音 + 翱翔长音旋律）
   {
     id: 'solar-storm',
     root: 369.99,
@@ -197,7 +197,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'K h h h S h K h K h K h S h h S',
   },
-  // 第 8 区：太阳内部 —— 终章要塞决战交响曲（C 和声小调，双声部对位 + 戏剧半音下行低音）
+  // 第 8 区：紫禁城 —— 终章要塞决战交响曲（C 和声小调，双声部对位 + 戏剧半音下行低音）
   {
     id: 'core-finale',
     root: 261.63,
@@ -268,6 +268,8 @@ function holdSpan(seq, idx) {
   return n;
 }
 
+import { SFX_MAP, SFX_URL } from './original-sfx.js';
+
 export class FlightSound {
   constructor() {
     this.enabled = true;
@@ -275,6 +277,43 @@ export class FlightSound {
     this.trackKey = '';
     this.nodes = new Set();
     this.previewTimer = 0;
+    this.samples = new Map();
+    this.lastPlayed = new Map();
+  }
+  /** 把原版音效采样解码进内存；没解码完或失败时，effect 退回合成音。 */
+  loadSamples() {
+    if (this.loading || !this.ctx || typeof fetch !== 'function') return;
+    this.loading = true;
+    const wanted = new Set(Object.values(SFX_MAP).map((v) => v.n));
+    for (const n of wanted) {
+      fetch(SFX_URL(n))
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((buf) => this.ctx.decodeAudioData(buf))
+        .then((audio) => this.samples.set(n, audio))
+        .catch(() => {});
+    }
+  }
+  playSample(id) {
+    const spec = SFX_MAP[id];
+    const buffer = spec && this.samples.get(spec.n);
+    if (!this.enabled || !buffer || !this.ctx || this.ctx.state !== 'running' || this.nodes.size > 56) return false;
+    const now = this.ctx.currentTime * 1000;
+    if (now - (this.lastPlayed.get(id) ?? -1e9) < spec.gapMs) return true;
+    this.lastPlayed.set(id, now);
+    const src = this.ctx.createBufferSource();
+    const env = this.ctx.createGain();
+    src.buffer = buffer;
+    env.gain.value = spec.gain;
+    src.connect(env);
+    env.connect(this.gain);
+    this.nodes.add(src);
+    src.onended = () => {
+      this.nodes.delete(src);
+      env.disconnect();
+      src.disconnect();
+    };
+    src.start();
+    return true;
   }
   wake() {
     if (!this.enabled) return;
@@ -289,6 +328,7 @@ export class FlightSound {
         const out = buf.getChannelData(0);
         for (let i = 0; i < len; i++) out[i] = Math.random() * 2 - 1;
         this.noiseBuf = buf;
+        this.loadSamples();
       }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     } catch {
@@ -355,6 +395,7 @@ export class FlightSound {
     else if (hit === 'w') this.tone(540, 310, 0.042, 'sine', 0.065);
   }
   effect(id) {
+    if (this.playSample(id)) return;
     if (id.startsWith('shot') || id.startsWith('hit')) {
       const [a, b, w] = WEAPONS[Number(id.at(-1)) - 1];
       const isHit = id.startsWith('hit');

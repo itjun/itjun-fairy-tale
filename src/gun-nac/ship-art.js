@@ -1,5 +1,7 @@
-// 彩笔小战斗机：短机身、小三角翼、双垂尾、粗墨线。
+// 中国战机（无人机）：短机身、小三角翼、双垂尾、粗墨线，机身贴五星红旗。
 // 画布只做清晰源图，画进 256×240 战场时缩到裸机 16×16、装翼 26×16。
+
+import { paintFlag } from './flag-art.js';
 
 // 贴图画布 512（设计坐标仍是 96），战场里缩到 16×16 也不糊；大屏放大时仍然清晰。
 export const SHIP_CANVAS_SIZE = 512;
@@ -55,6 +57,12 @@ function paintHull(g) {
   g.fillStyle = '#ff9c24';
   g.fillRect(CX - 5, 74, 4, 8);
   g.fillRect(CX + 1, 74, 4, 8);
+
+  // 机身贴花：五星红旗，缩到 16 像素的战场里也是一块红底带黄点。
+  paintFlag(g, CX - 10, 47, 20);
+  g.strokeStyle = INK;
+  g.lineWidth = 2;
+  g.strokeRect(CX - 10, 47, 20, 13.3);
 }
 
 function paintPods(g) {

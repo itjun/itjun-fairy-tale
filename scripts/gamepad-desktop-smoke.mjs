@@ -122,9 +122,9 @@ try {
   await evaluate('tap(1)');
   await until(() => evaluate('document.activeElement?.dataset.world === "snow"'), '从小雪人姐妹返回地图并保持雪山焦点');
   await evaluate('choose("[data-world=airbase]")');
-  await until(() => evaluate('document.querySelector(".gn-page h1")?.textContent === "彩笔战机"'), '空军基地进入彩笔战机');
+  await until(() => evaluate('document.querySelector(".gn-page h1")?.textContent === "中国战机"'), '空军基地进入中国战机');
   await evaluate('tap(1)');
-  await until(() => evaluate('document.activeElement?.dataset.world === "airbase"'), '从彩笔战机返回地图并保持空军基地焦点');
+  await until(() => evaluate('document.activeElement?.dataset.world === "airbase"'), '从中国战机返回地图并保持空军基地焦点');
   await evaluate('choose("[data-world=rainbow]")');
   await until(() => evaluate('!!document.querySelector(".family-grid")'), '选角');
   for (const id of ['dad', 'mom', 'sister', 'little']) {

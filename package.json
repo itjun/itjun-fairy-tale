@@ -38,7 +38,7 @@
     "sharp": "0.35.5",
     "vite": "8.3.5"
   },
-  "description": "花园王国：来自小画家作品的亲子彩笔探险",
+  "description": "花园王国：跳台冒险、冒险岛、小雪人姐妹与中国战机",
   "main": "desktop/main.mjs",
   "author": {
     "name": "黄荣君",

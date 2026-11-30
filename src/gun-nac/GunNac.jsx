@@ -21,6 +21,7 @@ import { applyPose, capturePose } from './pose.js';
 import { FLIGHT_PLAYTIME_KEY, bankSession, formatPlaytime, frameSeconds, recordSession } from '../playtime.js';
 import { FlightSound } from './sound.js';
 import { FlightManual } from './Manual.jsx';
+import { FiveStarFlag } from './FiveStarFlag.jsx';
 import { SHIP_CANVAS_SIZE, paintBaseShip, paintWingedShip } from './ship-art.js';
 import './flight.css';
 
@@ -119,11 +120,12 @@ function RailLeft({ state }) {
   const p = state.ship;
   return (
     <aside className="gn-rail gn-rail-left" aria-label="飞行成绩">
+      <FiveStarFlag className="gn-flag gn-flag-rail" />
       <strong className="gn-rail-score">{String(state.score).padStart(6, '0')}</strong>
       <span className="gn-rail-time" aria-label={'本局已玩 ' + formatPlaytime(frameSeconds(state.frame))}>
         <small>已玩</small> {formatPlaytime(frameSeconds(state.frame))}
       </span>
-      <span aria-label={'备用战机 ' + p.lives}>
+      <span aria-label={'备用无人机 ' + p.lives}>
         <ShipLifeIcon /> ×{p.lives}
       </span>
       <span className="gn-rail-bomb">
@@ -302,7 +304,6 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
   const [warning, setWarning] = useState(''),
     [, refresh] = useState(0);
   const [difficulty, setDifficulty] = useState(2),
-    [area, setArea] = useState(1),
     [soundTest, setSoundTest] = useState(1),
     [ricochet, setRicochet] = useState(false);
   // 画质默认「最高」，只在手动切换时改变；存在本机，不会自动降档。
@@ -379,7 +380,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
     // 新开一局前，把上一局的游玩时间并入累计。
     bankSession(FLIGHT_PLAYTIME_KEY, frameSeconds(flight.current?.frame));
     flight.current = newFlight({
-      area: soundTest === 5 ? area : 1,
+      area: 0,
       difficulty,
       gun: 1,
       ricochet,
@@ -752,7 +753,11 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
             ) : page === 'title' ? (
               <>
                 <p className="gn-best">最高分　{String(record).padStart(6, '0')}</p>
-                <h1>彩笔战机</h1>
+                <FiveStarFlag className="gn-flag gn-flag-title" />
+                <h1>中国战机</h1>
+                <p className="gn-story">
+                  侵略者来犯！我们是中国人民的一份子，启动无人机，守住祖国的山川与海洋，保家卫国。
+                </p>
                 <nav>
                   {s && s.phase !== 'ending' && (
                     <button data-gn-first disabled={!ready} onClick={resume}>
@@ -828,22 +833,6 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
                     </select>
                   </span>
                 </label>
-                <label>
-                  出发地区
-                  <span className="gn-select-wrap" data-disabled={soundTest !== 5}>
-                    <select
-                      disabled={soundTest !== 5}
-                      value={soundTest === 5 ? area : 1}
-                      onChange={(e) => setArea(+e.target.value)}
-                    >
-                      {AREA_NAMES.map((n, i) => (
-                        <option key={n} value={i}>
-                          {i}　{n}
-                        </option>
-                      ))}
-                    </select>
-                  </span>
-                </label>
                 <button
                   onClick={() => {
                     const next = quality === 'high' ? 'standard' : 'high';
@@ -888,7 +877,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
               </>
             ) : page === 'shop' ? (
               <>
-                <h2>星际补给站</h2>
+                <h2>前线补给站</h2>
                 <p>
                   第 {s.area} 区通过　　钱包 ¥ {s.ship.cash}
                 </p>
@@ -951,7 +940,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
               </>
             ) : page === 'over' ? (
               <>
-                <h2>战机用尽</h2>
+                <h2>无人机用尽</h2>
                 <p>
                   第 {s.area} 区　得分 {s.score}
                 </p>
@@ -964,8 +953,8 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
             ) : (
               <>
                 <EndingWingedCraft />
-                <h2>星系恢复了和平</h2>
-                <p>八区通关　得分 {s.score}</p>
+                <h2>山河无恙，保家卫国</h2>
+                <p>九区通关　得分 {s.score}</p>
                 <button data-gn-first onClick={() => show('title')}>
                   {padBadge('A')}
                   回机库

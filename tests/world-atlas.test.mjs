@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PLAYABLE_WORLDS, findStage } from '../shared/levels.js';
 import { ATLAS_LANDMARKS, ADVENTURE_WORLDS, findLandmark, isLastAdventureWorld, nextAdventureWorld } from '../shared/world-atlas.js';
 
-test('世界地图包含 10 个地标：7 处跳台、北方雪山小雪人姐妹、东海海岛冒险岛、空军基地彩笔战机', () => {
+test('世界地图包含 10 个地标：7 处跳台、北方雪山小雪人姐妹、东海海岛冒险岛、空军基地中国战机', () => {
   assert.equal(ATLAS_LANDMARKS.length, 10);
   const ids = ATLAS_LANDMARKS.map(item => item.id);
   assert.equal(new Set(ids).size, 10);
@@ -23,7 +23,7 @@ test('世界地图包含 10 个地标：7 处跳台、北方雪山小雪人姐�
   const airbase = findLandmark('airbase');
   assert.equal(airbase.game, 'gun-nac');
   assert.equal(airbase.name, '空军基地');
-  assert.equal(airbase.region, '彩笔战机');
+  assert.equal(airbase.region, '中国战机');
   assert.equal(airbase.stage, null);
   assert.ok(airbase.art.endsWith('atlas-airbase.png'));
 

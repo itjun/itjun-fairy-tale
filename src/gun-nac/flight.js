@@ -31,7 +31,7 @@ export const RECORD_KEY = 'garden-gun-nac-record-v1';
 const INITIAL_LIVES = 15;
 const DOWN = Math.PI / 2;
 export function newFlight({
-  area = 1,
+  area = 0,
   difficulty = 2,
   gun = 1,
   ricochet = false,
@@ -197,6 +197,7 @@ function damageShip(s) {
   p.bombPower = 1;
   if (p.lives <= 0) {
     s.phase = 'over';
+    s.sounds.push('over');
     return;
   }
   p.lives--;
@@ -321,6 +322,7 @@ function defeat(s, e) {
   s.kills++;
   s.score += e.score;
   burst(s, e.x, e.y, 'pop', 21);
+  s.sounds.push('boom');
   if (e.kind === 'courier' || e.kind === 'barge') supply(s, e.x, e.y);
   else if (e.kind !== 'tentacle' && s.kills % 6 === 0) combatDrop(s, e.x, e.y);
   if (s.ricochet) hostile(s, e.x, e.y, aim(s, e.x, e.y), 1.55);
@@ -578,7 +580,7 @@ export function tick(s, input = {}) {
     s.hazards = [];
     s.enemies = [];
     s.wait = 90;
-    s.sounds.push('victory');
+    s.sounds.push('bossboom', 'victory');
   }
   while (s.score >= s.nextLife) {
     p.lives++;

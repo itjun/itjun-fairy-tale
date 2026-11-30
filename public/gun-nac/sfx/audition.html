@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>中国战机 · 原版音效试听</title>
+<style>body{font:16px/1.5 "PingFang SC",sans-serif;margin:24px;background:#10162c;color:#fff3d6}
+h1{font-size:22px}p{max-width:780px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+button{all:unset;cursor:pointer;padding:10px 12px;border:2px solid #ffd35a;border-radius:10px;background:#1c2748}
+button:hover,button:focus-visible{background:#ffd35a;color:#10162c}b{font-size:20px}small{display:block;opacity:.8}</style>
+<h1>中国战机 · 原版 FC 音效试听（共 44 条）</h1>
+<p>原版没有给每条声音标注用途，当前对应关系是按声音长度和频谱推断的。点一下听，觉得某条该换成别的，就告诉我「射击1 换成 12 号」，改的是 <code>src/gun-nac/original-sfx.js</code> 里一行表。</p>
+<div class="g" id="g"></div>
+<script>
+const roles={"1": ["射击1"], "2": ["射击2"], "8": ["射击3"], "3": ["射击4"], "4": ["射击5"], "6": ["命中1"], "9": ["命中2"], "10": ["命中3"], "5": ["命中4"], "13": ["命中5"], "11": ["击破"], "43": ["首领爆炸"], "12": ["炸弹F"], "28": ["炸弹B"], "22": ["炸弹T"], "42": ["炸弹W"], "14": ["炸弹持续F"], "20": ["炸弹持续B"], "21": ["炸弹持续T"], "23": ["炸弹持续W"], "18": ["炸弹结束F", "炸弹结束B", "炸弹结束T", "炸弹结束W"], "17": ["拾取"], "35": ["加命"], "36": ["首领警报"], "27": ["被击中"], "39": ["首领击败"], "41": ["过区"], "38": ["无人机用尽"]};
+const g=document.getElementById('g');const ctx=new AudioContext();
+for(let n=1;n<=44;n++){const b=document.createElement('button');
+ b.innerHTML='<b>#'+n+'</b><small>'+(roles[n]?'当前用于：'+roles[n].join('、'):'未使用')+'</small>';
+ b.onclick=async()=>{await ctx.resume();const buf=await ctx.decodeAudioData(await (await fetch('./'+n+'.ogg')).arrayBuffer());const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.start()};
+ g.append(b)}
+</script>

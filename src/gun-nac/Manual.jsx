@@ -177,17 +177,6 @@ const DROP_GUIDE = [
     get: '战斗里经常掉，第 5 区的敌人也走同一条顺序。',
     desc: '每个钱袋加 ¥3。过关进补给站可买 1～5 号枪、机翼、连射提速或预送炸弹。第 7 区结束后每攒够 ¥10 自动换 1 枚炸弹并升威力。',
   },
-  {
-    tag: '00',
-    tone: 'bomb',
-    demo: 'hidden',
-    name: '隐藏第 0 区怎么进',
-    blurb: '声音测试解锁',
-    tip: '声音测试调到 05，再选出发地区 0。',
-    grow: '打完隐藏区接回第 1 区。',
-    get: '机库 → 飞行设置。',
-    desc: '在机库打开「飞行设置」，把「声音测试」调到 05，就会解锁「出发地区」，选「0 隐藏星域」即可进入隐藏关，打完接回第 1 区。',
-  },
 ];
 
 function guideFor(tab) {
@@ -230,7 +219,7 @@ export function FlightManual({ isGamepad, backLabel, onBack }) {
   return (
     <div className="gn-manual-shell">
       <div className="gn-manual-head">
-        <h2>彩笔战机说明书</h2>
+        <h2>中国战机说明书</h2>
         <div className="gn-manual-tabs" role="tablist" aria-label="说明书章节" data-gamepad-tabs="切页">
           {TABS.map((entry, idx) => (
             <button

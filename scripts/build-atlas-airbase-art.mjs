@@ -65,7 +65,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="576" vi
     <path d="M80 158 L108 163 L106 175 L80 174 Z" fill="#ff6b6b" stroke="${INK}" stroke-width="3.4"/>
     <path d="M90 160 L98 161.5 L97 174.5 L90 174.2 Z" fill="#fff9ea" stroke="none"/>
 
-    <!-- 起飞中的彩笔小战机（短机身、三角翼、双垂尾、金色座舱，与彩笔战机造型一致） -->
+    <!-- 起飞中的彩笔小战机（短机身、三角翼、双垂尾、金色座舱，与中国战机造型一致） -->
     <!-- 尾气弧线 -->
     <path d="M214 140 Q232 132 246 118" fill="none" stroke="#ffad42" stroke-width="5.5"/>
     <path d="M206 146 Q220 142 232 132" fill="none" stroke="#ffe074" stroke-width="3.5"/>
