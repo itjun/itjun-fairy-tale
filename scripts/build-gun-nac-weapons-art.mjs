@@ -77,6 +77,8 @@ const sheet = await sharp(SOURCE).removeAlpha().raw().toBuffer({ resolveWithObje
 const SW = sheet.info.width;
 const isKey = (r, g, b) => KEYS.some(([kr, kg, kb]) => r === kr && g === kg && b === kb);
 
+const SWAP_RB_ICONS = new Set(['i1', 'i2', 'i3', 'i4', 'i5']);
+
 // 一个精灵 → RGBA。外围留 1 个源像素的透明边，边缘才能收成圆滑的轮廓。
 async function upscale([name, sx, sy, w, h, scale]) {
   const pw = w + 2,
@@ -137,6 +139,13 @@ async function upscale([name, sx, sy, w, h, scale]) {
     // 以 50% 为边界、约 12% 的过渡带做抗锯齿，边缘是干净的细线而不是发虚的光晕。
     out[p * 4 + 3] = Math.max(0, Math.min(255, Math.round((alpha[p] - 108) * 8)));
   }
+  // 武器栏 1～5 号图标换成蓝色系（红↔蓝互换，金边变浅蓝，白字和深色阴影不变），与 F B T W 的红金方标区分开。
+  if (SWAP_RB_ICONS.has(name))
+    for (let p = 0; p < W * H; p++) {
+      const t = out[p * 4];
+      out[p * 4] = out[p * 4 + 2];
+      out[p * 4 + 2] = t;
+    }
   return { name, w: W, h: H, srcW: w, srcH: h, pad: 1, data: out };
 }
 

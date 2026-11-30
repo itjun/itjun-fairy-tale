@@ -117,7 +117,8 @@ export function bombGeometry(b, ship, width = 256) {
     half = width / 2,
     left = 128 - half,
     span = width / 256;
-  if (b.kind === 'F') return { ring: Math.min(t * 3, 48 + p * 10), x: b.x, y: b.y };
+  // F 火环：贴着机身张开，一下子撑到大圈，圈内全部受烧。
+  if (b.kind === 'F') return { ring: Math.min(t * 4, 60 + p * 12), x: b.x, y: b.y };
   if (b.kind === 'B') return { x: 128 - (half + 15) * Math.cos(t * 0.048), width: 6 + p * 2 };
   if (b.kind === 'T') {
     const x = ship.x + Math.sin(t * 0.11) * 80 * span;
@@ -152,7 +153,7 @@ export function segmentDistance(x, y, a, b) {
   return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy);
 }
 export function bombTouches(b, g, x, y, r) {
-  if (b.kind === 'F') return Math.abs(Math.hypot(x - g.x, y - g.y) - g.ring) <= r + g.ring * 0.22;
+  if (b.kind === 'F') return Math.hypot(x - g.x, y - g.y) <= g.ring + r;
   if (b.kind === 'B') return Math.abs(x - g.x) <= g.width + r;
   if (b.kind === 'T')
     return g.points.some((v, i) => i && segmentDistance(x, y, g.points[i - 1], v) <= g.width + r);

@@ -489,8 +489,25 @@ function updateBombs(s) {
   const { width } = playBounds(s);
   for (const b of s.bombs) {
     b.age++;
+    // 火环跟着机身走，圈子始终护住飞机。
+    if (b.kind === 'F') {
+      b.x = s.ship.x;
+      b.y = s.ship.y;
+    }
     const g = bombGeometry(b, s.ship, width);
     if (b.age === 25 || b.age % 45 === 0) s.sounds.push('pulse' + b.kind);
+    if (b.kind === 'F' && b.age === b.life) {
+      // 火环收尾爆开一次：圈内所有敌人和首领都吃一记重伤。
+      s.sounds.push('boom');
+      burst(s, b.x, b.y, 'blast', 18);
+      for (const e of s.enemies)
+        if (enemyOpen(e) && bombTouches(b, g, e.x, e.y, e.r)) {
+          e.hp -= 8 + b.power * 3;
+          if (e.hp <= 0) defeat(s, e);
+        }
+      for (const z of bossTargets(s.boss))
+        if (bombTouches(b, g, z.x, z.y, z.r)) hitBoss(s.boss, z, 4 + b.power * 2);
+    }
     for (const h of s.hostile) if (bombTouches(b, g, h.x, h.y, h.r)) h.dead = true;
     if (b.age % 8 === 0) {
       for (const e of s.enemies)

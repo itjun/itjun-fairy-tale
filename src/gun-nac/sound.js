@@ -149,7 +149,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'K . h h S . h h K . h h S . h S',
   },
-  // 第 6 区：兵马俑 —— 千年沙海异域回旋曲（D 希贾兹增二度神秘音阶 + 手鼓律动）
+  // 第 6 区：秦岭山脉 —— 千年山岭异域回旋曲（D 希贾兹增二度神秘音阶 + 手鼓律动）
   {
     id: 'clay-mirage',
     root: 293.66,
@@ -197,7 +197,7 @@ export const STAGE_THEMES = [
     ],
     drums: 'K h h h S h K h K h K h S h h S',
   },
-  // 第 8 区：紫禁城 —— 终章要塞决战交响曲（C 和声小调，双声部对位 + 戏剧半音下行低音）
+  // 第 8 区：大兴安岭 —— 终章要塞决战交响曲（C 和声小调，双声部对位 + 戏剧半音下行低音）
   {
     id: 'core-finale',
     root: 261.63,

@@ -384,7 +384,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 - 《彩笔战机》改名《中国战机》，故事改为：侵略者来犯，玩家作为中国人民的一份子启动无人机，守住祖国山川与海洋，保家卫国。文案统一用「无人机」「前线补给站」「山河无恙，保家卫国」，不再写星际、星系、加纳。`garden-gun-nac-*` 存储键保留。
 - 五星红旗：标题、左栏顶部、机身贴花都有；几何在 `src/gun-nac/flag-art.js`，由 `FiveStarFlag.jsx` 和 `ship-art.js` 共用。
-- 九个区改为中国山川海洋地标，依次为昆仑雪山、长城烽火、火焰山、南海、张家界、黄河壶口、秦岭山脉、珠穆朗玛、紫禁城；背景是 `docs/design/gun-nac-hd/source/china-field-N.jpg`，由 `scripts/build-gun-nac-art.mjs` 生成。太阳类专属渲染与 `landmarks.webp` 已移除，第 7 区的耀斑机关沿用。
+- 九个区改为中国山川海洋地标，依次为昆仑雪山、长城烽火、火焰山、南海、张家界、黄河壶口、秦岭山脉、珠穆朗玛、大兴安岭；背景是 `docs/design/gun-nac-hd/source/china-field-N.jpg`，由 `scripts/build-gun-nac-art.mjs` 生成。太阳类专属渲染与 `landmarks.webp` 已移除，第 7 区的耀斑机关沿用。
 - 武器贴图换成 FC 原版《Gun-Nac》的武器与道具造型，用标签平滑法高清重绘：`scripts/build-gun-nac-weapons-art.mjs` 生成 `public/gun-nac/weapons.webp` 与 `src/gun-nac/weapon-atlas.js`（后者不手改），战场与说明书演示共用 `weapon-art.js`。
 - 音效直接使用原版 44 条采样（`public/gun-nac/sfx/N.ogg`），对应表在 `src/gun-nac/original-sfx.js`；原版没标注用途，对应关系按频谱推断，试听页是 `public/gun-nac/sfx/audition.html`，用户听后可改表。没解码完时退回合成音。背景音乐仍是合成曲。
 - 机库图仍是女儿的彩笔火箭与星空；原版素材与音效的版权需在公开发布前处理。
