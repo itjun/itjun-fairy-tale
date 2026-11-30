@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createFrameClock, LOGIC_STEP_MS } from '../frame-clock.js';
 import { crescentRadius } from './crescent.js';
 import { bombGeometry } from './arsenal.js';
 import { lightningBolts } from './lightning.js';
@@ -224,10 +225,7 @@ function makeGunDemo(gun, level = 4) {
       for (const s of shots) {
         s.age += 1;
         if (s.home && !s.blast && !(s.missile && s.age <= 6)) {
-          if (!s.lock) {
-            const goal = nearest(s.x, s.y);
-            if (goal) s.lock = goal;
-          }
+          if (!s.lock?.alive) s.lock = nearest(s.x, s.y);
           if (s.lock?.alive) {
             const ang = Math.atan2(s.lock.y - s.y, s.lock.x - s.x);
             const cur = Math.atan2(s.vy, s.vx);
@@ -555,12 +553,20 @@ export function ManualDemo({ tab, item, level = 4 }) {
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
 
-    const loop = () => {
+    const clock = createFrameClock({ maxCatchUpMs: 100 });
+    let carry = 0;
+    let state = demo.step(0);
+    const loop = (now) => {
       if (!isAlive) return;
       raf = requestAnimationFrame(loop);
+      const dt = clock.delta(now);
       if (!isVisible) return;
-      t += 1;
-      const state = demo.step(t);
+      // 说明书演示原先每帧走一步，144Hz、240Hz 会比 60Hz 快。改成和战场一样的 60 步/秒。
+      carry += dt;
+      while (carry >= LOGIC_STEP_MS) {
+        carry -= LOGIC_STEP_MS;
+        state = demo.step(++t);
+      }
       g.clearRect(0, 0, W, H);
       g.fillStyle = '#142044';
       g.fillRect(0, 0, W, H);

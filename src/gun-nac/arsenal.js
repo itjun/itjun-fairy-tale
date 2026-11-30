@@ -30,6 +30,7 @@ export function ring(s, x, y, count, speed, offset = 0, kind = 'round', options)
 export function shoot(s) {
   const p = s.ship;
   const gun = s.bombs.length ? 1 : p.gun;
+  const shotCount = s.shots.length;
   const level = p.power;
   const tier = Math.floor((level - 1) / 2);
   const fire = (angle, speed, damage, r, extra = {}) =>
@@ -99,7 +100,9 @@ export function shoot(s) {
         hit: [],
       });
   }
-  s.cooldown = Math.max(3, [0, 7, 10, 14, 8, 11][gun] - p.turbo);
+  // 单发保持原来的间隔。一波里的弹越多，下一波等得越久，连射最多缩短 3 步。
+  const volley = s.shots.length - shotCount;
+  s.cooldown = Math.max(6, [0, 7, 10, 14, 8, 11][gun] + Math.max(0, volley - 1) - Math.min(3, p.turbo || 0));
   s.sounds.push('shot' + gun);
 }
 
@@ -216,17 +219,26 @@ export function supply(s, x, y) {
 export function combatDrop(s, x, y) {
   drop(s, x, y, nextLoot(s));
 }
+// 没有机翼最高 3 级。超过上限时收下来，避免卸翼后仍按 8 级开火。
+export function capPower(p) {
+  const cap = p.wing ? 8 : 3;
+  if (p.power > cap) p.power = cap;
+  return p.power;
+}
 export function powerUp(p) {
-  p.power = Math.max(p.power, Math.min(p.wing ? 8 : 3, p.power + 1));
+  const cap = p.wing ? 8 : 3;
+  p.power = Math.min(cap, p.power + 1);
 }
 export function equip(p, gun) {
-  // 同号升级。换成别的号时等级原样带走，不能掉回 1 级。
+  // 同号升级。换成别的号时等级原样带走，不能掉回 1 级，也不能超过当前机翼允许的上限。
   const next = Number(gun);
   if (!Number.isInteger(next) || next < 1 || next > 5) return;
+  capPower(p);
   const kept = p.power;
   if (p.gun === next) powerUp(p);
   else p.gun = next;
   if (p.power < kept) p.power = kept;
+  capPower(p);
 }
 export function collect(s, item) {
   const p = s.ship,

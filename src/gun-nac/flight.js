@@ -20,6 +20,7 @@ import {
   bomb,
   bombGeometry,
   bombTouches,
+  capPower,
   collect,
   combatDrop,
   equip,
@@ -200,6 +201,8 @@ function damageShip(s) {
   s.sounds.push('hurt');
   if (p.wing) {
     p.wing = false;
+    // 卸翼后不能继续用 4 级以上的打法，收到没有机翼时的上限。
+    capPower(p);
     return;
   }
   p.cash = Math.floor(p.cash / 2);
@@ -341,7 +344,8 @@ function nearestTarget(s, x, y) {
   let best = null,
     dist = Infinity;
   for (const e of s.enemies) {
-    if (!enemyOpen(e) || e.y < 0 || e.y > 238) continue;
+    // 刚从画面上方进来的敌人也要能被追上，不能等它们完全进画面才拐弯。
+    if (!enemyOpen(e) || e.y < -48 || e.y > 250) continue;
     const d = (x - e.x) ** 2 + (y - e.y) ** 2;
     if (d < dist) {
       best = e;
@@ -375,7 +379,7 @@ function lockedTarget(s, key) {
 function moveShot(s, b) {
   b.age++;
   if (b.gun === 2 && b.age > 6) {
-    // 先散开再锁定。目标被打掉以后改追下一只，和 3 号月牙锁死一只不同。
+    // 先散开再锁定。目标被打掉以后改追下一只。
     if (!lockedTarget(s, b.lock)) {
       const found = nearestTarget(s, b.x, b.y);
       if (found) b.lock = targetKey(found);
@@ -391,11 +395,11 @@ function moveShot(s, b) {
       b.vy = Math.sin(angle) * v;
     }
   }
-  if (b.gun === 3 && b.age > 4) {
-    // 先锁住第一只够得到的敌人。它没死就一直跟着；死了也不再去找下一只。
-    if (!b.lock) {
+  if (b.gun === 3 && b.age > 1) {
+    // 一直追最近的敌人。它被打掉或飞出画面后，立刻改追下一只。
+    if (!lockedTarget(s, b.lock)) {
       const found = nearestTarget(s, b.x, b.y);
-      if (found) b.lock = targetKey(found);
+      b.lock = found ? targetKey(found) : null;
     }
     const goal = lockedTarget(s, b.lock);
     if (goal) {
@@ -730,6 +734,7 @@ export function decodeFlight(raw) {
       return null;
     s.width = 256;
     s.seg = segmentAt(s.area, s.index);
+    capPower(s.ship);
     s.segBanner = 0;
     s.ship.x = clamp(s.ship.x, 6, 250);
     s.sounds = [];

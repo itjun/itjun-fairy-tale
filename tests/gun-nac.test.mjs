@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QUALITY_KEY, readQuality, writeQuality } from '../src/gun-nac/view.js';
 import { SHIP_CANVAS_SIZE } from '../src/gun-nac/ship-art.js';
+import { WEAPON_SPRITES } from '../src/gun-nac/weapon-atlas.js';
 import { applyPose, capturePose } from '../src/gun-nac/pose.js';
 
 test('固定输入与战斗中断保存逐帧一致', () => {
@@ -178,6 +179,29 @@ test('2 号霹雳导弹一次打出多枚，并转向侧面的敌机', () => {
   assert.ok(live.length >= 1);
   assert.ok(live.every((b) => b.lock === 'e' + foe.id && b.vx < -0.2));
 });
+test('3 号圆月弯刀追最近的敌人，目标没了就改追下一只', () => {
+  const s = newFlight({ seed: 2 });
+  s.wait = 99999;
+  s.ship.gun = 3;
+  s.ship.power = 1;
+  s.shots = [];
+  const side = spawnFoe(s, 'scout', 36, -24);
+  side.age = 2;
+  shoot(s);
+  for (let i = 0; i < 12; i++) tick(s, { autoFire: false });
+  const shot = s.shots.find((b) => b.gun === 3 && !b.dead);
+  assert.ok(shot);
+  assert.equal(shot.lock, 'e' + side.id);
+  assert.ok(shot.vx < -0.4, `月牙应向左追，vx=${shot.vx}`);
+  const other = spawnFoe(s, 'scout', 210, 80);
+  other.age = 8;
+  side.dead = true;
+  for (let i = 0; i < 16; i++) tick(s, { autoFire: false });
+  const still = s.shots.find((b) => b.gun === 3 && !b.dead);
+  assert.ok(still);
+  assert.equal(still.lock, 'e' + other.id);
+  assert.ok(still.vx > 0.3, `目标换到右边后应向右拐，vx=${still.vx}`);
+});
 test('击落、续关、商店和预送炸弹各结算一次', () => {
   const s = newFlight({ area: 1 });
   assert.equal(s.ship.lives, 15);
@@ -213,7 +237,7 @@ test('击落、续关、商店和预送炸弹各结算一次', () => {
   assert.equal(s.ship.gun, 1);
   assert.equal(s.ship.power, 1);
 });
-test('卸翼和坠机都留下武器等级，钱在坠机时减半', () => {
+test('卸翼把等级收到 3 级，坠机留下这级并减半钱', () => {
   const s = newFlight();
   s.wait = 10000;
   collect(s, { kind: 'gun3' });
@@ -234,7 +258,7 @@ test('卸翼和坠机都留下武器等级，钱在坠机时减半', () => {
   assert.equal(s.ship.wing, false);
   assert.equal(s.ship.lives, 15);
   assert.equal(s.ship.gun, 3);
-  assert.equal(s.ship.power, 6);
+  assert.equal(s.ship.power, 3);
   assert.equal(s.ship.cash, 40);
   s.ship.inv = 0;
   s.items.push({ x: s.ship.x, y: s.ship.y, ox: s.ship.x, age: 0, kind: 'gun1', r: 6 });
@@ -242,7 +266,7 @@ test('卸翼和坠机都留下武器等级，钱在坠机时减半', () => {
   tick(s);
   assert.equal(s.ship.lives, 14);
   assert.equal(s.ship.gun, 1);
-  assert.equal(s.ship.power, 6);
+  assert.equal(s.ship.power, 3);
   assert.equal(s.ship.bombPower, 1);
   assert.equal(s.ship.bomb, 'B');
   assert.equal(s.ship.cash, 20);
@@ -258,6 +282,39 @@ test('卸翼和坠机都留下武器等级，钱在坠机时减半', () => {
   assert.equal(s.ship.lives, 15);
   assert.equal(s.ship.gun, 1);
   assert.equal(s.ship.power, 1);
+});
+test('没有机翼时读档把超过 3 级的武器收下来，连射也不会糊成一片', () => {
+  const s = newFlight({ seed: 3 });
+  s.wait = 99999;
+  s.ship.wing = false;
+  s.ship.power = 8;
+  s.ship.gun = 1;
+  const loaded = decodeFlight(JSON.stringify(s));
+  assert.equal(loaded.ship.power, 3);
+  loaded.enemies = [];
+  loaded.hostile = [];
+  loaded.hazards = [];
+  loaded.shots = [];
+  loaded.wait = 99999;
+  shoot(loaded);
+  assert.equal(loaded.shots.length, 5);
+  assert.equal(loaded.cooldown, 11);
+  loaded.ship.turbo = 5;
+  loaded.shots = [];
+  shoot(loaded);
+  assert.equal(loaded.cooldown, 8);
+  loaded.ship.wing = true;
+  loaded.ship.power = 8;
+  loaded.ship.turbo = 0;
+  loaded.cooldown = 0;
+  loaded.shots = [];
+  let fires = 0;
+  for (let i = 0; i < 60; i++) {
+    const n = loaded.shots.length;
+    tick(loaded, { autoFire: true });
+    if (loaded.shots.length > n) fires++;
+  }
+  assert.equal(fires, 5, `60 步里开火 ${fires} 次`);
 });
 test('兔眼独立，海底、沙下与陶偶行走期间不受枪击', () => {
   for (const kind of ['rabbit', 'octopus', 'tower', 'clay']) {
@@ -347,7 +404,7 @@ test('汉化版首段固定输入保留四档位移、子弹与补给时序', ()
   for (let f = 1; f <= 800; f++) {
     tick(s, { x: f <= 34 ? -1 : 0, fire: true });
     if (f === 8) {
-      // 1 级散射每 7 帧一发，两发都还在场上，速度是 9。
+      // 1 级散射仍是每 7 帧一发；弹变多以后间隔才拉长。两发都还在场上，速度是 9。
       assert.equal(s.shots.length, 2);
       assert.ok(s.shots.every((b) => b.vy === -9));
     }
@@ -398,7 +455,7 @@ test('击破场景物件、折向光束和落底泡弹各自触发', () => {
   const tile = s.boss.tiles[0];
   s.ship.x = tile.x;
   s.ship.y = tile.y + 14;
-  for (let n = 0; n < 17; n++) tick(s, { fire: true });
+  for (let n = 0; n < 40 && tile.hp > 0; n++) tick(s, { fire: true });
   assert.equal(tile.hp, 0);
 });
 test('商店可寄下一关，终关换弹和封顶余额可跨保存恢复', () => {
@@ -601,6 +658,83 @@ test('高清图集：精灵每格 1024，背景 2560×1920，与源图格数一�
     assert.deepEqual([meta.width, meta.height], [width, height], file);
   }
   assert.equal(SHIP_CANVAS_SIZE, 512);
+});
+
+// 图集曾经整行错开一格：画面上的「2」实际是 3 号图标，捡起来就变成圆月弯刀。
+const PICKUP_ICONS = [
+  ['i1', 391, 324, 16, 16],
+  ['i2', 408, 324, 16, 16],
+  ['i3', 425, 324, 16, 16],
+  ['i4', 442, 324, 16, 16],
+  ['i5', 459, 324, 16, 16],
+  ['iF', 392, 363, 14, 14],
+  ['iB', 409, 363, 14, 14],
+  ['iT', 426, 363, 14, 14],
+  ['iW', 443, 363, 14, 14],
+];
+test('拾取图标上的数字和字母与武器号一致', async () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const sheet = await sharp(join(root, 'docs/design/gun-nac-hd/source/original-weapons.png'))
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const white = (data, width, height, channels) => {
+    const mask = [];
+    for (let i = 0; i < width * height; i++) {
+      const o = i * channels;
+      mask.push(data[o] > 200 && data[o + 1] > 200 && data[o + 2] > 200);
+    }
+    return mask;
+  };
+  const sourceMask = ([, x, y, w, h]) => {
+    const data = Buffer.alloc(w * h * 3);
+    for (let row = 0; row < h; row++) {
+      const start = ((y + row) * sheet.info.width + x) * 3;
+      sheet.data.copy(data, row * w * 3, start, start + w * 3);
+    }
+    return white(data, w, h, 3);
+  };
+  const masks = new Map(PICKUP_ICONS.map((spec) => [spec[0], sourceMask(spec)]));
+  for (const spec of PICKUP_ICONS) {
+    const [name, , , w, h] = spec;
+    const r = WEAPON_SPRITES[name];
+    const cell = await sharp(join(GUN_NAC_ART, 'weapons.webp'))
+      .extract({ left: r.x, top: r.y, width: r.w, height: r.h })
+      .resize(w + 2, h + 2, { kernel: 'nearest' })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    const inner = Buffer.alloc(w * h * 3);
+    const stride = (w + 2) * 3;
+    for (let row = 0; row < h; row++) {
+      const start = (row + 1) * stride + 3;
+      cell.copy(inner, row * w * 3, start, start + w * 3);
+    }
+    const got = white(inner, w, h, 3);
+    const score = (mask) => {
+      let hit = 0;
+      let total = 0;
+      for (let i = 0; i < mask.length; i++)
+        if (mask[i]) {
+          total++;
+          if (got[i]) hit++;
+        }
+      return total ? hit / total : 0;
+    };
+    const self = score(masks.get(name));
+    assert.ok(self > 0.45, `${name} 应保留原版白字，重合 ${self.toFixed(2)}`);
+    const index = PICKUP_ICONS.indexOf(spec);
+    // 字母笔画彼此很像，只对 1～5 号圆标做错位检查。
+    if (!name.startsWith('i') || name.length !== 2 || name[1] < '1' || name[1] > '5') continue;
+    for (const other of [index - 1, index + 1]) {
+      if (other < 0 || other >= PICKUP_ICONS.length || PICKUP_ICONS[other][3] !== w) continue;
+      const neighbor = score(masks.get(PICKUP_ICONS[other][0]));
+      assert.ok(
+        self > neighbor + 0.15,
+        `${name} 画成了旁边的 ${PICKUP_ICONS[other][0]}（${self.toFixed(2)} / ${neighbor.toFixed(2)}）`,
+      );
+    }
+  }
 });
 
 const ALL_SEGMENTS = SEGMENTS.flat();

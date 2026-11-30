@@ -524,14 +524,17 @@ export async function createFlightView(host, onResize, options = {}) {
     for (const shot of s.shots) {
       if (shot.gun === 2) {
         const a = Math.atan2(shot.vy, shot.vx);
-        if (motionOn()) draw(glow(MISSILE_COLORS.flame), shot.x - Math.cos(a) * 11, shot.y - Math.sin(a) * 11, 16, 16);
+        if (motionOn()) draw(glow(MISSILE_COLORS.flame), shot.x - Math.cos(a) * 8, shot.y - Math.sin(a) * 8, 7, 7);
         draw('missile', shot.x, shot.y, MISSILE_W, MISSILE_H, a);
         continue;
       }
       const art = shotArt(shot);
       const a = art.turn ? Math.atan2(shot.vy, shot.vx) + Math.PI / 2 : 0;
       const color = ['', BLUE, '#ffad22', '#7ad8ff', '#ffad22', '#66ffd9'][shot.gun];
-      if (motionOn()) draw(glow(color), shot.x, shot.y, Math.max(art.w, art.h) * 1.7, Math.max(art.w, art.h) * 1.7);
+      if (motionOn()) {
+        const halo = Math.max(6, Math.max(art.w, art.h) * 0.45);
+        draw(glow(color), shot.x, shot.y, halo, halo);
+      }
       draw('w:' + art.name, shot.x, shot.y, art.w, art.h, a);
     }
     const p = s.ship;
