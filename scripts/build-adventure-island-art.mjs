@@ -72,7 +72,8 @@ function skateboardGraphic(y = 216) {
 
 const HERO_CLIP = {
   // 精准贴合女儿原画裙摆底边（1254px 原图缩放至 224px 并偏移 16px）
-  sister: { hemY: 199, lHip: 109, rHip: 141, footY: 236 },
+  // 2026-11-30：妈妈与姐姐造型对调后，姐姐是两侧长卷发，裙摆更低。
+  sister: { hemY: 205, lHip: 107, rHip: 143, footY: 237 },
   little: { hemY: 204, lHip: 115, rHip: 136, footY: 235 },
 };
 
