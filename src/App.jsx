@@ -14,6 +14,8 @@ const MiniGame = lazy(() => import('./mini-games/MiniGame.jsx').then(module => (
 import { readAdventure, clearAdventure, parkActiveAdventure } from './game/save.js';
 import { WorldPicker } from './game/WorldPicker.jsx';
 import { findStage } from '../shared/levels.js';
+import { findLandmark } from '../shared/world-atlas.js';
+import { rememberResume, readHomeResume, resumeLandmark } from './home-resume.js';
 import { queueRun, flushScores } from './scores/client.js';
 const ScoreHistory = lazy(() => import('./scores/ScoreHistory.jsx').then(module => ({ default: module.ScoreHistory })));
 const GunNac = lazy(() => import('./gun-nac/GunNac.jsx'));
@@ -67,6 +69,7 @@ export function App() {
   const [adventureEntry, setAdventureEntry] = useState(null);
   const [worldPicker, setWorldPicker] = useState({ landmark: 'rainbow', freshOnly: false });
   const [savedAdventure,setSavedAdventure] = useState(readAdventure);
+  const [standaloneResume, setStandaloneResume] = useState(false);
   const [isScores, setIsScores] = useState(false);
   useEffect(() => { flushScores(); }, []);
   // 第一次有画册时，这一局已经带着的武器和本领直接算解锁。
@@ -187,16 +190,38 @@ export function App() {
     setWorldPicker({ landmark: options.landmark || defaultLandmark || 'rainbow', freshOnly: !!options.freshOnly });
     setMode('worlds');
   }
-  function launchStandaloneGame(landmark) {
+  function launchStandaloneGame(landmark, options = {}) {
     window.speechSynthesis?.cancel();
+    rememberResume(landmark.game);
     setAdventureEntry(null);
     setSavedAdventure(readAdventure());
     setWorldPicker(prev => ({ ...prev, landmark: landmark.id, freshOnly: false }));
+    setStandaloneResume(!!options.isResuming);
     setMode(landmark.game);
     return true;
   }
+  function continueFromHome() {
+    window.speechSynthesis?.cancel();
+    const resume = readHomeResume();
+    if (!resume || resume.game === 'choose') {
+      openWorlds({ landmark: resumeLandmark(resume) || undefined });
+      return;
+    }
+    if (resume.game === 'platform') {
+      rememberResume('platform');
+      setAdventureEntry('continue');
+      return;
+    }
+    const landmark = findLandmark(resumeLandmark(resume));
+    if (landmark.game !== resume.game) {
+      openWorlds();
+      return;
+    }
+    launchStandaloneGame(landmark, { isResuming: true });
+  }
   function choosePlatformFromWorlds({ level, saved }) {
     try { parkActiveAdventure(saved?.run.id); } catch { return false; }
+    rememberResume('platform');
     setWorldPicker(prev => ({ ...prev, landmark: level.themeId }));
     setMode(null);
     setAdventureEntry({ kind: 'pick', level, saved, freshOnly: worldPicker.freshOnly });
@@ -206,9 +231,9 @@ export function App() {
   const activeQuest = quests.find(q => q.id === mode);
   if (activeQuest) return <Suspense fallback={<div className="loading-adventure">正在打开小冒险…</div>}><MiniGame session={progress.miniGames[activeQuest.id]} onChange={saveMiniSession} onExit={() => { setMode(questReturnMode.current); window.speechSynthesis?.cancel(); }} onReplay={() => openQuest(activeQuest.id)} isSound={isSound} onSound={() => { setIsSound(!isSound); window.speechSynthesis?.cancel(); }} onChime={chime} isSaved={isSaved} /></Suspense>;
   if (isScores) return <Suspense fallback={<div className="loading-adventure">正在翻开成绩本…</div>}><ScoreHistory onClose={() => setIsScores(false)} /></Suspense>;
-  if (mode === 'gun-nac') return <Suspense fallback={<div className="loading-adventure">正在进入机库…</div>}><GunNac isSound={isSound} onSound={() => setIsSound(value => !value)} onExit={() => { setSavedAdventure(readAdventure()); setMode('worlds'); }} /></Suspense>;
-  if (mode === 'snow-sisters') return <Suspense fallback={<div className="loading-adventure">正在打开雪人高塔…</div>}><SnowSisters isSound={isSound} onSound={() => setIsSound(value => !value)} onExit={() => { setSavedAdventure(readAdventure()); setMode('worlds'); }} /></Suspense>;
-  if (mode === 'adventure-island') return <Suspense fallback={<div className="loading-adventure">正在踏上冒险岛…</div>}><AdventureIsland isSound={isSound} onSound={() => setIsSound(value => !value)} onExit={() => { setSavedAdventure(readAdventure()); setMode('worlds'); }} /></Suspense>;
+  if (mode === 'gun-nac') return <Suspense fallback={<div className="loading-adventure">正在进入机库…</div>}><GunNac isResuming={standaloneResume} isSound={isSound} onSound={() => setIsSound(value => !value)} onExit={() => { setSavedAdventure(readAdventure()); setMode('worlds'); }} /></Suspense>;
+  if (mode === 'snow-sisters') return <Suspense fallback={<div className="loading-adventure">正在打开雪人高塔…</div>}><SnowSisters isResuming={standaloneResume} isSound={isSound} onSound={() => setIsSound(value => !value)} onExit={() => { setSavedAdventure(readAdventure()); setMode('worlds'); }} /></Suspense>;
+  if (mode === 'adventure-island') return <Suspense fallback={<div className="loading-adventure">正在踏上冒险岛…</div>}><AdventureIsland isResuming={standaloneResume} isSound={isSound} onSound={() => setIsSound(value => !value)} onExit={() => { setSavedAdventure(readAdventure()); setMode('worlds'); }} /></Suspense>;
   if (mode === 'worlds') return <div className="atlas-standalone">
     <DesktopRestState />
     <WorldPicker initialLandmark={worldPicker.landmark} freshOnly={worldPicker.freshOnly}
@@ -222,8 +247,8 @@ export function App() {
   return <div className={isGarden ? 'app-shell' : 'app-shell home-shell'}>
     <DesktopRestState />
     <div hidden={isHomePage}>
-    {!isGarden ? <HomeMenu savedAdventure={savedAdventure} isActive={!mode}
-      onAdventure={() => { window.speechSynthesis?.cancel(); setAdventureEntry('continue'); }}
+    {!isGarden ? <HomeMenu savedAdventure={savedAdventure} resume={readHomeResume()} isActive={!mode}
+      onAdventure={continueFromHome}
       onChooseWorld={() => openWorlds()}
       onNewAdventure={() => { isStartingAdventureRef.current = false; setMode('new-adventure'); }}
       onAlbum={() => setMode('album')}

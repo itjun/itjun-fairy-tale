@@ -248,7 +248,7 @@ function MenuControlBar({ page, isGamepad, loadError, manualBackLabel }) {
   );
 }
 
-export default function SnowSisters({ onExit, isSound, onSound }) {
+export default function SnowSisters({ onExit, isSound, onSound, isResuming = false }) {
   const gamepadState = useGamepad();
   const isPadUi = gamepadState.mode === 'gamepad';
   const [saved] = useState(readSaved);
@@ -336,6 +336,14 @@ export default function SnowSisters({ onExit, isSound, onSound }) {
     else if (g.phase === 'ending') show('ending');
     else show('play');
   }
+  const didAutoResume = useRef(false);
+  useEffect(() => {
+    if (!isResuming || !ready || didAutoResume.current) return;
+    const game = gameRef.current;
+    if (!game || game.phase === 'ending') return;
+    didAutoResume.current = true;
+    resume();
+  }, [isResuming, ready]);
 
   function startRun(playerCount) {
     // 新开一局前，把上一局的游玩时间并入累计。

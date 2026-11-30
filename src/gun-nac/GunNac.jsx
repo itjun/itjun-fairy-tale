@@ -282,7 +282,7 @@ function MenuControlBar({ page, isGamepad, loadError, manualBackLabel }) {
     </div>
   );
 }
-export default function GunNac({ onExit, isSound, onSound }) {
+export default function GunNac({ onExit, isSound, onSound, isResuming = false }) {
   const gamepadState = useGamepad();
   const isPadUi = gamepadState.mode === 'gamepad';
   const [saved] = useState(readSaved),
@@ -367,6 +367,14 @@ export default function GunNac({ onExit, isSound, onSound }) {
       show(g.phase);
     }
   }
+  const didAutoResume = useRef(false);
+  useEffect(() => {
+    if (!isResuming || !ready || didAutoResume.current) return;
+    const game = flight.current;
+    if (!game || game.phase === 'ending') return;
+    didAutoResume.current = true;
+    resume();
+  }, [isResuming, ready]);
   function start() {
     // 新开一局前，把上一局的游玩时间并入累计。
     bankSession(FLIGHT_PLAYTIME_KEY, frameSeconds(flight.current?.frame));

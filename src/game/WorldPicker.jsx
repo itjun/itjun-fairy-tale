@@ -5,30 +5,14 @@ import { ATLAS_LANDMARKS, findLandmark } from '../../shared/world-atlas.js';
 import { CHARACTERS } from './characters.js';
 import { difficultyOf } from './difficulty.js';
 import { readWorldAdventures } from './save.js';
+import { isStandaloneInProgress } from '../home-resume.js';
 import { ConfirmAction, DeparturePage } from './DeparturePage.jsx';
-
-const GAME_SAVE_KEYS = {
-  'snow-sisters': 'garden-snow-sisters-v1',
-  'gun-nac': 'garden-gun-nac-flight-v1',
-  'adventure-island': 'garden-adventure-island-v1',
-};
 
 const GAME_ACTION_LABELS = {
   'snow-sisters': '进入高塔',
   'gun-nac': '进入机库',
   'adventure-island': '踏上小岛',
 };
-
-function hasActiveStandaloneSave(game) {
-  const key = GAME_SAVE_KEYS[game];
-  if (!key) return false;
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    return !!saved && saved.phase !== 'ending';
-  } catch {
-    return false;
-  }
-}
 
 function resumeLabel(saved) {
   if (saved.state.survival.phase === 'over' || (saved.state.isCompleted && !saved.state.journey.pending)) return '查看结算';
@@ -38,9 +22,9 @@ function resumeLabel(saved) {
 export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, freshOnly, onChoose, onLaunchGame, onBack }) {
   const [saves] = useState(() => freshOnly ? [] : readWorldAdventures());
   const [standaloneSaves] = useState(() => ({
-    'snow-sisters': hasActiveStandaloneSave('snow-sisters'),
-    'gun-nac': hasActiveStandaloneSave('gun-nac'),
-    'adventure-island': hasActiveStandaloneSave('adventure-island'),
+    'snow-sisters': isStandaloneInProgress('snow-sisters'),
+    'gun-nac': isStandaloneInProgress('gun-nac'),
+    'adventure-island': isStandaloneInProgress('adventure-island'),
   }));
   const [marked, setMarked] = useState(() => {
     const candidate = initialLandmark || PLAYABLE_WORLDS[levelIndex]?.themeId;
