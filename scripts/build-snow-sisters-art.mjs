@@ -7,7 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { buildBossCells, buildItemCells, snowballGraphic } from './snow-sisters-art-redraw.mjs';
+import { snowballGraphic } from './snow-sisters-art-redraw.mjs';
 
 const OUT = 'public/snow-sisters';
 const DOC_OUT = 'docs/design/snow-sisters';
@@ -39,21 +39,225 @@ const CRAYON_FILTER = `
 const W = (x = 0, y = 0, body = '') =>
   `<g transform="translate(${x} ${y})" filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
 
-// 把冒险游戏的原画姐妹缩成 232 格，写进 SVG 时用 data URI，图集脚本仍然一次生成。
-async function loadSisterArt(side, prefix) {
-  const load = async (file, kind) => {
-    const buf = await sharp(join(ADVENTURE_ART, file))
-      .resize(928, 928, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-      .png()
-      .toBuffer();
-    const id = `sis-${side}-${kind}`;
-    SISTER_DEFS += `<image id="${id}" x="0" y="0" width="232" height="232" href="data:image/png;base64,${buf.toString('base64')}"/>`;
-    return id;
-  };
-  return { idle: await load(`${prefix}-player.png`, 'idle'), attack: await load(`${prefix}-attack.png`, 'attack') };
-}
-// 原画姐妹只在 <defs> 里放一份，各格用 <use> 引用，输出时按 4 倍分辨率渲染。
+// 把冒险游戏的原画姐妹处理成图集素材（2026-11-30 确认：程序化加粗墨线 + 拆腿走路）。
+// 1. 墨线加粗：每个墨线像素向四周扩一圈，小图在游戏里也能看清线条；只改墨线，不动彩色裙子。
+// 2. 拆腿：裙摆以下的墨线分成左右两条腿，各自绕髋部旋转，合成走路的左右两帧。
+const SIS_PX = 928;
+const SIS_INK_MAX = 96; // 墨线：RGB 最大通道低于此值
+const SIS_LINE_RADIUS = 6; // 墨线加粗半径（928 像素坐标）
+const SIS_WALK_ANGLE = 0.36; // 约 20°，腿摆动的幅度
 let SISTER_DEFS = '';
+
+async function sisterRaster(file) {
+  const { data, info } = await sharp(join(ADVENTURE_ART, file))
+    .resize(SIS_PX, SIS_PX, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return { px: new Uint8ClampedArray(data), w: info.width, h: info.height };
+}
+
+const isInk = (px, i) => px[i + 3] >= 128 && Math.max(px[i], px[i + 1], px[i + 2]) < SIS_INK_MAX;
+const isColor = (px, i) =>
+  px[i + 3] >= 128 && Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) > 60;
+
+// 2P 妹妹须是紫裙（项目约定）。2026-11-29 的原画已改成粉红，这里按原紫色（e486765 版本，约 168,64,220）
+// 保留原画明暗重新着色；1P 姐姐的红裙不动。
+const SISTER_DRESS = { 2: [168, 64, 220] };
+function recolorDress({ px, w, h }, [tr, tg, tb]) {
+  const lum = (i) => 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (!isColor(px, i)) continue;
+    sum += lum(i);
+    n++;
+  }
+  const mean = sum / Math.max(1, n);
+  for (let i = 0; i < px.length; i += 4) {
+    if (!isColor(px, i)) continue;
+    const k = lum(i) / mean;
+    px[i] = Math.min(255, tr * k);
+    px[i + 1] = Math.min(255, tg * k);
+    px[i + 2] = Math.min(255, tb * k);
+  }
+  return { px, w, h };
+}
+
+function thickenInk({ px, w, h }, radius) {
+  const out = new Uint8ClampedArray(px);
+  const offsets = [];
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if (dx * dx + dy * dy <= radius * radius) offsets.push([dx, dy]);
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (!isInk(px, i)) continue;
+      for (const [dx, dy] of offsets) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = (ny * w + nx) * 4;
+        if (isInk(px, j)) continue;
+        out[j] = px[i];
+        out[j + 1] = px[i + 1];
+        out[j + 2] = px[i + 2];
+        out[j + 3] = 255;
+      }
+    }
+  }
+  return { px: out, w, h };
+}
+
+// 找出裙摆底边与两条腿。返回腿的归属（1 左腿、2 右腿）和髋部支点。
+function splitLegs({ px, w, h }) {
+  let redMaxY = 0;
+  let dressSum = 0;
+  let dressCount = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (!isColor(px, i)) continue;
+      redMaxY = Math.max(redMaxY, y);
+      dressSum += x;
+      dressCount++;
+    }
+  }
+  const dressX = dressSum / dressCount;
+  const legTop = redMaxY + Math.round(h * 0.035); // 裙摆底边的墨线之下才算腿
+  const owner = new Uint8Array(w * h);
+  const hip = { 1: { sum: 0, n: 0 }, 2: { sum: 0, n: 0 } };
+  for (let y = legTop; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (px[i + 3] < 128) continue;
+      const side = x < dressX ? 1 : 2;
+      owner[y * w + x] = side;
+      if (y < legTop + h * 0.06) {
+        hip[side].sum += x;
+        hip[side].n++;
+      }
+    }
+  }
+  return {
+    owner,
+    legTop,
+    pivot: {
+      1: { x: hip[1].sum / Math.max(1, hip[1].n), y: legTop },
+      2: { x: hip[2].sum / Math.max(1, hip[2].n), y: legTop },
+    },
+  };
+}
+
+// 取出某一条腿的像素层（其余位置透明）。
+function legLayer({ px, w, h }, owner, side) {
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0; p < w * h; p++) {
+    if (owner[p] !== side) continue;
+    out.set(px.subarray(p * 4, p * 4 + 4), p * 4);
+  }
+  return { px: out, w, h };
+}
+
+// 绕支点旋转一层像素（逆向映射 + 双线性采样，颜色按透明度加权，边缘不发黑）。
+function rotateLayer({ px, w, h }, pivot, angle) {
+  const out = new Uint8ClampedArray(w * h * 4);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x - pivot.x;
+      const dy = y - pivot.y;
+      const sx = pivot.x + dx * c + dy * s;
+      const sy = pivot.y - dx * s + dy * c;
+      const x0 = Math.floor(sx);
+      const y0 = Math.floor(sy);
+      const fx = sx - x0;
+      const fy = sy - y0;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (const [xx, yy, wt] of [
+        [x0, y0, (1 - fx) * (1 - fy)],
+        [x0 + 1, y0, fx * (1 - fy)],
+        [x0, y0 + 1, (1 - fx) * fy],
+        [x0 + 1, y0 + 1, fx * fy],
+      ]) {
+        if (wt === 0 || xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const i = (yy * w + xx) * 4;
+        const aw = (px[i + 3] / 255) * wt;
+        r += px[i] * aw;
+        g += px[i + 1] * aw;
+        b += px[i + 2] * aw;
+        a += aw;
+      }
+      if (a <= 0) continue;
+      const o = (y * w + x) * 4;
+      out[o] = r / a;
+      out[o + 1] = g / a;
+      out[o + 2] = b / a;
+      out[o + 3] = a * 255;
+    }
+  }
+  return { px: out, w, h };
+}
+
+// 普通的 src-over 叠加。
+function overInto(dst, src) {
+  for (let i = 0; i < dst.px.length; i += 4) {
+    const sa = src.px[i + 3] / 255;
+    if (sa <= 0) continue;
+    const da = dst.px[i + 3] / 255;
+    const oa = sa + da * (1 - sa);
+    for (let c = 0; c < 3; c++) {
+      dst.px[i + c] = (src.px[i + c] * sa + dst.px[i + c] * da * (1 - sa)) / oa;
+    }
+    dst.px[i + 3] = oa * 255;
+  }
+}
+
+// 走路帧：左腿绕髋部摆 +angle、右腿摆 -angle（另一帧反过来）；身体本身不动。
+function composeWalk(body, legs, angle) {
+  const { w, h } = body;
+  const base = { px: new Uint8ClampedArray(body.px), w, h };
+  for (let p = 0; p < w * h; p++) {
+    if (legs.owner[p]) base.px[p * 4 + 3] = 0;
+  }
+  overInto(base, rotateLayer(legLayer(body, legs.owner, 1), legs.pivot[1], angle));
+  overInto(base, rotateLayer(legLayer(body, legs.owner, 2), legs.pivot[2], -angle));
+  return base;
+}
+
+async function registerSister(side, kind, { px, w, h }) {
+  const buf = await sharp(Buffer.from(px.buffer, px.byteOffset, px.byteLength), { raw: { width: w, height: h, channels: 4 } })
+    .png()
+    .toBuffer();
+  const id = `sis-${side}-${kind}`;
+  SISTER_DEFS += `<image id="${id}" x="0" y="0" width="232" height="232" href="data:image/png;base64,${buf.toString('base64')}"/>`;
+  return id;
+}
+
+async function loadSisterArt(side, prefix) {
+  const prepare = async (file) => {
+    const img = await sisterRaster(file);
+    return thickenInk(SISTER_DRESS[side] ? recolorDress(img, SISTER_DRESS[side]) : img, SIS_LINE_RADIUS);
+  };
+  const idle = await prepare(`${prefix}-player.png`);
+  const attack = await prepare(`${prefix}-attack.png`);
+  const legs = splitLegs(idle);
+  return {
+    idle: await registerSister(side, 'idle', idle),
+    attack: await registerSister(side, 'attack', attack),
+    walkL: await registerSister(side, 'walkL', composeWalk(idle, legs, SIS_WALK_ANGLE)),
+    walkR: await registerSister(side, 'walkR', composeWalk(idle, legs, -SIS_WALK_ANGLE)),
+  };
+}
+
+// 原画姐妹只在 <defs> 里放一份，各格用 <use> 引用，输出时按 4 倍分辨率渲染。
 const SISTER_ART = {
   1: await loadSisterArt(1, 'sister'),
   2: await loadSisterArt(2, 'little'),
@@ -76,9 +280,9 @@ function sisterArt(side, pose, { melt = 0 } = {}) {
   const ball = (size) => at(`translate(128 206) scale(${size}) translate(-128 -128)`, snowballGraphic('#eef8ff', '#a8d8f8'));
   switch (pose) {
     case 'walk1':
-      return at(`rotate(-6 128 238)`, img(art.idle));
+      return img(art.walkL);
     case 'walk2':
-      return at(`rotate(6 128 238)`, img(art.idle));
+      return img(art.walkR);
     case 'jump':
       return at(pivot('0.97 1.05', 10), img(art.idle));
     case 'throw':
@@ -141,137 +345,194 @@ function monster({ body, horns = '', eyes = 'angry', limbs = 0, extra = '' }) {
   `;
 }
 
-function buildEnemiesCells() {
-  const cells = [
-    // 0,1,2: 紫魔怪 Cheech
-    monster({
-      horns: `<path d="M84 82 L68 42 L104 66 Z M172 82 L188 42 L152 66 Z" fill="#ffd452" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="128" cy="136" rx="58" ry="56" fill="#a864ff" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 1,
-      extra: `<path d="M106 154 Q128 168 150 154" fill="none" stroke="${INK}" stroke-width="7"/>`,
-    }),
-    monster({
-      horns: `<path d="M84 82 L68 42 L104 66 Z M172 82 L188 42 L152 66 Z" fill="#ffd452" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="128" cy="136" rx="58" ry="56" fill="#a864ff" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 2,
-      extra: `<path d="M106 154 Q128 168 150 154" fill="none" stroke="${INK}" stroke-width="7"/>`,
-    }),
-    `<g transform="rotate(35 128 136)">
-       <circle cx="128" cy="136" r="64" fill="#a864ff" stroke="${INK}" stroke-width="9"/>
-       <path d="M92 98 Q128 136 168 106 M88 152 Q128 128 164 166" fill="none" stroke="#ffd452" stroke-width="10"/>
-     </g>`,
-    // 3,4: 黄猴 Report
-    monster({
-      horns: `<circle cx="72" cy="110" r="18" fill="#ffcf42" stroke="${INK}" stroke-width="8"/><circle cx="184" cy="110" r="18" fill="#ffcf42" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="128" cy="136" rx="54" ry="54" fill="#ffcf42" stroke="${INK}" stroke-width="9"/><ellipse cx="128" cy="148" rx="34" ry="26" fill="#fff0b5" stroke="${INK}" stroke-width="6"/>`,
-      limbs: 1,
-      extra: `<path d="M110 150 Q128 164 146 150" fill="none" stroke="${INK}" stroke-width="6"/>`,
-    }),
-    monster({
-      horns: `<circle cx="72" cy="110" r="18" fill="#ffcf42" stroke="${INK}" stroke-width="8"/><circle cx="184" cy="110" r="18" fill="#ffcf42" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="128" cy="130" rx="54" ry="54" fill="#ffcf42" stroke="${INK}" stroke-width="9"/><ellipse cx="128" cy="142" rx="34" ry="26" fill="#fff0b5" stroke="${INK}" stroke-width="6"/>`,
-      limbs: 2,
-      extra: `<circle cx="128" cy="146" r="9" fill="#ff6b6b" stroke="${INK}" stroke-width="5"/>`,
-    }),
-    // 5,6: 喷火绿怪 Bot-chan
-    monster({
-      horns: `<path d="M104 72 L114 48 L124 72 L134 48 L144 72" fill="#ff8e42" stroke="${INK}" stroke-width="7"/>`,
-      body: `<ellipse cx="128" cy="140" rx="60" ry="52" fill="#46cc71" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 1,
-      extra: `<ellipse cx="128" cy="162" rx="34" ry="18" fill="#bff5c8"/>`,
-    }),
-    monster({
-      horns: `<path d="M104 72 L114 48 L124 72 L134 48 L144 72" fill="#ff8e42" stroke="${INK}" stroke-width="7"/>`,
-      body: `<ellipse cx="128" cy="140" rx="60" ry="52" fill="#46cc71" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 2,
-      extra: `<ellipse cx="128" cy="158" rx="22" ry="16" fill="#ff5436" stroke="${INK}" stroke-width="7"/>`,
-    }),
-    // 7,8: 蓝忍者旋风怪 Tornado Man
-    monster({
-      horns: `<path d="M84 82 L128 50 L172 82 Z" fill="#2a57c8" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="128" cy="140" rx="52" ry="50" fill="#4b8cff" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 1,
-      extra: `<rect x="86" y="132" width="84" height="22" rx="8" fill="#1e2d5c" stroke="${INK}" stroke-width="6"/>`,
-    }),
-    `<path d="M52 72 Q128 46 204 72 L176 118 Q128 102 80 118 Z" fill="#6ecbff" stroke="${INK}" stroke-width="9"/>
-     <path d="M74 128 Q128 108 182 128 L156 172 Q128 160 100 172 Z" fill="#4b8cff" stroke="${INK}" stroke-width="9"/>
-     <path d="M96 180 L160 180 L128 218 Z" fill="#2664d8" stroke="${INK}" stroke-width="8"/>`,
-    // 9,10: 火焰怪 Sarada / Fire Yeti
-    monster({
-      horns: `<path d="M86 82 Q108 40 128 66 Q148 40 170 82" fill="#ff9f33" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="128" cy="140" rx="56" ry="52" fill="#ff6642" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 1,
-      extra: `<circle cx="128" cy="156" r="14" fill="#ffe066" stroke="${INK}" stroke-width="6"/>`,
-    }),
-    monster({
-      horns: `<path d="M86 82 Q108 40 128 66 Q148 40 170 82" fill="#ff9f33" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="128" cy="140" rx="56" ry="52" fill="#ff6642" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 2,
-      extra: `<circle cx="186" cy="108" r="20" fill="#ffcf3d" stroke="${INK}" stroke-width="7"/>`,
-    }),
-    // 11,12: 独角狂怪 Bottom (41F+)
-    monster({
-      horns: `<path d="M114 78 L128 32 L142 78 Z" fill="#fff088" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="128" cy="140" rx="58" ry="52" fill="#8938d6" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 1,
-      extra: `<path d="M98 156 L112 146 L128 158 L144 146 L158 156" fill="none" stroke="#fff" stroke-width="7"/>`,
-    }),
-    monster({
-      horns: `<path d="M132 98 L206 112 L132 134 Z" fill="#fff088" stroke="${INK}" stroke-width="8"/>`,
-      body: `<ellipse cx="116" cy="142" rx="58" ry="48" fill="#8938d6" stroke="${INK}" stroke-width="9"/>`,
-      limbs: 2,
-      extra: `<path d="M46 132 L26 132 M46 156 L22 156" stroke="#ffdf7b" stroke-width="7"/>`,
-    }),
-    // 13,14: 蓝蝙蝠 Batch
-    `<path d="M28 104 Q76 58 104 114 Q128 84 152 114 Q180 58 228 104 Q194 156 156 144 Q128 178 100 144 Q62 156 28 104 Z" fill="#529eff" stroke="${INK}" stroke-width="9"/>
-     <circle cx="114" cy="122" r="9" fill="#fff"/><circle cx="142" cy="122" r="9" fill="#fff"/>
-     <circle cx="114" cy="122" r="4.5" fill="${INK}"/><circle cx="142" cy="122" r="4.5" fill="${INK}"/>`,
-    `<path d="M40 144 Q76 118 104 128 Q128 96 152 128 Q180 118 216 144 Q180 168 152 148 Q128 182 104 148 Q76 168 40 144 Z" fill="#529eff" stroke="${INK}" stroke-width="9"/>
-     <circle cx="114" cy="128" r="9" fill="#fff"/><circle cx="142" cy="128" r="9" fill="#fff"/>
-     <circle cx="114" cy="128" r="4.5" fill="${INK}"/><circle cx="142" cy="128" r="4.5" fill="${INK}"/>`,
-    // 15: 相扑手 Tokoi
-    `<ellipse cx="128" cy="146" rx="68" ry="56" fill="#ffbc8a" stroke="${INK}" stroke-width="9"/>
-     <ellipse cx="128" cy="76" rx="22" ry="15" fill="#232d48" stroke="${INK}" stroke-width="7"/>
-     <path d="M68 168 L188 168 L174 202 L82 202 Z" fill="#2d66dc" stroke="${INK}" stroke-width="8"/>
-     <circle cx="106" cy="120" r="10" fill="#fff"/><circle cx="150" cy="120" r="10" fill="#fff"/>
-     <circle cx="106" cy="120" r="5" fill="${INK}"/><circle cx="150" cy="120" r="5" fill="${INK}"/>
-     <path d="M108 144 Q128 156 148 144" fill="none" stroke="${INK}" stroke-width="7"/>`,
-    // 16,17: Bonus Kun 蓝笑脸字母怪
-    `<circle cx="128" cy="136" r="62" fill="#46b6ff" stroke="${INK}" stroke-width="9"/>
-     <circle cx="104" cy="118" r="11" fill="#fff"/><circle cx="152" cy="118" r="11" fill="#fff"/>
-     <circle cx="104" cy="118" r="5" fill="${INK}"/><circle cx="152" cy="118" r="5" fill="${INK}"/>
-     <path d="M98 148 Q128 174 158 148" fill="none" stroke="${INK}" stroke-width="8"/>`,
-    `<circle cx="128" cy="126" r="62" fill="#63d1ff" stroke="${INK}" stroke-width="9"/>
-     <circle cx="104" cy="108" r="11" fill="#fff"/><circle cx="152" cy="108" r="11" fill="#fff"/>
-     <circle cx="104" cy="108" r="5" fill="${INK}"/><circle cx="152" cy="108" r="5" fill="${INK}"/>
-     <ellipse cx="128" cy="144" rx="20" ry="14" fill="#ff7c98" stroke="${INK}" stroke-width="6"/>`,
-    // 18: 南瓜头 Pumpkin Head
-    `<path d="M120 52 L134 32 L144 54 Z" fill="#48a842" stroke="${INK}" stroke-width="7"/>
-     <ellipse cx="128" cy="134" rx="74" ry="64" fill="#ff8928" stroke="${INK}" stroke-width="9"/>
-     <path d="M96 74 Q84 134 96 194 M160 74 Q172 134 160 194" fill="none" stroke="#c85812" stroke-width="6"/>
-     <polygon points="94,118 118,124 102,100" fill="#ffe866" stroke="${INK}" stroke-width="6"/>
-     <polygon points="162,118 138,124 154,100" fill="#ffe866" stroke="${INK}" stroke-width="6"/>
-     <path d="M88 152 L106 164 L120 150 L136 164 L150 150 L168 152 Q128 186 88 152 Z" fill="#ffe866" stroke="${INK}" stroke-width="6"/>`,
-    // 19: 幽灵 Slime Ghost
-    `<path d="M72 162 Q72 68 128 68 Q184 68 184 162 L166 196 L146 174 L128 198 L110 174 L90 196 Z" fill="#d9f4ff" stroke="${INK}" stroke-width="9" opacity="0.92"/>
-     <circle cx="108" cy="120" r="11" fill="${INK}"/><circle cx="148" cy="120" r="11" fill="${INK}"/>
-     <ellipse cx="128" cy="148" rx="14" ry="10" fill="#ff738a" stroke="${INK}" stroke-width="5"/>`,
-  ];
-  // 设计稿中的球形怪顶着雪帽；蝙蝠、相扑手、幽灵等非球形怪不加雪帽。
-  const BLOB_CELLS = new Set([0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 16, 17]);
-  const SNOW_CAP = `<path d="M74 104 Q82 60 128 62 Q174 60 182 104 Q168 92 156 102 Q142 86 128 100 Q114 86 100 102 Q88 92 74 104 Z" fill="#ffffff" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/>`;
-  return cells.map((body, i) =>
-    W(0, 0, `<g transform="translate(128 132) scale(1.14) translate(-128 -132)">${body}${BLOB_CELLS.has(i) ? SNOW_CAP : ''}</g>`),
+// 设计稿切格：2026-11-30 确认的 v2 草稿（FC 原版造型，彩笔粗描边，普通状态不戴雪帽）。
+// 怪物、BOSS、道具共用同一流程：按格裁切、去掉与边缘相连的白底、只保留最大的一块图形
+// （相邻格子的溢出会成为孤立碎片），再等比放进正方形格子，不拉伸。
+const ENEMY_MOCK = join(DOC_OUT, 'enemy-mock-v2.jpg');
+const ENEMY_MOCK_COLS = 4;
+const ENEMY_MOCK_ROWS = 3;
+// 怪物草稿格子编号（行优先）：0 紫魔怪、1 黄猴、2 喷火绿怪、3 蓝旋风、4 火焰怪、5 独角怪、
+// 6 蓝蝙蝠、7 相扑手、8 蓝笑脸字母怪、9 南瓜头、10 幽灵。
+// 每个图集格对应的 view.js enemySpriteIndex：[草稿格, 变形]。
+const ENEMY_FRAME_SOURCES = [
+  [0, 'base'], [0, 'squash'], [0, 'lean'],
+  [1, 'base'], [1, 'squash'],
+  [2, 'base'], [2, 'squash'],
+  [3, 'base'], [3, 'spin'],
+  [4, 'base'], [4, 'squash'],
+  [5, 'base'], [5, 'lean'],
+  [6, 'base'], [6, 'squash'],
+  [7, 'base'],
+  [8, 'base'], [8, 'squash'],
+  [9, 'base'],
+  [10, 'base'],
+];
+const ENEMY_FRAME_TRANSFORM = {
+  base: { scaleX: 1, scaleY: 1, angle: 0 },
+  squash: { scaleX: 1.04, scaleY: 0.96, angle: 0 },
+  lean: { scaleX: 1, scaleY: 1, angle: 8 },
+  spin: { scaleX: 1, scaleY: 1, angle: 12 },
+};
+// 格内图形 232 单位，外边 12 单位留白；栅格按 4 倍输出。
+const RASTER_INNER = 232;
+const RASTER_MARGIN = 12;
+const WHITE_BG_MIN = 228; // 草稿白底（JPEG 有轻微噪点）的下限。
+
+// 从格子四边出发，把与边缘相连的近白像素设为透明；怪物内部的白色（雪球、白幽灵的眼白）不连到边缘，保留。
+function clearEdgeWhite(raw, w, h) {
+  const isWhite = (i) => raw[i] >= WHITE_BG_MIN && raw[i + 1] >= WHITE_BG_MIN && raw[i + 2] >= WHITE_BG_MIN;
+  const seen = new Uint8Array(w * h);
+  const queue = [];
+  const push = (x, y) => {
+    const p = y * w + x;
+    if (seen[p]) return;
+    seen[p] = 1;
+    if (isWhite(p * 4)) queue.push(p);
+  };
+  for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+  for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+  while (queue.length) {
+    const p = queue.pop();
+    raw[p * 4 + 3] = 0;
+    const x = p % w;
+    const y = (p - x) / w;
+    if (x > 0) push(x - 1, y);
+    if (x < w - 1) push(x + 1, y);
+    if (y > 0) push(x, y - 1);
+    if (y < h - 1) push(x, y + 1);
+  }
+}
+
+// 只保留最大的一块不透明图形：草稿里相邻格子的火焰会溢进裁切范围，成为孤立的小碎片，这里一并去掉。
+function keepMainShape(raw, w, h) {
+  const label = new Int32Array(w * h).fill(-1);
+  const sizes = [];
+  for (let start = 0; start < w * h; start++) {
+    if (label[start] !== -1 || raw[start * 4 + 3] === 0) continue;
+    const id = sizes.length;
+    let size = 0;
+    const queue = [start];
+    label[start] = id;
+    while (queue.length) {
+      const p = queue.pop();
+      size++;
+      const x = p % w;
+      const y = (p - x) / w;
+      const neighbours = [];
+      if (x > 0) neighbours.push(p - 1);
+      if (x < w - 1) neighbours.push(p + 1);
+      if (y > 0) neighbours.push(p - w);
+      if (y < h - 1) neighbours.push(p + w);
+      for (const q of neighbours) {
+        if (label[q] === -1 && raw[q * 4 + 3] !== 0) {
+          label[q] = id;
+          queue.push(q);
+        }
+      }
+    }
+    sizes.push(size);
+  }
+  if (!sizes.length) return;
+  const largest = Math.max(...sizes);
+  for (let p = 0; p < w * h; p++) {
+    if (label[p] !== -1 && sizes[label[p]] < largest * 0.15) raw[p * 4 + 3] = 0;
+  }
+}
+
+// 把设计稿切成 cols × rows 格，返回每格的 RGBA 原始像素（已去白底、保留主体）。
+async function loadMockGrid(path, cols, rows) {
+  const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const cellW = Math.floor(info.width / cols);
+  const cellH = Math.floor(info.height / rows);
+  return Array.from({ length: cols * rows }, (_, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const raw = Buffer.alloc(cellW * cellH * 4);
+    for (let y = 0; y < cellH; y++) {
+      const start = ((row * cellH + y) * info.width + col * cellW) * 4;
+      data.copy(raw, y * cellW * 4, start, start + cellW * 4);
+    }
+    clearEdgeWhite(raw, cellW, cellH);
+    keepMainShape(raw, cellW, cellH);
+    return { raw, w: cellW, h: cellH };
+  });
+}
+
+// 对一格做轻微拉伸与旋转（动画帧用），返回新的 RGBA 原始像素。
+async function transformRaster(cell, { scaleX = 1, scaleY = 1, angle = 0 }) {
+  let image = sharp(cell.raw, { raw: { width: cell.w, height: cell.h, channels: 4 } });
+  if (scaleX !== 1 || scaleY !== 1) image = image.resize(Math.round(cell.w * scaleX), Math.round(cell.h * scaleY));
+  if (angle) image = image.rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } });
+  const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { raw: data, w: info.width, h: info.height };
+}
+
+// 一格草稿等比放进正方形格子（保持比例），嵌进统一的彩笔滤镜格子。
+async function rasterCell({ raw, w, h }) {
+  const px = RASTER_INNER * 4;
+  const png = await sharp(raw, { raw: { width: w, height: h, channels: 4 } })
+    .resize(px, px, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 }, kernel: 'lanczos3' })
+    .png()
+    .toBuffer();
+  const href = `data:image/png;base64,${png.toString('base64')}`;
+  return W(0, 0, `<image x="${RASTER_MARGIN}" y="${RASTER_MARGIN}" width="${RASTER_INNER}" height="${RASTER_INNER}" href="${href}"/>`);
+}
+
+async function buildEnemyCells() {
+  const sources = await loadMockGrid(ENEMY_MOCK, ENEMY_MOCK_COLS, ENEMY_MOCK_ROWS);
+  return Promise.all(
+    ENEMY_FRAME_SOURCES.map(async ([sourceIndex, variant]) =>
+      rasterCell(await transformRaster(sources[sourceIndex], ENEMY_FRAME_TRANSFORM[variant])),
+    ),
   );
+}
+
+// BOSS 草稿 4×4，格子顺序与 view.js 的 bIdx 一一对应：
+// 0 鳄鱼落地、1 鳄鱼空中、2 小刺怪、3 大鼻蛙（背炸弹）、4 张口蛙、5 炮弹乔、
+// 6～8 三阶段双怪鸟（黄、粉、蓝）、9 斑纹蛋怪、10 绿大鼻怪、11 紫大鼻怪（时间模式）、
+// 12 火焰怪、13 右向石柱、14 左向石柱、15 红球国王（开场掠走公主的大魔王）。
+const BOSS_MOCK = join(DOC_OUT, 'snow-sisters-bosses-clear-mock-v2.jpg');
+async function buildBossCells() {
+  const sources = await loadMockGrid(BOSS_MOCK, 4, 4);
+  return Promise.all(sources.map(rasterCell));
+}
+
+// 道具草稿 5×4，格子顺序与 view.js 的 i 编号一致：
+// 0～3 药水 S/P/R/G、4 雪人头、5～7 寿司、8～9 红包（10000／20000）、10 蛋糕、11 冰淇淋、
+// 12 金星雪球、13 紫心雪球、14 火焰、15 空泡泡、16 S 泡泡、17 P 泡泡（P 不是 S）、18 冰锥、19 双公主。
+const ITEM_MOCK = join(DOC_OUT, 'snow-sisters-items-clear-mock-v2.jpg');
+async function buildItemCells() {
+  const sources = await loadMockGrid(ITEM_MOCK, 5, 4);
+  return Promise.all(sources.map(rasterCell));
+}
+
+// 4∶3 的整张设计稿（背景、标题、结局）：Lanczos 放大到 2560×1920，再轻锐化，保持彩笔笔触。
+async function renderMockFull(path, outPath) {
+  await sharp(path)
+    .resize(FIELD_W, FIELD_H, { fit: 'cover', position: 'centre', kernel: 'lanczos3' })
+    .sharpen({ sigma: 1.1, m1: 0.8, m2: 1.6 })
+    .webp({ quality: 92, effort: 5 })
+    .toFile(outPath);
+}
+
+// 墙面草稿 1280×720：五块砖墙等距排成一排，每块取中心 256×256，再放大到 512。
+async function renderWallMock(index, outPath) {
+  const centerX = Math.round(145 + index * 245.5);
+  await sharp(join(DOC_OUT, 'snow-sisters-walls-clear-mock-v2.jpg'))
+    .extract({ left: centerX - 128, top: 226, width: 256, height: 256 })
+    .resize(512, 512, { kernel: 'lanczos3' })
+    .webp({ quality: 92, alphaQuality: 100, effort: 5 })
+    .toFile(outPath);
 }
 
 // 平台：大块彩笔冰块加雪顶，4∶1 纹理按宽度平铺（每段 36 × 9 世界单位）。
 function buildBrickBankSvg() {
+  // 冰块本体用中蓝，压在浅色雪地上才能一眼看出哪里能站；白雪顶和深色描边保留。
   const blocks = [
-    { x: 6, fill: '#d4f0ff', shade: '#8ec8ee' },
-    { x: 292, fill: '#e7f8ff', shade: '#a9d8f6' },
-    { x: 578, fill: '#c5e7fb', shade: '#7eb8e4' },
-    { x: 864, fill: '#e3f6ff', shade: '#9fd0f2' },
+    { x: 6, fill: '#7fc0ee', shade: '#3f7fb8' },
+    { x: 292, fill: '#96cdf2', shade: '#3d7fb8' },
+    { x: 578, fill: '#5fa6dc', shade: '#2f6fa8' },
+    { x: 864, fill: '#8ccbf0', shade: '#3f7fb8' },
   ];
   const ice = blocks
     .map(
@@ -291,86 +552,8 @@ function buildBrickBankSvg() {
 
 // 五个世界的侧墙与隔墙：彩笔砖块，128×128 无缝小块，游戏里按尺寸重复铺开。
 const WALL_COLORS = ['#5f8fe0', '#4cc2ae', '#7f8cf0', '#d9654f', '#5760c4'];
-function buildWallTileSvg(index) {
-  const base = WALL_COLORS[index];
-  const lighter = '#ffffff';
-  const bricks = [];
-  for (let row = 0; row < 2; row++) {
-    const y = row * 64;
-    const off = row ? 32 : 0;
-    for (let x = -64 + off; x < 128; x += 64) {
-      bricks.push(
-        `<rect x="${x + 3}" y="${y + 3}" width="58" height="58" rx="10" fill="${base}" stroke="${INK}" stroke-width="6"/>
-         <path d="M${x + 12} ${y + 16} L${x + 44} ${y + 16}" stroke="${lighter}" stroke-width="7" opacity="0.55"/>`,
-      );
-    }
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><defs>${CRAYON_FILTER}</defs>${W(0, 0, bricks.join(''))}</svg>`;
-}
-
-const buildBossesCells = () => buildBossCells().map((body) => W(0, 0, body));
-const buildItemsCells = () => buildItemCells().map((body) => W(0, 0, body));
-
-function buildTitleSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768">
-    <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#0f204e"/><stop offset="100%" stop-color="#224388"/>
-      </linearGradient>
-      ${CRAYON_FILTER}${SISTER_DEFS}
-    </defs>
-    <rect width="1024" height="768" fill="url(#sky)"/>
-    <g filter="url(#crayon)">
-      <path d="M520 768 L520 340 L600 220 L680 340 L680 280 L760 150 L840 280 L840 340 L920 220 L1000 340 L1000 768 Z" fill="#2e529a" stroke="${INK}" stroke-width="10"/>
-      <polygon points="760,150 715,240 805,240" fill="#ff738a" stroke="${INK}" stroke-width="8"/>
-      <ellipse cx="750" cy="700" rx="340" ry="120" fill="#e6f5ff" stroke="${INK}" stroke-width="10"/>
-      <g transform="translate(560 440) scale(0.95)">${sisterArt(1, 'throw')}</g>
-      <g transform="translate(740 465) scale(0.88)">${sisterArt(2, 'jump')}</g>
-      <g transform="translate(650 515) scale(0.55)">${snowballGraphic('#eef8ff', '#9cd4ff', '#ffffff')}</g>
-      <circle cx="880" cy="110" r="46" fill="#ffe678" stroke="${INK}" stroke-width="8"/>
-    </g>
-    ${Array.from({ length: 24 }, (_, i) => `<circle cx="${(i * 113) % 980}" cy="${(i * 67) % 420}" r="${3 + (i % 3)}" fill="#fff8d6" opacity="0.8"/>`).join('')}
-  </svg>`;
-}
-
-function buildEndingSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768">
-    <defs>
-      <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#ffd088"/><stop offset="55%" stop-color="#fff0c8"/><stop offset="100%" stop-color="#a8e69a"/>
-      </linearGradient>
-      ${CRAYON_FILTER}${SISTER_DEFS}
-    </defs>
-    <rect width="1024" height="768" fill="url(#dawn)"/>
-    <g filter="url(#crayon)">
-      <circle cx="512" cy="360" r="140" fill="#ffdf52" stroke="#ff9638" stroke-width="12"/>
-      <path d="M0 540 Q512 460 1024 540 L1024 768 L0 768 Z" fill="#63cf74" stroke="${INK}" stroke-width="10"/>
-      <g transform="translate(150 400) scale(0.85)">${sisterArt(1, 'jump')}</g>
-      <g transform="translate(300 415) scale(0.82)">${sisterArt(2, 'idle')}</g>
-      <g transform="translate(520 410) scale(1.0)">
-        <path d="M86 196 L128 106 L170 196 Z" fill="#ff84c8" stroke="${INK}" stroke-width="9"/>
-        <circle cx="128" cy="84" r="34" fill="#ffe6d2" stroke="${INK}" stroke-width="9"/>
-        <path d="M96 72 L114 48 L128 66 L142 48 L160 72 Z" fill="#ffd952" stroke="${INK}" stroke-width="7"/>
-        <circle cx="116" cy="84" r="5" fill="${INK}"/><circle cx="140" cy="84" r="5" fill="${INK}"/>
-      </g>
-      <g transform="translate(690 410) scale(1.0)">
-        <path d="M86 196 L128 106 L170 196 Z" fill="#82e0ff" stroke="${INK}" stroke-width="9"/>
-        <circle cx="128" cy="84" r="34" fill="#ffe6d2" stroke="${INK}" stroke-width="9"/>
-        <path d="M96 72 L114 48 L128 66 L142 48 L160 72 Z" fill="#ffd952" stroke="${INK}" stroke-width="7"/>
-        <circle cx="116" cy="84" r="5" fill="${INK}"/><circle cx="140" cy="84" r="5" fill="${INK}"/>
-      </g>
-    </g>
-  </svg>`;
-}
-
-// 五大世界背景取冒险游戏里的彩笔场景，按 4∶3 居中裁切，保留原画的粗彩笔笔触。
-// 原画的雪山图下半部是空白纸面，这里补一层彩笔雪地，让平台有地面可站。
-const SNOW_GROUND = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="576">
-  <path d="M0 330 Q96 306 192 326 T384 322 T576 326 T768 320 L768 576 L0 576 Z" fill="#eef8ff" stroke="#6f93d0" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M40 400 Q120 384 200 404 M430 448 Q520 432 610 452 M250 500 Q330 486 410 506" fill="none" stroke="#bcd9f5" stroke-width="5" stroke-linecap="round"/>
-</svg>`;
+// 田野 2～5 仍是冒险原画裁切（雪地第 1 张已改为设计稿），标题与结局改为设计稿。
 const FIELD_ART = [
-  { file: 'level-snow.png', overlay: SNOW_GROUND },
   { file: 'level-sweet.png' },
   { file: 'level-cartoon.png' },
   { file: 'level-rainbow.png' },
@@ -417,15 +600,16 @@ const ONLY = process.env.SNOW_ART_ONLY ? new Set(process.env.SNOW_ART_ONLY.split
 const want = (name) => !ONLY || ONLY.has(name);
 await Promise.all([
   want('characters') && renderAtlas(buildCharactersCells(), 5, 4, SISTER_DEFS, join(OUT, 'characters.webp')),
-  want('enemies') && renderAtlas(buildEnemiesCells(), 5, 4, '', join(OUT, 'enemies.webp')),
-  want('bosses') && renderAtlas(buildBossesCells(), 4, 4, '', join(OUT, 'bosses.webp')),
-  want('items') && renderAtlas(buildItemsCells(), 5, 4, '', join(OUT, 'items.webp')),
-  want('title') && renderWebp(buildTitleSvg(), join(OUT, 'title.webp'), 92, 2.5),
-  want('ending') && renderWebp(buildEndingSvg(), join(OUT, 'ending.webp'), 92, 2.5),
-  ...FIELD_ART.map((art, i) => want('fields') && renderFieldArt(art, join(OUT, `field-${i + 1}.webp`))),
+  want('enemies') && buildEnemyCells().then((cells) => renderAtlas(cells, 5, 4, '', join(OUT, 'enemies.webp'))),
+  want('bosses') && buildBossCells().then((cells) => renderAtlas(cells, 4, 4, '', join(OUT, 'bosses.webp'))),
+  want('items') && buildItemCells().then((cells) => renderAtlas(cells, 5, 4, '', join(OUT, 'items.webp'))),
+  want('title') && renderMockFull(join(DOC_OUT, 'snow-sisters-title-clear-mock-v2.jpg'), join(OUT, 'title.webp')),
+  want('ending') && renderMockFull(join(DOC_OUT, 'snow-sisters-ending-clear-mock-v2.jpg'), join(OUT, 'ending.webp')),
+  want('fields') && renderMockFull(join(DOC_OUT, 'snow-sisters-field-clear-mock-v2.jpg'), join(OUT, 'field-1.webp')),
+  ...FIELD_ART.map((art, i) => want('fields') && renderFieldArt(art, join(OUT, `field-${i + 2}.webp`))),
   // 平台：砖块加雪顶，所有世界共用，按宽度平铺。
   want('platform') && renderWebp(buildBrickBankSvg(), join(OUT, 'platform-bank.webp')),
-  ...WALL_COLORS.map((_, i) => want('walls') && renderWebp(buildWallTileSvg(i), join(OUT, `wall-${i + 1}.webp`))),
+  ...WALL_COLORS.map((_, i) => want('walls') && renderWallMock(i, join(OUT, `wall-${i + 1}.webp`))),
 ]);
 
 // 合成设计分镜总览图到 docs/design/snow-sisters/storyboard.webp

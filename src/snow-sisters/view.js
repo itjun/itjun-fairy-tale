@@ -412,6 +412,36 @@ export async function createSnowView(host, onResize) {
       ),
       true,
     );
+    // 雪片弹丸：深蓝描边加白芯，浅色雪地和深色背景上都看得清。
+    material(
+      'shotFlake',
+      own(
+        makeCanvasTex(40, 40, (g) => {
+          g.translate(20, 20);
+          g.lineCap = 'round';
+          for (const [color, width] of [['#152038', 8], ['#7fd6ff', 4.8], ['#ffffff', 2.2]]) {
+            g.save();
+            g.strokeStyle = color;
+            g.lineWidth = width;
+            for (let i = 0; i < 3; i++) {
+              g.rotate(Math.PI / 3);
+              g.beginPath();
+              g.moveTo(-15, 0);
+              g.lineTo(15, 0);
+              g.moveTo(-8, -5);
+              g.lineTo(-12, 0);
+              g.lineTo(-8, 5);
+              g.moveTo(8, -5);
+              g.lineTo(12, 0);
+              g.lineTo(8, 5);
+              g.stroke();
+            }
+            g.restore();
+          }
+        }),
+      ),
+      true,
+    );
   } catch (err) {
     dispose();
     throw err;
@@ -509,6 +539,8 @@ export async function createSnowView(host, onResize) {
 
   const snowBurst = (x, y, count = 12) => burst(x, y, { count, keys: ['puff', 'flake', 'puff'], speed: 1.5, size: 7, grow: 0.5 });
   const sparkBurst = (x, y, count = 8) => burst(x, y, { count, keys: ['spark', 'glowGold'], speed: 1.9, up: 0.9, life: 30, size: 6, g: 0.07 });
+  // 每位玩家每次出手只爆一次手部火花（同一模拟帧只记一次，避免重复渲染时重复爆）。
+  const lastFireFlash = new WeakMap();
 
   /** 比较上一拍与这一拍的状态，把「被打倒、落地、起跳、拾取、受击」变成粒子。 */
   function stepEffects(s) {
@@ -576,7 +608,7 @@ export async function createSnowView(host, onResize) {
     seen.players = players;
 
     for (const shot of s.shots) {
-      if (s.frame % 2 === 0) emit({ key: 'glowCyan', x: shot.x, y: shot.y, life: 10, size: shot.r > 5 ? 14 : 10, grow: -0.6 });
+      if (s.frame % 2 === 0) emit({ key: 'glowCyan', x: shot.x, y: shot.y, life: 8, size: shot.r > 5 ? 9 : 7, grow: -0.5 });
     }
 
     if (s.boss) {
@@ -818,9 +850,8 @@ export async function createSnowView(host, onResize) {
 
     // 雪片弹丸
     for (const shot of s.shots) {
-      const sz = shot.r > 5 ? 13 : 9.5;
-      draw(fadedKey('glowCyan', 0.7), shot.x, shot.y, sz * 2.2, sz * 2.2);
-      draw('p18', shot.x, shot.y, sz, sz, s.frame * 0.2);
+      const sz = shot.r > 5 ? 17 : 14;
+      draw('shotFlake', shot.x, shot.y, sz, sz, s.frame * 0.25);
     }
 
     // 近景雪花先画。盖在脸上会让姐妹看起来一闪一闪。
@@ -831,22 +862,42 @@ export async function createSnowView(host, onResize) {
       if (!p.active || p.state === 'dead') continue;
       if (p.invuln > 0 && Math.floor(p.invuln / 4) % 2 === 1 && p.state === 'alive') continue;
       const base = p.id === 1 ? 0 : 10;
+      const facing = p.dir >= 0 ? 1 : -1;
       let cell = 0;
+      let tilt = 0; // 弧度，正值向身后倾（相对朝向）
+      let bob = 0; // 走路时身体轻微起伏
       if (p.state === 'dying') {
         cell = p.id === 1 ? (p.deathTimer > 28 ? 7 : 8) : 7;
       } else if (p.giantTimer > 0) {
         cell = Math.floor(s.frame / 8) % 2 === 0 ? 5 : 6;
       } else if (p.throwPose > 0) {
-        cell = 4;
+        // 出手三段：蓄力后仰（待机图）→ 前探伸手（伸手图）→ 收回站直。总长与 throwPose 计时一致。
+        const phase = 8 - p.throwPose;
+        if (phase < 3) {
+          cell = 0;
+          tilt = 0.16;
+        } else if (phase < 6) {
+          cell = 4;
+          tilt = -0.08;
+        } else {
+          cell = 0;
+          tilt = -0.02;
+        }
+        if (phase === 0 && motionOn() && lastFireFlash.get(p) !== s.frame) {
+          lastFireFlash.set(p, s.frame);
+          burst(p.x + facing * 10, p.y - 16, { count: 5, keys: ['spark', 'glowGold', 'puff'], speed: 1.1, up: 0.3, life: 14, size: 5, g: 0.04 });
+        }
       } else if (!p.onGround) {
         cell = 3;
       } else if (Math.abs(p.vx) > 0.2) {
-        cell = Math.floor(s.frame / 6) % 2 === 0 ? 1 : 2;
+        const step = Math.floor(s.frame / 8);
+        cell = step % 2 === 0 ? 1 : 2;
+        bob = motionOn() ? Math.abs(Math.sin((s.frame / 8) * Math.PI)) * 1.2 : 0;
       }
       const size = p.giantTimer > 0 ? 38 : 26;
-      const w = (p.dir >= 0 ? 1 : -1) * size;
+      const w = facing * size;
       if (p.onGround) draw('shadow', p.x, p.y + 0.5, size * 0.8, size * 0.24);
-      draw('p' + (base + cell), p.x, p.y - size * 0.45, w, size);
+      draw('p' + (base + cell), p.x, p.y - size * 0.45 - bob, w, size, tilt * facing);
       if (p.ridingBallId != null) {
         draw('hurtRing', p.x, p.y - 9, 22, 22);
       }
