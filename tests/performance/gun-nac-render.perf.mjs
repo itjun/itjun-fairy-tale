@@ -18,6 +18,7 @@ const CLIENT = resolve('dist/client');
 test('加纳战机 2880 宽战场持续射击，帧时间中位数与 95% 分位都在预算内', { timeout: 120000 }, async (t) => {
   if (!CHROME) return t.skip('没有找到 Chrome');
   if (!existsSync(join(CLIENT, 'index.html'))) return t.skip('还没有 npm run build');
+  if (process.env.CI) return t.skip('CI 虚拟机的帧时间不代表真机，只在本机用真实显卡验收');
 
   const dir = mkdtempSync(join(tmpdir(), 'gun-nac-render-'));
   const { server } = createGardenServer({ databasePath: join(dir, 'db.sqlite'), clientPath: CLIENT });

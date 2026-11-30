@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import {
   FLOORS,
   WORLD_THEMES,
@@ -533,7 +534,7 @@ test('高清图集：每格 1024 像素，背景 2560×1920，墙体与平台同
     'wall-5.webp': [512, 512],
   };
   for (const [file, [width, height]] of Object.entries(expected)) {
-    const meta = await sharp(new URL(`../public/snow-sisters/${file}`, import.meta.url).pathname).metadata();
+    const meta = await sharp(fileURLToPath(new URL(`../public/snow-sisters/${file}`, import.meta.url))).metadata();
     assert.equal(meta.width, width, `${file} 宽度`);
     assert.equal(meta.height, height, `${file} 高度`);
   }
@@ -541,7 +542,7 @@ test('高清图集：每格 1024 像素，背景 2560×1920，墙体与平台同
 
 test('1P、2P 雪球是金黄加星星与薰衣草紫加爱心，和红裙、紫裙拉开', async () => {
   const { default: sharp } = await import('sharp');
-  const path = new URL('../public/snow-sisters/items.webp', import.meta.url).pathname;
+  const path = fileURLToPath(new URL('../public/snow-sisters/items.webp', import.meta.url));
   const cell = async (index) => {
     const { data } = await sharp(path)
       .extract({ left: (index % 5) * 1024 + 512 - 180, top: Math.floor(index / 5) * 1024 + 512 + 20, width: 60, height: 60 })
