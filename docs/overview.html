@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>花园王国 · 项目说明</title>
+  <style>
+    :root {
+      --ink: #2a241c;
+      --muted: #6d6256;
+      --paper: #f6efe2;
+      --card: #fffaf2;
+      --line: #e4d3b8;
+      --rose: #c45b73;
+      --leaf: #3f8f62;
+      --sea: #2f7ea8;
+      --gold: #c4842a;
+      --violet: #7a5bb5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% -10%, #ffe7c2 0, transparent 42%),
+        radial-gradient(circle at 100% 0, #f7d5df 0, transparent 36%),
+        var(--paper);
+      font: 17px/1.65 "Iowan Old Style", "Songti SC", "STSong", serif;
+    }
+    main { max-width: 1180px; margin: 0 auto; padding: 40px 24px 72px; }
+    header h1 { margin: 0 0 8px; font-size: 40px; letter-spacing: 0.04em; }
+    header p { margin: 0; max-width: 68ch; color: var(--muted); }
+    .stamp {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 2px 10px;
+      border: 1.5px solid var(--rose);
+      border-radius: 999px;
+      color: var(--rose);
+      font: 600 13px/1.8 "Avenir Next", "PingFang SC", sans-serif;
+      letter-spacing: 0.08em;
+    }
+    h2 {
+      margin: 36px 0 14px;
+      font-size: 22px;
+    }
+    .cols { display: grid; gap: 16px; }
+    .cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .cols-4 { grid-template-columns: repeat(4, 1fr); }
+    .cols-2 { grid-template-columns: 1.2fr 0.8fr; }
+    article {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px 18px 14px;
+      box-shadow: 0 10px 24px rgba(80, 50, 20, 0.04);
+    }
+    article h3 { margin: 0 0 8px; font-size: 18px; }
+    article p, article li { margin: 0; }
+    article ul { margin: 8px 0 0; padding-left: 1.15em; }
+    article li + li { margin-top: 4px; }
+    .kicker {
+      margin: 0 0 6px;
+      color: var(--muted);
+      font: 600 12px/1.4 "Avenir Next", "PingFang SC", sans-serif;
+      letter-spacing: 0.12em;
+    }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 18px; overflow: hidden; }
+    th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { font: 600 14px/1.4 "Avenir Next", "PingFang SC", sans-serif; background: #fff3df; }
+    tr:last-child td { border-bottom: 0; }
+    .tag {
+      display: inline-block;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid var(--line);
+      font: 600 12px/1.7 "Avenir Next", "PingFang SC", sans-serif;
+    }
+    .platform { border-top: 4px solid var(--rose); }
+    .island { border-top: 4px solid var(--sea); }
+    .snow { border-top: 4px solid var(--violet); }
+    .flight { border-top: 4px solid var(--gold); }
+    .note { color: var(--muted); font-size: 15px; }
+    footer { margin-top: 28px; color: var(--muted); font-size: 14px; }
+    @media (max-width: 980px) {
+      .cols-3, .cols-4, .cols-2 { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 680px) {
+      .cols-3, .cols-4, .cols-2 { grid-template-columns: 1fr; }
+      header h1 { font-size: 32px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="stamp">2026-11-30 对照代码更新</div>
+      <h1>花园王国</h1>
+      <p>6～8 岁孩子的彩笔亲子游戏。说明已按当前代码改写：世界地图 10 个地标，跳台 7 个世界，另外三款游戏各自独立。版本 0.6.0。</p>
+    </header>
+
+    <h2>技术栈</h2>
+    <div class="cols cols-3">
+      <article>
+        <p class="kicker">运行</p>
+        <h3>桌面与网页</h3>
+        <ul>
+          <li>Electron 45.2.3，macOS 与 Windows</li>
+          <li>默认全屏，可改窗口或最大化</li>
+          <li>Node 26.13.1 起用于开发；安装包自带运行时</li>
+          <li>网页开发服务只监听本机 127.0.0.1:4173</li>
+        </ul>
+      </article>
+      <article>
+        <p class="kicker">界面与画面</p>
+        <h3>同一套彩笔渲染</h3>
+        <ul>
+          <li>React 19.3.1，Vite 8.3.5</li>
+          <li>Three.js 0.187.0，像素比最高 3</li>
+          <li>战机、高塔、冒险岛按 60 步/秒计算，画面在两步之间插值</li>
+          <li>霞鹜文楷本地打包，Phosphor 图标</li>
+        </ul>
+      </article>
+      <article>
+        <p class="kicker">数据</p>
+        <h3>成绩和续关分开</h3>
+        <ul>
+          <li>跳台成绩：SQLite，Chart.js 4.6.1 画曲线</li>
+          <li>续关、花园、三款独立游戏：本地存储</li>
+          <li>游玩时长只计真正在玩的时间</li>
+          <li>安装包不附带家庭存档</li>
+        </ul>
+      </article>
+    </div>
+
+    <h2>从哪里进入</h2>
+    <div class="cols cols-2">
+      <article>
+        <p class="kicker">首页左下</p>
+        <h3>主菜单跟着最近一局变化</h3>
+        <ul>
+          <li>有跳台进度：继续冒险</li>
+          <li>最近在冒险岛：继续冒险岛</li>
+          <li>最近在空军基地：继续飞行</li>
+          <li>最近在雪山：继续高塔</li>
+          <li>结算还没看：查看探险结算</li>
+          <li>没有可继续的局：主按钮是世界地图</li>
+          <li>画册、小游戏、选项始终在首页</li>
+        </ul>
+      </article>
+      <article>
+        <p class="kicker">操作习惯</p>
+        <h3>键鼠和 Xbox 手柄都能玩完</h3>
+        <ul>
+          <li>跳台三个攻击键：J / K / L，手柄 X 或 RT、Y、B</li>
+          <li>跳跃是空格或 A，暂停是 Esc 或 Menu</li>
+          <li>页面上 B 只退一层</li>
+          <li>没接手柄时，菜单和飞行界面显示键盘键位</li>
+        </ul>
+      </article>
+    </div>
+
+    <h2>四类游戏</h2>
+    <div class="cols cols-4">
+      <article class="platform">
+        <p class="kicker">7 个地标</p>
+        <h3>跳台冒险</h3>
+        <p>3D 横版平台。选爸爸、妈妈、姐姐或妹妹，默认 3 条命，血条空了才减命。分层路线、发光的门、小店和首领。通关沙漠后进入下一轮。</p>
+      </article>
+      <article class="island">
+        <p class="kicker">东海海岛</p>
+        <h3>冒险岛</h3>
+        <p>FC 初代玩法的彩笔长关。8 座岛各接 4 段地貌，终点打魔王。水果回体力，路标复活，每轮 5 条命。</p>
+      </article>
+      <article class="snow">
+        <p class="kicker">北方雪山</p>
+        <h3>小雪人姐妹</h3>
+        <p>50 层单屏高塔。1P 红裙姐姐，2P 紫裙妹妹。推雪球清怪，五位首领，每轮 5 条命，用完可从本层再领。</p>
+      </article>
+      <article class="flight">
+        <p class="kicker">空军基地</p>
+        <h3>彩笔战机</h3>
+        <p>4∶3 纵版射击。五种枪、四种炸弹，15 条命从 1 号散射起飞，九个星域飞到太阳内部。侧栏显示分数和武器。</p>
+      </article>
+    </div>
+
+    <h2>世界地图</h2>
+    <table>
+      <thead>
+        <tr><th>地标</th><th>类型</th><th>这一处怎么玩</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>彩虹花园</td><td><span class="tag">跳台</span></td><td>花开成路。雨水浇出道路，在两岸和高渠之间往返。</td></tr>
+        <tr><td>家人小镇</td><td><span class="tag">跳台</span></td><td>搭指针敲钟。沿屋脊和钟楼上下换层。</td></tr>
+        <tr><td>甜甜城堡</td><td><span class="tag">跳台</span></td><td>城堡甜点宴。按订单取料，把甜点送上宴会桌。</td></tr>
+        <tr><td>风车草地</td><td><span class="tag">跳台</span></td><td>借风送信。跳进风带，纸鸢带人飞过草沟。</td></tr>
+        <tr><td>蘑菇森林</td><td><span class="tag">跳台</span></td><td>树冠救援。树冠、树根两条线，把猫头鹰宝宝送回巢。</td></tr>
+        <tr><td>卡通梦工场</td><td><span class="tag">跳台</span></td><td>玩具列车。扳岔道、修轨桥，把礼物送往积木镇。</td></tr>
+        <tr><td>沙漠绿洲</td><td><span class="tag">跳台</span></td><td>攀岩寻泉。贴墙攀爬，钻洞窟，点亮的光柱可以当桥走。</td></tr>
+        <tr><td>东海海岛</td><td><span class="tag">冒险岛</span></td><td>椰风海滩到魔王赤岛，8 条长关，只在终点打魔王。</td></tr>
+        <tr><td>北方雪山</td><td><span class="tag">小雪人姐妹</span></td><td>城墙、糖屋、云坡、熔岩、尖塔，共 50 层。</td></tr>
+        <tr><td>空军基地</td><td><span class="tag">彩笔战机</span></td><td>星之星到太阳内部，经典纵版弹幕。</td></tr>
+      </tbody>
+    </table>
+
+    <h2>跳台规则与花园</h2>
+    <div class="cols cols-3">
+      <article>
+        <p class="kicker">角色</p>
+        <h3>一家四口，各有本领</h3>
+        <ul>
+          <li>爸爸：彩虹护盾，挡住一次怪物伤害</li>
+          <li>妈妈：每四次攻击开花，让附近小怪变慢</li>
+          <li>姐姐：每四轮攻击附上星光</li>
+          <li>妹妹：二段跳更高</li>
+        </ul>
+      </article>
+      <article>
+        <p class="kicker">生命与成长</p>
+        <h3>血和命分开算</h3>
+        <ul>
+          <li>开局 3 条命，一条命是一整条血</li>
+          <li>血空了才减命，并暂停选择继续或重来</li>
+          <li>轻松档受伤减半，掉坑不扣血</li>
+          <li>武器、大招和血量上限跨关保留</li>
+        </ul>
+      </article>
+      <article>
+        <p class="kicker">花园</p>
+        <h3>三个小游戏仍可重玩</h3>
+        <ul>
+          <li>找回彩虹：找线索、修机关、补彩虹</li>
+          <li>照顾花朵：播种、照料、配花束</li>
+          <li>甜蜜分享：认配方、做冰淇淋、送给家人</li>
+          <li>没有倒计时。语音是录好的普通话</li>
+          <li>11 幅原画在选项里的小小画展</li>
+        </ul>
+      </article>
+    </div>
+
+    <h2>这次改了说明里的哪些过时说法</h2>
+    <div class="cols cols-2">
+      <article>
+        <p class="kicker">README.md</p>
+        <h3>已按代码改写</h3>
+        <ul>
+          <li>入口从「去跳台探险」改为首页继续按钮和 10 个地标</li>
+          <li>贝壳海边、雪人乐园不再当作当前跳台关</li>
+          <li>补上冒险岛、小雪人姐妹、彩笔战机的玩法</li>
+          <li>攻击从「一把武器加大招」改为 J / K / L 三键</li>
+          <li>暂停页改为画册：继续玩、换世界、回花园、武器搭配、本领一览、选项</li>
+          <li>小游戏语音改为离线录音，技术栈写上 Three.js 与 Chart.js 版本</li>
+        </ul>
+      </article>
+      <article>
+        <p class="kicker">仍沿用、没有改写</p>
+        <h3>这些段落和代码一致</h3>
+        <ul>
+          <li>桌面全屏、签名和自动更新流程</li>
+          <li>SQLite 成绩本、筛选和曲线</li>
+          <li><code>python build.py</code> 与 GitHub Release</li>
+          <li>第 11 版地图；更早的进行中冒险读档时删除，历史成绩保留</li>
+          <li><span class="note">docs/release-notes.md 是 0.6.0 的版本记录，保持原文。</span></li>
+        </ul>
+      </article>
+    </div>
+    <footer>详细操作、打包和存档路径见仓库根目录 README.md。地标注册表是 shared/world-atlas.js。</footer>
+  </main>
+</body>
+</html>
