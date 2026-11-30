@@ -60,15 +60,13 @@ const HERO_ART = {
   little: await loadHeroArt('little', 'little'),
 };
 
-function skateboardGraphic(y = 216, tint = '#ff9838') {
+function skateboardGraphic(y = 216) {
   return W(`
-    <path d="M36 ${y} Q56 ${y - 18} 92 ${y - 12} L172 ${y - 12} Q208 ${y - 18} 224 ${y - 2} Q212 ${y + 12} 180 ${y + 10} L76 ${y + 10} Q46 ${y + 14} 36 ${y} Z"
-      fill="${tint}" stroke="${INK}" stroke-width="8"/>
-    <path d="M68 ${y - 2} L190 ${y - 2}" stroke="#fff4c4" stroke-width="6"/>
-    <circle cx="84" cy="${y + 18}" r="14" fill="#ffe14d" stroke="${INK}" stroke-width="7"/>
-    <circle cx="84" cy="${y + 18}" r="5" fill="${INK}"/>
-    <circle cx="176" cy="${y + 18}" r="14" fill="#ffe14d" stroke="${INK}" stroke-width="7"/>
-    <circle cx="176" cy="${y + 18}" r="5" fill="${INK}"/>
+    <path d="M24 ${y - 18} L232 ${y - 18} L220 ${y + 16} L36 ${y + 16} Z" fill="#e23b3b" stroke="${INK}" stroke-width="8"/>
+    <path d="M44 ${y - 2} L212 ${y - 2}" stroke="#fff7ea" stroke-width="8"/>
+    <path d="M78 ${y + 6} L78 ${y + 22} M178 ${y + 6} L178 ${y + 22}" stroke="#f7f1e4" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="78" cy="${y + 28}" r="8" fill="#f4d27a" stroke="${INK}" stroke-width="5"/>
+    <circle cx="178" cy="${y + 28}" r="8" fill="#f4d27a" stroke="${INK}" stroke-width="5"/>
   `);
 }
 
@@ -102,7 +100,6 @@ function heroPose(heroKey, pose) {
   const img = (id) => `<use href="#${id}" x="16" y="16"/>`;
   const upper = (id) => `<g clip-path="url(#clip-hero-${heroKey})">${img(id)}</g>`;
   const at = (t, inner) => `<g transform="${t}">${inner}</g>`;
-  const skateColor = heroKey === 'sister' ? '#ff9138' : '#78c2ff';
   const yMid = Math.round((cfg.hemY + cfg.footY) * 0.52);
   const cx = Math.round((cfg.lHip + cfg.rHip) * 0.5);
   switch (pose) {
@@ -158,13 +155,13 @@ function heroPose(heroKey, pose) {
       return img(art.attack);
     case 'skate1':
       return (
-        skateboardGraphic(214, skateColor) +
+        skateboardGraphic(214) +
         at('translate(128 214) rotate(2) scale(0.86) translate(-128 -232)', img(art.idle)) +
         W(`<path d="M12 184 L48 184 M6 202 L40 202" stroke="#ffffff" stroke-width="7" opacity="0.85"/>`)
       );
     case 'skate2':
       return (
-        skateboardGraphic(208, skateColor) +
+        skateboardGraphic(208) +
         at('translate(128 206) rotate(-2) scale(0.86) translate(-128 -232)', img(art.attack)) +
         W(`<path d="M18 176 L54 176 M10 198 L44 198" stroke="#fff29a" stroke-width="7"/>`)
       );
@@ -201,135 +198,110 @@ function eye(cx, cy, r = 10, pupilDx = -2) {
 function buildEnemyCells() {
   const snail = (step) =>
     W(`
-      <path d="M36 210 Q128 228 220 206 Q216 176 184 176 L76 178 Q42 180 36 210 Z" fill="#ffd77a" stroke="${INK}" stroke-width="9"/>
-      <circle cx="144" cy="144" r="64" fill="#ff7d96" stroke="${INK}" stroke-width="9"/>
-      <path d="M144 144 m-34 0 a34 34 0 1 1 64 14 a22 22 0 1 1 -36 -20" fill="none" stroke="#fff1c4" stroke-width="10"/>
-      <path d="M68 182 Q52 ${step ? 132 : 142} 42 ${step ? 114 : 124} M92 178 Q84 ${step ? 130 : 140} 82 ${step ? 112 : 122}" fill="none" stroke="${INK}" stroke-width="8"/>
-      <circle cx="42" cy="${step ? 110 : 120}" r="11" fill="#ffffff" stroke="${INK}" stroke-width="6"/>
-      <circle cx="82" cy="${step ? 108 : 118}" r="11" fill="#ffffff" stroke="${INK}" stroke-width="6"/>
-      <circle cx="40" cy="${step ? 110 : 120}" r="4.5" fill="${INK}"/>
-      <circle cx="80" cy="${step ? 108 : 118}" r="4.5" fill="${INK}"/>
+      <path d="M48 196 Q128 214 208 196 Q200 168 168 168 L88 170 Q56 172 48 196 Z" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+      <circle cx="150" cy="132" r="62" fill="#ff8aa0" stroke="${INK}" stroke-width="9"/>
+      <path d="M150 132 m-30 0 a30 30 0 1 1 52 12 a18 18 0 1 1 -32 -18" fill="none" stroke="#fff1c8" stroke-width="10"/>
+      <path d="M78 176 Q64 ${step ? 124 : 136} 56 ${step ? 104 : 118} M100 174 Q92 ${step ? 126 : 138} 90 ${step ? 106 : 120}" fill="none" stroke="#e4313a" stroke-width="8"/>
+      <circle cx="56" cy="${step ? 100 : 114}" r="10" fill="#fffdf8" stroke="${INK}" stroke-width="6"/>
+      <circle cx="90" cy="${step ? 102 : 116}" r="10" fill="#fffdf8" stroke="${INK}" stroke-width="6"/>
+      <circle cx="54" cy="${step ? 100 : 114}" r="4" fill="${INK}"/>
+      <circle cx="88" cy="${step ? 102 : 116}" r="4" fill="${INK}"/>
     `);
 
   const snake = (step) =>
     W(`
-      <path d="M66 ${step ? 98 : 108} Q74 52 114 54 Q150 56 146 96 Q142 132 162 152 Q188 176 218 198 Q170 220 116 214 Q58 208 66 170 Q72 140 94 128"
-        fill="#5ad26d" stroke="${INK}" stroke-width="9"/>
-      <ellipse cx="136" cy="186" rx="54" ry="26" fill="#9bf28e" stroke="${INK}" stroke-width="7"/>
-      <path d="M66 ${step ? 92 : 102} L30 ${step ? 84 : 106} L18 ${step ? 72 : 96} M30 ${step ? 84 : 106} L18 ${step ? 96 : 118}" fill="none" stroke="#ff4f64" stroke-width="7"/>
-      ${eye(94, step ? 82 : 90, 12, -3)}
-      <path d="M126 118 Q138 110 144 126 M140 156 Q156 148 164 166" fill="none" stroke="#2c8e43" stroke-width="8"/>
+      <path d="M96 ${step ? 198 : 208} Q62 176 74 146 Q36 ${step ? 86 : 100} 78 ${step ? 52 : 64} Q118 ${step ? 24 : 36} 164 ${step ? 58 : 70} Q206 ${step ? 92 : 108} 176 146 Q198 184 156 210 Q112 228 96 ${step ? 198 : 208} Z" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+      <path d="M108 168 Q128 188 150 168" fill="none" stroke="#ff8a8a" stroke-width="8"/>
+      <circle cx="122" cy="${step ? 78 : 90}" r="12" fill="#fffdf8" stroke="${INK}" stroke-width="5"/>
+      <circle cx="122" cy="${step ? 80 : 92}" r="5" fill="${INK}"/>
+      <path d="M100 124 L90 140 M118 130 L112 146" stroke="#fffdf8" stroke-width="6"/>
     `);
 
   const frog = (jump) =>
     W(`
-      <ellipse cx="128" cy="${jump ? 132 : 168}" rx="${jump ? 68 : 78}" ry="${jump ? 54 : 52}" fill="#62d96b" stroke="${INK}" stroke-width="9"/>
-      <ellipse cx="128" cy="${jump ? 148 : 186}" rx="46" ry="28" fill="#fff3a8" stroke="${INK}" stroke-width="6"/>
-      <path d="M68 ${jump ? 172 : 204} Q40 ${jump ? 226 : 216} 34 ${jump ? 236 : 216} M188 ${jump ? 172 : 204} Q216 ${jump ? 226 : 216} 222 ${jump ? 236 : 216}" fill="none" stroke="#45b853" stroke-width="18"/>
-      <path d="M68 ${jump ? 172 : 204} Q40 ${jump ? 226 : 216} 34 ${jump ? 236 : 216} M188 ${jump ? 172 : 204} Q216 ${jump ? 226 : 216} 222 ${jump ? 236 : 216}" fill="none" stroke="${INK}" stroke-width="7"/>
-      <circle cx="92" cy="${jump ? 84 : 118}" r="24" fill="#62d96b" stroke="${INK}" stroke-width="8"/>
-      <circle cx="164" cy="${jump ? 84 : 118}" r="24" fill="#62d96b" stroke="${INK}" stroke-width="8"/>
-      ${eye(92, jump ? 84 : 118, 13, -3)}
-      ${eye(164, jump ? 84 : 118, 13, -3)}
-      <path d="M90 ${jump ? 136 : 168} Q128 ${jump ? 156 : 186} 166 ${jump ? 136 : 168}" fill="none" stroke="${INK}" stroke-width="7"/>
+      <ellipse cx="128" cy="${jump ? 150 : 176}" rx="${jump ? 78 : 86}" ry="${jump ? 48 : 52}" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+      <ellipse cx="128" cy="${jump ? 162 : 188}" rx="48" ry="26" fill="#fffdf8" stroke="${INK}" stroke-width="6"/>
+      <path d="M62 ${jump ? 168 : 196} Q36 ${jump ? 214 : 208} 28 ${jump ? 230 : 214} M194 ${jump ? 168 : 196} Q220 ${jump ? 214 : 208} 228 ${jump ? 230 : 214}" fill="none" stroke="#e4313a" stroke-width="16"/>
+      <path d="M62 ${jump ? 168 : 196} Q36 ${jump ? 214 : 208} 28 ${jump ? 230 : 214} M194 ${jump ? 168 : 196} Q220 ${jump ? 214 : 208} 228 ${jump ? 230 : 214}" fill="none" stroke="${INK}" stroke-width="7"/>
+      <circle cx="96" cy="${jump ? 112 : 138}" r="18" fill="#fffdf8" stroke="${INK}" stroke-width="7"/>
+      <circle cx="160" cy="${jump ? 112 : 138}" r="18" fill="#fffdf8" stroke="${INK}" stroke-width="7"/>
+      <circle cx="96" cy="${jump ? 114 : 140}" r="6" fill="${INK}"/>
+      <circle cx="160" cy="${jump ? 114 : 140}" r="6" fill="${INK}"/>
     `);
 
   const spider = (step) =>
     W(`
-      <path d="M128 6 L128 84" stroke="#ffffff" stroke-width="7" stroke-dasharray="10 8"/>
-      <path d="M74 134 Q36 ${step ? 98 : 118} 20 ${step ? 134 : 156} M76 154 Q34 ${step ? 152 : 168} 24 ${step ? 190 : 204} M182 134 Q220 ${step ? 98 : 118} 236 ${step ? 134 : 156} M180 154 Q222 ${step ? 152 : 168} 232 ${step ? 190 : 204}" fill="none" stroke="${INK}" stroke-width="11"/>
-      <circle cx="128" cy="144" r="56" fill="#7c5ce0" stroke="${INK}" stroke-width="9"/>
-      <path d="M98 118 Q128 100 158 118" fill="none" stroke="#ffdf52" stroke-width="8"/>
-      ${eye(104, 148, 14, -2)}
-      ${eye(152, 148, 14, -2)}
-      <path d="M108 180 L118 192 L128 180 L138 192 L148 180" fill="none" stroke="#ffffff" stroke-width="7"/>
+      <path d="M128 8 L128 78" stroke="#fffdf8" stroke-width="6"/>
+      <path d="M128 118 Q78 ${step ? 78 : 98} 36 ${step ? 108 : 132} M128 132 Q70 ${step ? 150 : 168} 28 ${step ? 186 : 204} M128 118 Q178 ${step ? 78 : 98} 220 ${step ? 108 : 132} M128 132 Q186 ${step ? 150 : 168} 228 ${step ? 186 : 204}" fill="none" stroke="#fff1c8" stroke-width="10"/>
+      <ellipse cx="128" cy="128" rx="36" ry="48" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+      <circle cx="114" cy="118" r="8" fill="#fffdf8"/><circle cx="142" cy="118" r="8" fill="#fffdf8"/>
+      <circle cx="114" cy="120" r="3" fill="${INK}"/><circle cx="142" cy="120" r="3" fill="${INK}"/>
     `);
 
   const crow = (flap) =>
     W(`
-      <path d="M110 120 Q56 ${flap ? 36 : 154} 22 ${flap ? 74 : 178} Q68 ${flap ? 124 : 146} 118 148 Z" fill="#3a4c7a" stroke="${INK}" stroke-width="9"/>
-      <path d="M148 120 Q202 ${flap ? 36 : 154} 234 ${flap ? 74 : 178} Q190 ${flap ? 124 : 146} 140 148 Z" fill="#3a4c7a" stroke="${INK}" stroke-width="9"/>
-      <ellipse cx="126" cy="144" rx="52" ry="42" fill="#4f6499" stroke="${INK}" stroke-width="9"/>
-      <path d="M78 138 L34 152 L82 164 Z" fill="#ffb838" stroke="${INK}" stroke-width="8"/>
-      ${eye(102, 134, 13, -3)}
-      <path d="M118 182 L114 214 M142 182 L146 214" stroke="#ffb838" stroke-width="8"/>
+      <path d="M118 132 Q62 ${flap ? 48 : 150} 28 ${flap ? 86 : 176} Q74 ${flap ? 128 : 150} 122 156 Z" fill="#c42830" stroke="${INK}" stroke-width="9"/>
+      <path d="M138 132 Q194 ${flap ? 48 : 150} 228 ${flap ? 86 : 176} Q182 ${flap ? 128 : 150} 134 156 Z" fill="#c42830" stroke="${INK}" stroke-width="9"/>
+      <ellipse cx="128" cy="146" rx="40" ry="34" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+      <path d="M92 142 L48 154 L96 166 Z" fill="#fffdf8" stroke="${INK}" stroke-width="7"/>
+      <circle cx="112" cy="138" r="7" fill="#fffdf8"/><circle cx="112" cy="140" r="3" fill="${INK}"/>
     `);
 
   const bat = (flap) =>
     W(`
-      <path d="M128 134 Q68 ${flap ? 56 : 150} 18 ${flap ? 96 : 168} Q52 154 78 166 Q102 156 128 164 Q154 156 178 166 Q204 154 238 ${flap ? 96 : 168} Q188 ${flap ? 56 : 150} 128 134 Z"
-        fill="#a358d9" stroke="${INK}" stroke-width="9"/>
-      <circle cx="128" cy="138" r="38" fill="#813cc2" stroke="${INK}" stroke-width="9"/>
-      <path d="M102 108 L94 74 L120 102 M154 108 L162 74 L136 102" fill="#813cc2" stroke="${INK}" stroke-width="8"/>
-      ${eye(112, 136, 11, -2)}
-      ${eye(144, 136, 11, -2)}
-      <path d="M116 158 L122 170 L128 158 L134 170 L140 158" fill="#ffffff" stroke="${INK}" stroke-width="5"/>
+      <path d="M128 132 Q72 ${flap ? 58 : 148} 22 ${flap ? 96 : 168} Q58 150 86 162 Q108 150 128 158 Q148 150 170 162 Q198 150 234 ${flap ? 96 : 168} Q184 ${flap ? 58 : 148} 128 132 Z"
+        fill="#7ec8f0" stroke="${INK}" stroke-width="9"/>
+      <ellipse cx="128" cy="136" rx="34" ry="30" fill="#3aa0e0" stroke="${INK}" stroke-width="9"/>
+      <circle cx="116" cy="132" r="7" fill="#fffdf8"/><circle cx="142" cy="132" r="7" fill="#fffdf8"/>
+      <circle cx="116" cy="134" r="3" fill="${INK}"/><circle cx="142" cy="134" r="3" fill="${INK}"/>
     `);
 
   const fish = (step) =>
     W(`
-      <path d="M174 134 L232 ${step ? 86 : 98} L224 134 L232 ${step ? 182 : 170} Z" fill="#ff7354" stroke="${INK}" stroke-width="9"/>
-      <ellipse cx="116" cy="134" rx="74" ry="52" fill="#ff9447" stroke="${INK}" stroke-width="9"/>
-      <path d="M84 88 Q124 44 160 92 Z" fill="#ff5e5e" stroke="${INK}" stroke-width="8"/>
-      <path d="M128 106 Q142 134 128 162 M152 112 Q164 134 152 156" fill="none" stroke="#fff0b8" stroke-width="7"/>
-      ${eye(78, 122, 14, -3)}
-      <path d="M44 146 Q62 158 76 148" fill="none" stroke="${INK}" stroke-width="7"/>
+      <path d="M168 132 L228 ${step ? 86 : 100} L214 132 L228 ${step ? 178 : 164} Z" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+      <ellipse cx="112" cy="132" rx="70" ry="46" fill="#ff5a48" stroke="${INK}" stroke-width="9"/>
+      <path d="M78 92 Q118 58 150 96 Z" fill="#c42830" stroke="${INK}" stroke-width="7"/>
+      <circle cx="72" cy="122" r="12" fill="#fffdf8" stroke="${INK}" stroke-width="6"/>
+      <circle cx="70" cy="124" r="5" fill="${INK}"/>
     `);
 
   const octopus = (step) =>
     W(`
-      <path d="M68 164 Q42 ${step ? 204 : 218} 56 226 M102 174 Q94 ${step ? 214 : 226} 106 230 M154 174 Q162 ${step ? 214 : 226} 150 230 M188 164 Q214 ${step ? 204 : 218} 200 226"
-        fill="none" stroke="#ff5c7c" stroke-width="20"/>
-      <path d="M68 164 Q42 ${step ? 204 : 218} 56 226 M102 174 Q94 ${step ? 214 : 226} 106 230 M154 174 Q162 ${step ? 214 : 226} 150 230 M188 164 Q214 ${step ? 204 : 218} 200 226"
+      <path d="M70 168 Q40 ${step ? 206 : 222} 58 228 M104 176 Q92 ${step ? 218 : 230} 108 232 M152 176 Q164 ${step ? 218 : 230} 148 232 M186 168 Q216 ${step ? 206 : 222} 198 228"
+        fill="none" stroke="#e4313a" stroke-width="18"/>
+      <path d="M70 168 Q40 ${step ? 206 : 222} 58 228 M104 176 Q92 ${step ? 218 : 230} 108 232 M152 176 Q164 ${step ? 218 : 230} 148 232 M186 168 Q216 ${step ? 206 : 222} 198 228"
         fill="none" stroke="${INK}" stroke-width="7"/>
-      <circle cx="128" cy="116" r="66" fill="#ff6b8b" stroke="${INK}" stroke-width="9"/>
-      ${eye(102, 122, 14, -2)}
-      ${eye(154, 122, 14, -2)}
-      <circle cx="128" cy="150" r="10" fill="#ffd97d" stroke="${INK}" stroke-width="6"/>
+      <circle cx="128" cy="112" r="64" fill="#ff5a62" stroke="${INK}" stroke-width="9"/>
+      <circle cx="104" cy="112" r="14" fill="#fffdf8" stroke="${INK}" stroke-width="6"/>
+      <circle cx="154" cy="112" r="14" fill="#fffdf8" stroke="${INK}" stroke-width="6"/>
+      <circle cx="104" cy="114" r="5" fill="${INK}"/><circle cx="154" cy="114" r="5" fill="${INK}"/>
     `);
 
   const fire = (step) =>
     W(`
-      <!-- 底部红热炭床与交叉焦黑木柴 -->
-      <ellipse cx="128" cy="212" rx="82" ry="18" fill="#5e1b12" opacity="0.65"/>
-      <rect x="44" y="182" width="168" height="26" rx="10" transform="rotate(-14 128 195)" fill="#5c3520" stroke="${INK}" stroke-width="8"/>
-      <rect x="44" y="182" width="168" height="26" rx="10" transform="rotate(14 128 195)" fill="#754328" stroke="${INK}" stroke-width="8"/>
-      <circle cx="88" cy="204" r="10" fill="#ff5424" stroke="${INK}" stroke-width="5"/>
-      <circle cx="128" cy="210" r="11" fill="#ff7a29" stroke="${INK}" stroke-width="5"/>
-      <circle cx="166" cy="204" r="10" fill="#ff5424" stroke="${INK}" stroke-width="5"/>
-      <!-- 外层深红尖锐火舌 -->
-      <path d="M56 186 Q44 134 78 104 Q68 68 104 82 Q114 26 ${step ? 136 : 122} ${step ? 16 : 24} Q156 54 156 84 Q188 64 186 106 Q216 132 198 186 Z"
-        fill="#e62b1e" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>
-      <!-- 中层亮橙火舌 -->
-      <path d="M74 186 Q68 142 96 116 Q96 86 116 96 Q126 ${step ? 48 : 58} ${step ? 142 : 128} ${step ? 44 : 52} Q154 78 152 104 Q178 96 172 132 Q192 152 180 186 Z"
-        fill="#ff7b1c" stroke="#991a0d" stroke-width="5" stroke-linejoin="round"/>
-      <!-- 内芯炽热明黄 -->
-      <path d="M96 186 Q96 150 116 132 Q126 ${step ? 98 : 108} ${step ? 138 : 126} ${step ? 94 : 104} Q152 126 150 144 Q166 158 158 186 Z"
-        fill="#fff266"/>
-      <!-- 向上飞溅的炽热火星 -->
-      <circle cx="${step ? 70 : 82}" cy="${step ? 52 : 66}" r="7" fill="#ff5e1a" stroke="${INK}" stroke-width="4"/>
-      <circle cx="${step ? 186 : 172}" cy="${step ? 46 : 60}" r="6" fill="#ffd93b" stroke="${INK}" stroke-width="4"/>
-      <circle cx="${step ? 112 : 152}" cy="${step ? 26 : 36}" r="5" fill="#fff07a"/>
+      <path d="M78 214 L108 176 L148 214 Z" fill="#8a4b2a" stroke="${INK}" stroke-width="8"/>
+      <path d="M148 214 L176 176 L206 214 Z" fill="#6b3a22" stroke="${INK}" stroke-width="8"/>
+      <path d="M64 196 Q52 140 86 112 Q78 72 112 86 Q122 ${step ? 28 : 40} ${step ? 140 : 128} ${step ? 22 : 36} Q160 58 162 92 Q196 70 188 116 Q214 142 196 196 Z"
+        fill="#e4313a" stroke="${INK}" stroke-width="8"/>
+      <path d="M92 196 Q96 150 118 128 Q128 ${step ? 86 : 98} ${step ? 146 : 136} ${step ? 78 : 90} Q160 112 156 146 Q170 166 160 196 Z" fill="#ffb15a"/>
+      <path d="M112 196 Q120 164 128 ${step ? 140 : 150} Q140 168 144 196 Z" fill="#fff3c4"/>
     `);
 
   const boulder = () =>
     W(`
-      <path d="M52 126 Q56 58 128 46 Q204 54 210 132 Q206 206 128 214 Q52 208 52 126 Z" fill="#9ea6b8" stroke="${INK}" stroke-width="10"/>
-      <path d="M84 96 L112 122 L92 152 M162 84 L148 118 L178 144" fill="none" stroke="#626a7e" stroke-width="9"/>
-      <circle cx="96" cy="84" r="12" fill="#d0d6e4"/>
-      <circle cx="166" cy="176" r="10" fill="#70788c"/>
+      <circle cx="128" cy="132" r="84" fill="#e4313a" stroke="${INK}" stroke-width="10"/>
+      <path d="M52 96 Q128 28 204 96 Q168 72 128 78 Q88 72 52 96 Z" fill="#fff7ea"/>
+      <path d="M72 150 L96 128 L120 152 L148 126 L184 154" fill="none" stroke="#fff1c8" stroke-width="8"/>
     `);
 
   const skull = () =>
     W(`
-      <circle cx="128" cy="116" r="68" fill="#fff7e8" stroke="${INK}" stroke-width="9"/>
-      <rect x="86" y="164" width="84" height="44" rx="14" fill="#fff7e8" stroke="${INK}" stroke-width="9"/>
-      <path d="M108 168 L108 206 M128 168 L128 206 M148 168 L148 206" stroke="${INK}" stroke-width="7"/>
-      <circle cx="102" cy="116" r="18" fill="${INK}"/>
-      <circle cx="154" cy="116" r="18" fill="${INK}"/>
-      <circle cx="102" cy="116" r="6" fill="#ff5454"/>
-      <circle cx="154" cy="116" r="6" fill="#ff5454"/>
-      <path d="M120 144 L128 130 L136 144 Z" fill="${INK}"/>
+      <circle cx="128" cy="128" r="72" fill="#3aa0e0" stroke="${INK}" stroke-width="9"/>
+      <ellipse cx="62" cy="128" rx="28" ry="22" fill="#e4313a" stroke="${INK}" stroke-width="8"/>
+      <ellipse cx="194" cy="128" rx="28" ry="22" fill="#e4313a" stroke="${INK}" stroke-width="8"/>
+      <circle cx="104" cy="120" r="16" fill="#fffdf8"/><circle cx="154" cy="120" r="16" fill="#fffdf8"/>
+      <circle cx="104" cy="122" r="6" fill="${INK}"/><circle cx="154" cy="122" r="6" fill="${INK}"/>
+      <path d="M116 158 Q128 170 140 158" fill="none" stroke="${INK}" stroke-width="6"/>
     `);
 
   return [
@@ -348,91 +320,84 @@ function buildEnemyCells() {
 
 function buildItemCells() {
   const banana = W(`
-    <path d="M58 188 Q106 184 152 134 Q186 92 190 48 Q216 96 196 156 Q168 220 82 214 Q52 210 58 188 Z" fill="#ffe148" stroke="${INK}" stroke-width="9"/>
-    <path d="M184 48 L200 34" stroke="#7d5228" stroke-width="11"/>
-    <path d="M98 184 Q146 156 178 104" fill="none" stroke="#fff7b8" stroke-width="7"/>
+    <path d="M78 196 Q118 168 146 112 Q166 72 154 48 Q186 78 176 132 Q160 186 108 214 Q72 214 78 196 Z" fill="#ffe14a" stroke="${INK}" stroke-width="9"/>
+    <path d="M108 188 Q136 150 154 108" fill="none" stroke="#fff6b0" stroke-width="8"/>
+    <path d="M92 176 Q124 150 148 118 Q168 88 162 62 Q188 96 176 148 Q158 196 112 216 Q86 210 92 176 Z" fill="#ffc42e" stroke="${INK}" stroke-width="9"/>
+    <path d="M154 52 L168 34 M162 66 L184 58" stroke="#8a4b2a" stroke-width="8"/>
   `);
 
   const apple = W(`
-    <path d="M128 74 C92 52 46 84 54 142 C60 194 98 220 128 208 C158 220 196 194 202 142 C210 84 164 52 128 74 Z" fill="#ff4d5e" stroke="${INK}" stroke-width="9"/>
-    <path d="M128 72 Q132 42 150 32" fill="none" stroke="#7d4a26" stroke-width="10"/>
-    <path d="M134 56 Q166 36 184 62 Q158 76 134 56 Z" fill="#5fd669" stroke="${INK}" stroke-width="7"/>
-    <path d="M84 106 Q76 128 84 150" fill="none" stroke="#ffc4cc" stroke-width="10"/>
+    <path d="M128 78 C86 62 48 98 56 150 C64 202 96 224 128 214 C160 224 200 202 208 150 C216 98 170 62 128 78 Z" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+    <path d="M128 78 Q124 48 142 36" fill="none" stroke="#8a4b2a" stroke-width="10"/>
+    <path d="M86 118 Q78 142 88 164" fill="none" stroke="#fff1c8" stroke-width="8"/>
   `);
 
+  // 第 3 格：原版绿甜瓜（竖条纹）
   const pineapple = W(`
-    <path d="M128 96 L94 38 L118 68 L128 26 L138 68 L162 38 Z" fill="#4ccf5e" stroke="${INK}" stroke-width="8"/>
-    <ellipse cx="128" cy="156" rx="58" ry="68" fill="#ffb830" stroke="${INK}" stroke-width="9"/>
-    <path d="M84 128 L172 184 M82 162 L152 208 M172 128 L84 184 M174 162 L104 208" stroke="#c86e18" stroke-width="7"/>
+    <ellipse cx="128" cy="132" rx="62" ry="78" fill="#3fbe55" stroke="${INK}" stroke-width="9"/>
+    <path d="M128 58 L128 206 M98 70 Q128 132 98 198 M158 70 Q128 132 158 198" fill="none" stroke="#1f8a38" stroke-width="8"/>
+    <path d="M104 86 L152 86 M96 132 L160 132 M104 178 L152 178" fill="none" stroke="#e9fff0" stroke-width="7"/>
   `);
 
+  // 第 4 格：原版番茄
   const watermelon = W(`
-    <path d="M34 114 A98 98 0 0 0 222 114 Z" fill="#46be5c" stroke="${INK}" stroke-width="9"/>
-    <path d="M52 114 A80 80 0 0 0 204 114 Z" fill="#ff5a72" stroke="${INK}" stroke-width="7"/>
-    <circle cx="96" cy="144" r="6" fill="${INK}"/><circle cx="128" cy="162" r="6" fill="${INK}"/><circle cx="160" cy="144" r="6" fill="${INK}"/><circle cx="128" cy="134" r="6" fill="${INK}"/>
+    <circle cx="128" cy="142" r="72" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+    <path d="M96 78 L128 52 L160 78 L146 86 L128 70 L110 86 Z" fill="#3fbe55" stroke="${INK}" stroke-width="7"/>
+    <path d="M92 118 Q86 140 96 158" fill="none" stroke="#fff1c8" stroke-width="8"/>
   `);
 
+  // 第 5 格：原版胡萝卜
   const melon = W(`
-    <circle cx="128" cy="142" r="70" fill="#ff84a6" stroke="${INK}" stroke-width="9"/>
-    <path d="M98 76 L128 42 L158 76 L142 86 L128 74 L114 86 Z" fill="#4ccf5e" stroke="${INK}" stroke-width="8"/>
-    <circle cx="98" cy="126" r="6" fill="#fff6b8"/><circle cx="136" cy="118" r="6" fill="#fff6b8"/><circle cx="162" cy="146" r="6" fill="#fff6b8"/><circle cx="116" cy="166" r="6" fill="#fff6b8"/><circle cx="148" cy="178" r="6" fill="#fff6b8"/>
+    <path d="M128 58 C96 86 78 130 86 176 C94 214 118 228 128 228 C138 228 162 214 170 176 C178 130 160 86 128 58 Z" fill="#ff7a22" stroke="${INK}" stroke-width="9"/>
+    <path d="M128 78 L128 208 M108 110 L148 150 M148 110 L108 170" fill="none" stroke="#ffd2a0" stroke-width="6"/>
+    <path d="M96 70 L128 36 L160 70 L142 78 L128 58 L114 78 Z" fill="#3fbe55" stroke="${INK}" stroke-width="8"/>
   `);
 
   const milk = W(`
-    <path d="M92 48 L164 48 L160 88 L184 122 L184 216 L72 216 L72 122 L96 88 Z" fill="#ffffff" stroke="${INK}" stroke-width="9"/>
-    <rect x="84" y="34" width="88" height="22" rx="8" fill="#ff6b7c" stroke="${INK}" stroke-width="8"/>
-    <rect x="76" y="138" width="104" height="44" fill="#6cc8ff" stroke="${INK}" stroke-width="7"/>
-    <path d="M108 158 L120 148 L132 160 L146 148" fill="none" stroke="#ffffff" stroke-width="7"/>
+    <path d="M96 52 L160 52 L156 92 L176 124 L176 214 L80 214 L80 124 L100 92 Z" fill="#fffdf8" stroke="${INK}" stroke-width="9"/>
+    <rect x="88" y="36" width="80" height="24" rx="6" fill="#e4313a" stroke="${INK}" stroke-width="8"/>
+    <path d="M104 178 L104 138 L128 162 L152 138 L152 178" fill="none" stroke="#e4313a" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
   `);
 
-  const egg = (bg, spot, cracked = false) =>
+  const egg = (cracked = false) =>
     W(`
-      <path d="M128 36 C74 36 52 114 58 168 C64 212 94 226 128 226 C162 226 192 212 198 168 C204 114 182 36 128 36 Z" fill="${bg}" stroke="${INK}" stroke-width="10"/>
-      <circle cx="96" cy="112" r="18" fill="${spot}" stroke="${INK}" stroke-width="5"/>
-      <circle cx="158" cy="144" r="22" fill="${spot}" stroke="${INK}" stroke-width="5"/>
-      <circle cx="106" cy="178" r="15" fill="${spot}" stroke="${INK}" stroke-width="5"/>
-      ${cracked ? `<path d="M62 128 L96 112 L118 142 L146 114 L168 138 L196 122" fill="none" stroke="${INK}" stroke-width="9"/>` : ''}
+      <path d="M128 40 C78 40 54 112 62 168 C70 216 98 230 128 230 C158 230 186 216 194 168 C202 112 178 40 128 40 Z" fill="#fffdf8" stroke="#e4313a" stroke-width="16"/>
+      <path d="M128 40 C78 40 54 112 62 168 C70 216 98 230 128 230 C158 230 186 216 194 168 C202 112 178 40 128 40 Z" fill="none" stroke="${INK}" stroke-width="8"/>
+      ${cracked ? `<path d="M78 120 L104 104 L124 132 L150 108 L176 128" fill="none" stroke="${INK}" stroke-width="8"/>` : ''}
     `);
 
-  // 彩笔圆月弯刀（替代旧石斧造型，旋转飞出醒目酷炫）
+  // 原版石斧：红斧头、白刃口、短褐柄。飞出时由画面旋转，看起来在翻滚。
   const axe = W(`
-    <!-- 外弯刀辉光 -->
-    <path d="M58 46 C144 26 220 96 196 184 C180 218 142 232 104 224 C156 198 168 144 142 96 C124 68 92 54 58 46 Z"
-      fill="#ffe45e" stroke="${INK}" stroke-width="10" stroke-linejoin="round"/>
-    <!-- 银亮内刀锋 -->
-    <path d="M84 54 C146 46 200 104 184 176 C172 200 148 214 124 212 C164 186 174 136 148 92 C132 68 108 58 84 54 Z"
-      fill="#fffaf0"/>
-    <!-- 金色刀柄与宝石装饰 -->
-    <path d="M62 46 Q92 66 108 86" fill="none" stroke="#ff9632" stroke-width="9"/>
-    <circle cx="154" cy="112" r="8" fill="#62d6ff" stroke="${INK}" stroke-width="4"/>
-    <path d="M198 76 L204 60 L210 76 L226 82 L210 88 L204 104 L198 88 L182 82 Z" fill="#ffffff" stroke="#ffad33" stroke-width="3"/>
+    <path d="M118 108 L168 96 L186 168 L150 184 Z" fill="#8a4b2a" stroke="${INK}" stroke-width="9"/>
+    <path d="M42 86 L132 64 L154 118 L132 170 L42 146 Q24 116 42 86 Z" fill="#e4313a" stroke="${INK}" stroke-width="10"/>
+    <path d="M42 86 L72 78 L72 154 L42 146 Q24 116 42 86 Z" fill="#fff7ea" stroke="${INK}" stroke-width="8"/>
   `);
 
   const fireball = W(`
-    <circle cx="128" cy="128" r="74" fill="#ff542e" stroke="${INK}" stroke-width="9"/>
-    <circle cx="128" cy="128" r="46" fill="#ffbe33" stroke="${INK}" stroke-width="7"/>
-    <circle cx="128" cy="128" r="22" fill="#fff7b8"/>
-    <path d="M128 22 L144 58 M234 128 L198 144 M128 234 L112 198 M22 128 L58 112" stroke="#ff542e" stroke-width="12"/>
+    <circle cx="128" cy="128" r="72" fill="#ff5a28" stroke="${INK}" stroke-width="10"/>
+    <circle cx="128" cy="128" r="42" fill="#ffb15a"/>
+    <circle cx="110" cy="112" r="16" fill="#fff3c4"/>
   `);
 
-  const skateItem = skateboardGraphic(142, '#ff8e38');
+  const skateItem = skateboardGraphic(142);
 
   const fairy = W(`
-    <ellipse cx="86" cy="116" rx="46" ry="26" transform="rotate(-24 86 116)" fill="#c8f4ff" stroke="${INK}" stroke-width="7"/>
-    <ellipse cx="170" cy="116" rx="46" ry="26" transform="rotate(24 170 116)" fill="#c8f4ff" stroke="${INK}" stroke-width="7"/>
-    <path d="M98 196 L128 122 L158 196 Z" fill="#ff8ad6" stroke="${INK}" stroke-width="8"/>
-    <circle cx="128" cy="96" r="34" fill="#ffe6d2" stroke="${INK}" stroke-width="8"/>
-    <path d="M100 84 Q128 52 156 84" fill="#ffe156" stroke="${INK}" stroke-width="7"/>
-    <circle cx="116" cy="98" r="5" fill="${INK}"/><circle cx="140" cy="98" r="5" fill="${INK}"/>
+    <ellipse cx="78" cy="118" rx="36" ry="18" transform="rotate(-28 78 118)" fill="#fff7ea" stroke="${INK}" stroke-width="7"/>
+    <ellipse cx="178" cy="118" rx="36" ry="18" transform="rotate(28 178 118)" fill="#fff7ea" stroke="${INK}" stroke-width="7"/>
+    <path d="M104 196 L128 124 L152 196 Z" fill="#e4313a" stroke="${INK}" stroke-width="8"/>
+    <circle cx="128" cy="104" r="30" fill="#ff8d8d" stroke="${INK}" stroke-width="8"/>
+    <circle cx="118" cy="104" r="5" fill="#fffdf8"/><circle cx="140" cy="104" r="5" fill="#fffdf8"/>
+    <path d="M112 88 Q128 74 144 88" fill="none" stroke="${INK}" stroke-width="6"/>
   `);
 
   const bee = W(`
-    <ellipse cx="102" cy="78" rx="34" ry="24" transform="rotate(-20 102 78)" fill="#ddf6ff" stroke="${INK}" stroke-width="7"/>
-    <ellipse cx="154" cy="78" rx="34" ry="24" transform="rotate(20 154 78)" fill="#ddf6ff" stroke="${INK}" stroke-width="7"/>
-    <ellipse cx="128" cy="144" rx="68" ry="52" fill="#ffd93d" stroke="${INK}" stroke-width="9"/>
-    <path d="M114 96 L114 192 M146 96 L146 192" stroke="${INK}" stroke-width="14"/>
-    ${eye(88, 134, 12, -2)}
-    <path d="M192 144 L222 144" stroke="${INK}" stroke-width="10"/>
+    <ellipse cx="92" cy="86" rx="28" ry="16" transform="rotate(-24 92 86)" fill="#fff7ea" stroke="${INK}" stroke-width="7"/>
+    <ellipse cx="164" cy="86" rx="28" ry="16" transform="rotate(24 164 86)" fill="#fff7ea" stroke="${INK}" stroke-width="7"/>
+    <ellipse cx="128" cy="146" rx="62" ry="48" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+    <circle cx="104" cy="136" r="14" fill="#fffdf8" stroke="${INK}" stroke-width="6"/>
+    <circle cx="152" cy="136" r="14" fill="#fffdf8" stroke="${INK}" stroke-width="6"/>
+    <circle cx="104" cy="138" r="5" fill="${INK}"/><circle cx="152" cy="138" r="5" fill="${INK}"/>
+    <path d="M108 78 L96 52 M148 78 L160 52" fill="none" stroke="${INK}" stroke-width="6"/>
   `);
 
   const pepper = W(`
@@ -442,16 +407,19 @@ function buildItemCells() {
   `);
 
   const oneUp = W(`
-    <circle cx="128" cy="128" r="76" fill="#ffdf52" stroke="${INK}" stroke-width="10"/>
-    <circle cx="128" cy="128" r="56" fill="#fff7cc" stroke="#ff9438" stroke-width="6"/>
-    <text x="128" y="148" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="68" fill="#e6455a" stroke="${INK}" stroke-width="4">1UP</text>
+    <ellipse cx="128" cy="168" rx="46" ry="40" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+    <circle cx="128" cy="96" r="40" fill="#e4313a" stroke="${INK}" stroke-width="9"/>
+    <circle cx="114" cy="94" r="8" fill="#fffdf8"/><circle cx="146" cy="94" r="8" fill="#fffdf8"/>
+    <circle cx="114" cy="96" r="3.5" fill="${INK}"/><circle cx="146" cy="96" r="3.5" fill="${INK}"/>
+    <path d="M116 112 Q128 122 140 112" fill="none" stroke="${INK}" stroke-width="5"/>
   `);
 
   const eggplant = W(`
-    <path d="M128 62 C92 70 72 126 78 174 C84 212 114 224 144 216 C182 206 188 158 176 112 C168 82 152 58 128 62 Z" fill="#8145c8" stroke="${INK}" stroke-width="9"/>
-    <path d="M104 72 L128 42 L152 72 L138 82 L128 70 L118 82 Z" fill="#4cc45a" stroke="${INK}" stroke-width="8"/>
-    ${eye(110, 140, 10, 0)}${eye(146, 140, 10, 0)}
-    <path d="M108 172 Q128 158 148 172" fill="none" stroke="#fff3a8" stroke-width="7"/>
+    <path d="M128 78 C90 86 70 132 78 176 C86 214 114 228 140 220 C176 208 188 156 174 114 C164 86 150 72 128 78 Z" fill="#3a6fe0" stroke="${INK}" stroke-width="9"/>
+    <path d="M104 84 L128 48 L152 84 L138 92 L128 74 L118 92 Z" fill="#3fbe55" stroke="${INK}" stroke-width="8"/>
+    <circle cx="112" cy="140" r="8" fill="#fffdf8"/><circle cx="148" cy="140" r="8" fill="#fffdf8"/>
+    <circle cx="112" cy="142" r="3" fill="${INK}"/><circle cx="148" cy="142" r="3" fill="${INK}"/>
+    <path d="M112 168 Q128 180 144 168" fill="none" stroke="#fffdf8" stroke-width="6"/>
   `);
 
   const rock = W(`
@@ -478,7 +446,7 @@ function buildItemCells() {
 
   return [
     banana, apple, pineapple, watermelon, melon,
-    milk, egg('#fffdf2', '#64c86c'), egg('#fffdf2', '#64c86c', true), egg('#f2dcff', '#9c52e0'), axe,
+    milk, egg(false), egg(true), egg(false), axe,
     fireball, skateItem, fairy, bee, pepper,
     oneUp, eggplant, rock, spring, goal,
   ];
