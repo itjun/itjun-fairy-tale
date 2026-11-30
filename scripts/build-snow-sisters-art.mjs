@@ -61,29 +61,8 @@ const isInk = (px, i) => px[i + 3] >= 128 && Math.max(px[i], px[i + 1], px[i + 2
 const isColor = (px, i) =>
   px[i + 3] >= 128 && Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) > 60;
 
-// 2P 妹妹须是紫裙（项目约定）。2026-11-29 的原画已改成粉红，这里按原紫色（e486765 版本，约 168,64,220）
-// 保留原画明暗重新着色；1P 姐姐的红裙不动。
-const SISTER_DRESS = { 2: [168, 64, 220] };
-function recolorDress({ px, w, h }, [tr, tg, tb]) {
-  const lum = (i) => 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
-  let sum = 0;
-  let n = 0;
-  for (let i = 0; i < px.length; i += 4) {
-    if (!isColor(px, i)) continue;
-    sum += lum(i);
-    n++;
-  }
-  const mean = sum / Math.max(1, n);
-  for (let i = 0; i < px.length; i += 4) {
-    if (!isColor(px, i)) continue;
-    const k = lum(i) / mean;
-    px[i] = Math.min(255, tr * k);
-    px[i + 1] = Math.min(255, tg * k);
-    px[i + 2] = Math.min(255, tb * k);
-  }
-  return { px, w, h };
-}
-
+// 2P 妹妹的紫裙已直接写进源图 public/assets/little-player.png 与 little-attack.png（2026-11-30），
+// 构建时不再重新染色；1P 姐姐的红裙也不动。
 function thickenInk({ px, w, h }, radius) {
   const out = new Uint8ClampedArray(px);
   const offsets = [];
@@ -244,7 +223,7 @@ async function registerSister(side, kind, { px, w, h }) {
 async function loadSisterArt(side, prefix) {
   const prepare = async (file) => {
     const img = await sisterRaster(file);
-    return thickenInk(SISTER_DRESS[side] ? recolorDress(img, SISTER_DRESS[side]) : img, SIS_LINE_RADIUS);
+    return thickenInk(img, SIS_LINE_RADIUS);
   };
   const idle = await prepare(`${prefix}-player.png`);
   const attack = await prepare(`${prefix}-attack.png`);

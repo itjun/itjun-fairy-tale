@@ -21,7 +21,7 @@
   - 清晰度调整（2026-11-30）：目标是「玩家一眼知道哪里能站」，保留彩笔画风。平台冰块本体由浅蓝改为中蓝（`scripts/build-snow-sisters-art.mjs` 的 `buildBrickBankSvg`），白雪顶和深色描边保留；雪地背景底色由 `#eef8ff` 压到 `#d3e7f7`；雪片弹丸改为独立贴图 `shotFlake`（`src/snow-sisters/view.js`），深蓝描边加白芯，尺寸 14～17 世界单位，去掉大片淡青光晕。山景饱和度暂未调整。
   - 怪物清晰版（2026-11-30）：以 FC 原版造型为主，用彩笔粗描边与清楚的表情，设计稿 `enemy-mock-v2.jpg`（用户确认）。`buildEnemyCells` 把 4×3 草稿按格裁切、去白底、只保留最大一块图形，并生成轻微挤压、倾斜、旋转的动画帧；帧序号与 `view.js` 的 `enemySpriteIndex` 一一对应。普通状态不戴雪帽，冻结仍用雪球加霜圈。
   - 其余图集清晰版（2026-11-30，设计稿已确认）：`snow-sisters-bosses-clear-mock-v2.jpg`（BOSS 4×4，格序见 `scripts/build-snow-sisters-art.mjs` 的 `buildBossCells`）、`snow-sisters-items-clear-mock-v2.jpg`（道具 5×4，格序见 `buildItemCells`）、`snow-sisters-field-clear-mock-v2.jpg`（雪地背景第 1 张，山景压暗、雪地与湖面浅色）、`snow-sisters-walls-clear-mock-v2.jpg`（五块墙面，蓝、青、薰衣草蓝、珊瑚红、靛蓝）、`snow-sisters-title-clear-mock-v2.jpg`、`snow-sisters-ending-clear-mock-v2.jpg`（标题与结局构图同原版）。切格与怪物共用流程，等比放入格子。未改：雪地背景第 2～5 张（冒险原画裁切，尚无设计稿）。
-  - 姐妹角色清晰化（2026-11-30）：不用 AI 重画，只对女儿原画做程序化处理。墨线加粗半径 6 像素（928 坐标），裙子颜色不动；2P 妹妹裙子按项目约定恢复紫色（原画 2026-11-29 已变粉红，见 `SISTER_DRESS`）。
+  - 姐妹角色清晰化（2026-11-30）：不用 AI 重画，只对女儿原画做程序化处理。墨线加粗半径 6 像素（928 坐标），裙子颜色不动；2P 妹妹裙子已在源图 `public/assets/little-*.png` 中改回紫色（2026-11-30），构建脚本不再重新染色。
   - 走路（2026-11-30）：裙摆以下拆出两条腿，绕髋部摆动合成左右两帧，身体每 8 帧轻微起伏；替代原先整体左右摇晃的旋转。
   - 发射（2026-11-30）：出手分三段，蓄力后仰（待机图）→ 前探伸手（伸手图）→ 收回，总长与出手冷却一致；手部爆出金星和白色小火花，减少动态效果时不播放。
 
