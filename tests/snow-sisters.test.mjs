@@ -68,6 +68,56 @@ test('折线坡落到左右落脚台', () => {
   }
 });
 
+test('二层台面前方空地时雪片会落到地面并打到下面的怪物', () => {
+  const s = newSnowGame({ players: 1, skipIntro: true });
+  const upper = getFloor(1).platforms.find((pl) => pl.y === 188 && pl.x2 < 120);
+  assert.ok(upper, '第 1 层应有左侧二层跳台');
+  s.enemies = [];
+  const p1 = s.players[0];
+  p1.x = upper.x2 - 18;
+  p1.y = upper.y;
+  p1.dir = 1;
+  p1.vy = 0;
+  p1.onGround = true;
+
+  let fellToGround = false;
+  for (let i = 0; i < 30; i++) {
+    tickSnow(s, { p1: { shoot: i === 0 } });
+    for (const shot of s.shots) {
+      if (shot.x > upper.x2 && shot.x < 152 && shot.y + 9 >= 220) fellToGround = true;
+    }
+  }
+  assert.equal(fellToGround, true, '雪片应穿过二层台前的空地落到地面');
+
+  s.shots = [];
+  const enemy = makeEnemy(s, 'goblin', 130, 224, -1);
+  s.enemies = [enemy];
+  p1.x = upper.x2 - 18;
+  p1.y = upper.y;
+  p1.cooldown = 0;
+  for (let i = 0; i < 40 && enemy.snow === 0; i++) {
+    tickSnow(s, { p1: { shoot: i % 9 === 0 } });
+  }
+  assert.ok(enemy.snow > 0, '从二层空地落下的雪片应打中地面上的怪物');
+
+  s.shots = [];
+  s.enemies = [];
+  s.snowballs = [];
+  p1.x = 100;
+  p1.y = 224;
+  p1.dir = 1;
+  p1.vy = 0;
+  p1.onGround = true;
+  let leftGround = false;
+  for (let i = 0; i < 24; i++) {
+    tickSnow(s, { p1: { shoot: i === 0 } });
+    for (const shot of s.shots) {
+      if (Math.abs(shot.y + 9 - 224) > 4) leftGround = true;
+    }
+  }
+  assert.equal(leftGround, false, '连续地面上雪片应贴着台面飞');
+});
+
 test('贴身推动静止雪球会顺着方向滚起来', () => {
   const s = newSnowGame({ players: 1, skipIntro: true });
   s.enemies = [];

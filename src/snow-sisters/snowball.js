@@ -25,6 +25,7 @@ export function fireSnowShot(s, p) {
     vx: p.dir * speed,
     vy: -0.35,
     life,
+    wasRiding: !!p.onGround,
     power,
     r: p.potions.power ? 6 : 4.5,
   });
@@ -128,14 +129,73 @@ function triggerSweepRain(s) {
   s.sounds.push('oneUp');
 }
 
+const SHOT_FOOT = 9;
+
+function surfacesAt(floorDef, x) {
+  const found = [];
+  for (const plat of floorDef.platforms) {
+    if (x >= plat.x1 && x <= plat.x2) found.push(plat.y);
+  }
+  for (const sl of floorDef.slopes) {
+    const minX = Math.min(sl.x1, sl.x2);
+    const maxX = Math.max(sl.x1, sl.x2);
+    if (x < minX || x > maxX) continue;
+    const t = Math.max(0, Math.min(1, (x - sl.x1) / (sl.x2 - sl.x1 || 1)));
+    found.push(sl.y1 + (sl.y2 - sl.y1) * t);
+  }
+  return found;
+}
+
+function surfaceUnderShot(floorDef, x, footY) {
+  let best = null;
+  for (const y of surfacesAt(floorDef, x)) {
+    if (Math.abs(footY - y) > 8) continue;
+    if (best == null || Math.abs(footY - y) < Math.abs(footY - best)) best = y;
+  }
+  return best;
+}
+
+function surfaceCrossed(floorDef, x, prevFoot, nextFoot) {
+  if (nextFoot < prevFoot) return null;
+  let best = null;
+  for (const y of surfacesAt(floorDef, x)) {
+    if (prevFoot <= y + 1 && nextFoot >= y - 0.5 && (best == null || y < best)) best = y;
+  }
+  return best;
+}
+
 export function updateShots(s, floorDef, onHitBoss) {
   const keep = [];
   for (const shot of s.shots) {
+    const prevFoot = shot.y + SHOT_FOOT;
     shot.x += shot.vx;
-    shot.y += shot.vy;
-    shot.vy += 0.065;
-    shot.life--;
-    if (shot.life <= 0 || shot.x < WALL_LEFT || shot.x > WALL_RIGHT || shot.y > 236) continue;
+    if (shot.x < WALL_LEFT || shot.x > WALL_RIGHT) continue;
+
+    // 站在台上发射：贴着台面飞，前方空了就掉到更低的台面或地面。跳起来发射仍走原来的短弧。
+    let spendsLife = true;
+    const supportY = surfaceUnderShot(floorDef, shot.x, prevFoot);
+    if (supportY != null) {
+      shot.y = supportY - SHOT_FOOT;
+      shot.vy = 0;
+      shot.airTime = 0;
+      shot.wasRiding = true;
+    } else if (shot.wasRiding) {
+      shot.vy = Math.min(5.5, Math.max(0, shot.vy) + 0.8);
+      shot.y += shot.vy;
+      const landed = surfaceCrossed(floorDef, shot.x, prevFoot, shot.y + SHOT_FOOT);
+      if (landed != null) {
+        shot.y = landed - SHOT_FOOT;
+        shot.vy = 0;
+        shot.airTime = 0;
+      } else {
+        shot.airTime = (shot.airTime || 0) + 1;
+        spendsLife = false;
+      }
+    } else {
+      shot.y += shot.vy;
+      shot.vy += 0.065;
+    }
+    if (shot.y > 236 || shot.airTime > 50) continue;
 
     // 检查 FC 隐藏连续射击彩蛋点
     if (floorDef.hidden && !s.hiddenRevealed) {
@@ -192,7 +252,8 @@ export function updateShots(s, floorDef, onHitBoss) {
       consumed = onHitBoss(shot);
     }
 
-    if (!consumed) keep.push(shot);
+    if (spendsLife) shot.life--;
+    if (!consumed && shot.life > 0) keep.push(shot);
   }
   s.shots = keep;
 }
