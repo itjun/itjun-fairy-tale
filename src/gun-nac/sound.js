@@ -1,5 +1,6 @@
 // 本地 Web Audio 多轨芯片音乐与打击音效合成。
-// 第 0～8 区与首领战各自拥有独立的调式、速度、配器、64 步旋律、贝斯线与鼓组；暂停时立即静音。
+// 第 0～9 区与首领战各自拥有独立的调式、速度、配器、64 步旋律、贝斯线与鼓组；暂停时立即静音。
+// STAGE_THEMES 里各曲目的区名注释是旧九区时的出处；现在由 AREA_THEMES 按新十区重新分配。
 
 const _ = null;
 const H = '=';
@@ -223,6 +224,26 @@ export const STAGE_THEMES = [
     drums: 'K h S h K K S S K h S K K S S S',
   },
 ];
+
+// 十个区的配乐：沿用九首原曲，南海用东海海风曲升调改编（方波领奏、密鼓点）。
+const SOUTH_SEA_TIDE = {
+  ...STAGE_THEMES[3],
+  id: 'south-sea-tide',
+  root: STAGE_THEMES[3].root * 2 ** (3 / 12),
+  leadWave: 'square',
+  leadVol: 0.05,
+  steps: [8, 8],
+  // 旋律错开两个小节并升一个全音，低音线错开两个小节，与东海曲目分开。
+  melody: [...STAGE_THEMES[3].melody.slice(32), ...STAGE_THEMES[3].melody.slice(0, 32)].map((n) =>
+    typeof n === 'number' ? n + 2 : n,
+  ),
+  bass: [...STAGE_THEMES[3].bass.slice(32), ...STAGE_THEMES[3].bass.slice(0, 32)],
+  drums: 'K h S h K h S K K h S h K S S h',
+};
+// 0 北疆长城进行曲、1 西域火焰脉冲、2 黄河摇摆、3 长江木笛、4 雪域破风、5 东海海风、6 南海潮汐、7 深海回旋、8 天宫空灵、9 月面决战。
+export const AREA_THEMES = [1, 2, 5, 4, 7, 3, 'south', 6, 0, 8].map((i) =>
+  i === 'south' ? SOUTH_SEA_TIDE : STAGE_THEMES[i],
+);
 
 export const BOSS_THEME = {
   id: 'boss-alert',
@@ -459,7 +480,7 @@ export class FlightSound {
     if (!this.enabled) return;
     if (this.previewTimer) this.stopPreview();
     for (const id of new Set(s.sounds)) this.effect(id);
-    const theme = s.boss ? BOSS_THEME : STAGE_THEMES[s.area] || STAGE_THEMES[1];
+    const theme = s.boss ? BOSS_THEME : AREA_THEMES[s.area] || AREA_THEMES[0];
     const key = theme.id;
     if (key !== this.trackKey) {
       this.trackKey = key;
@@ -478,8 +499,8 @@ export class FlightSound {
     this.stopPreview();
     this.wake();
     if (!this.enabled) return;
-    if (code >= 0 && code <= 9) {
-      const theme = code === 9 ? BOSS_THEME : STAGE_THEMES[code];
+    if (code >= 0 && code <= 10) {
+      const theme = code === 10 ? BOSS_THEME : AREA_THEMES[code];
       let step = 0;
       const run = () => {
         if (!this.enabled || step >= 32) {
@@ -493,7 +514,7 @@ export class FlightSound {
       };
       run();
     } else {
-      this.effect('shot' + (1 + ((code - 10) % 5)));
+      this.effect('shot' + (1 + ((code - 11) % 5)));
     }
   }
   stopPreview() {

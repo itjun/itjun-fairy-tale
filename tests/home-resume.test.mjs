@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeAdventure } from '../src/game/save.js';
 import {
+  isStandaloneInProgress,
   rememberResume,
   pickResume,
   readHomeResume,
@@ -54,7 +55,7 @@ test('还没记下时，不因为跳台存档还在就跳过唯一的怀旧游�
 test('冒险岛和空军基地都有存档、又分不清时，先打开地图并落在冒险岛', () => {
   const storage = memoryStorage();
   storage.setItem(ISLAND_KEY, JSON.stringify({ phase: 'play' }));
-  storage.setItem(FLIGHT_KEY, JSON.stringify({ phase: 'shop' }));
+  storage.setItem(FLIGHT_KEY, JSON.stringify({ version: 2, phase: 'shop' }));
   const resume = readHomeResume(storage);
   assert.equal(resume.game, 'choose');
   assert.equal(resumeLabel(resume), '继续冒险');
@@ -70,11 +71,11 @@ test('跳台存档还在时，继续冒险岛或空军基地', () => {
   assert.equal(resumeLabel(readHomeResume(storage)), '继续冒险岛');
 
   rememberResume('gun-nac', storage);
-  storage.setItem(FLIGHT_KEY, JSON.stringify({ phase: 'flight' }));
+  storage.setItem(FLIGHT_KEY, JSON.stringify({ version: 2, phase: 'flight' }));
   assert.equal(readHomeResume(storage).game, 'gun-nac');
   assert.equal(resumeLandmark(readHomeResume(storage), storage), 'airbase');
 
-  storage.setItem(FLIGHT_KEY, JSON.stringify({ phase: 'ending' }));
+  storage.setItem(FLIGHT_KEY, JSON.stringify({ version: 2, phase: 'ending' }));
   rememberResume('platform', storage);
   assert.equal(readHomeResume(storage).game, 'platform');
   assert.equal(resumeLabel(readHomeResume(storage)), '继续冒险');
@@ -82,8 +83,10 @@ test('跳台存档还在时，继续冒险岛或空军基地', () => {
 
 test('打完的结局不算可继续，只剩高塔时继续高塔', () => {
   const storage = memoryStorage();
-  storage.setItem(ISLAND_KEY, JSON.stringify({ phase: 'ending' }));
+  storage.setItem(ISLAND_KEY, JSON.stringify({ version: 2, phase: 'ending' }));
   storage.setItem(SNOW_KEY, JSON.stringify({ phase: 'play' }));
+  storage.setItem(FLIGHT_KEY, JSON.stringify({ version: 1, phase: 'flight' }));
+  assert.equal(isStandaloneInProgress('gun-nac', storage), false, '九区旧存档不算可继续');
   storage.setItem(FLIGHT_KEY, '{');
   const resume = readHomeResume(storage);
   assert.equal(resume.game, 'snow-sisters');

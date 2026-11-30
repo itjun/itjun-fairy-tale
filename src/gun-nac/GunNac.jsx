@@ -3,7 +3,7 @@ import { Pause, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
 import { registerGamepadPlayer, navigate, vibrateGamepad } from '../input/gamepad.js';
 import { useGamepad } from '../input/GamepadSupport.jsx';
 import { PadHint, PadKey } from '../input/PadKey.jsx';
-import { AREA_NAMES, BOSS, GUN_NAMES } from './stages.js';
+import { AREA_NAMES, BOSS, GUN_NAMES, LAST_AREA, SEGMENTS } from './stages.js';
 import {
   SAVE_KEY,
   RECORD_KEY,
@@ -145,6 +145,7 @@ function RailRight({ state, isGamepad, onPause }) {
       <span className="gn-hud-area">
         第 {state.area} 区
         <small>{AREA_NAMES[state.area]}</small>
+        <small>{SEGMENTS[state.area][state.seg || 0]?.name}</small>
       </span>
       <span className="gn-rail-loadout">
         <span>
@@ -308,7 +309,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
     [ricochet, setRicochet] = useState(false);
   // 画质默认「最高」，只在手动切换时改变；存在本机，不会自动降档。
   const [quality, setQualityState] = useState(readQuality);
-  const [parcel, setParcel] = useState(() => Math.min(8, (saved?.area ?? 0) + 1)),
+  const [parcel, setParcel] = useState(() => Math.min(LAST_AREA, (saved?.area ?? 0) + 1)),
     [shopNotice, setShopNotice] = useState('');
   const recordRef = useRef(record),
     press = useRef(new Set()),
@@ -461,10 +462,14 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
       lastBossKey = '';
     setReady(false);
     setLoadError('');
-    createFlightView(host.current, (w) => {
-      viewWidth.current = w;
-      if (flight.current) setFlightWidth(flight.current, w);
-    })
+    createFlightView(
+      host.current,
+      (w) => {
+        viewWidth.current = w;
+        if (flight.current) setFlightWidth(flight.current, w);
+      },
+      { area: flight.current?.area, seg: flight.current?.seg },
+    )
       .then((v) => {
         if (dead) {
           v.dispose();
@@ -520,7 +525,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
               vibrateGamepad('hit');
             }
             if (g.phase !== 'flight') {
-              setParcel(Math.min(8, g.area + 1));
+              setParcel(Math.min(LAST_AREA, g.area + 1));
               setShopNotice('');
               show(g.phase);
               persist();
@@ -721,7 +726,13 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
                 {s.banner > 0 && (
                   <div className="gn-banner">
                     {AREA_NAMES[s.area]}
-                    <small>第 {s.area} 区</small>
+                    <small>第 {s.area} 区　{SEGMENTS[s.area][0].name}</small>
+                  </div>
+                )}
+                {s.banner === 0 && s.segBanner > 0 && SEGMENTS[s.area][s.seg] && (
+                  <div className="gn-banner gn-banner-seg" key={s.area + ':' + s.seg}>
+                    {SEGMENTS[s.area][s.seg].name}
+                    <small>{SEGMENTS[s.area][s.seg].note}</small>
                   </div>
                 )}
                 <div className="gn-touch-buttons">
@@ -825,7 +836,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
                         audio.current?.previewTest(n);
                       }}
                     >
-                      {Array.from({ length: 16 }, (_, i) => (
+                      {Array.from({ length: 17 }, (_, i) => (
                         <option key={i} value={i}>
                           {String(i).padStart(2, '0')}
                         </option>
@@ -864,7 +875,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
               <>
                 <h2>飞行暂停</h2>
                 <p>
-                  第 {s.area} 区　{AREA_NAMES[s.area]}
+                  第 {s.area} 区　{AREA_NAMES[s.area]}　{SEGMENTS[s.area][s.seg || 0]?.name}
                 </p>
                 <p className="gn-playtime">本局已玩 {formatPlaytime(frameSeconds(s.frame))}</p>
                 <button data-gn-first data-gamepad-resume data-gamepad-back onClick={resume}>
@@ -900,7 +911,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
                     连射 {s.ship.turbo}/5 <small>¥6</small>
                   </button>
                 </div>
-                {s.area < 8 && (
+                {s.area < LAST_AREA && (
                   <div className="gn-parcel">
                     <label>
                       预送到
@@ -926,7 +937,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
                     </button>
                   </div>
                 )}
-                {s.area === 7 && <p>终关补给：每攒够 ¥10 自动换一枚炸弹。</p>}
+                {s.area === LAST_AREA - 1 && <p>终关补给：每攒够 ¥10 自动换一枚炸弹。</p>}
                 <span role="status" className="gn-shop-notice">
                   {shopNotice || '当前武器　' + GUN_NAMES[s.ship.gun - 1] + '　Lv.' + s.ship.power}
                 </span>
@@ -954,7 +965,7 @@ export default function GunNac({ onExit, isSound, onSound, isResuming = false })
               <>
                 <EndingWingedCraft />
                 <h2>山河无恙，保家卫国</h2>
-                <p>九区通关　得分 {s.score}</p>
+                <p>十区通关　得分 {s.score}</p>
                 <button data-gn-first onClick={() => show('title')}>
                   {padBadge('A')}
                   回机库

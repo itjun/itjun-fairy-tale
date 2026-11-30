@@ -53,7 +53,7 @@ export function updateBoss(s) {
   b.age++;
   b.flash = Math.max(0, (b.flash || 0) - 1);
   if (b.age <= 72) {
-    const stop = kind === 'rabbit' ? 97 : kind === 'clay' && s.area === 0 ? 179 : 47;
+    const stop = kind === 'rabbit' ? 97 : 47;
     b.y = -26 + ((stop + 26) * b.age) / 72;
     return;
   }
@@ -108,7 +108,7 @@ export function updateBoss(s) {
       b.open = cycle >= 85;
       if (cycle === 1) b.anchor = left + 40 + random(s) * (width - 80);
       if (!b.open) b.x += clamp(b.anchor - b.x, -1.4, 1.4);
-      b.y = s.area === 0 ? 179 : 75 + Math.sin(t * 0.014) * 19;
+      b.y = 75 + Math.sin(t * 0.014) * 19;
       if (cycle === 96) {
         s.hazards.push({ kind: 'pillar', x: b.x, y: b.y, age: 0, life: 16 });
         aimed(3, 0.3, 1.25);

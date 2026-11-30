@@ -8,7 +8,7 @@
   width: 100%;
   max-width: none;
   overflow: hidden;
-  background: #111930 url('/gun-nac/field-0.webp') center / cover;
+  background: #111930 url('/gun-nac/seg-0a.webp') center / cover;
   color: #fff4da;
 }
 .gn-screen {
@@ -517,6 +517,30 @@ body:has(.gn-page) .gamepad-guide {
 .gn-banner small {
   display: block;
   font-size: 0.43em;
+}
+.gn-banner-seg {
+  inset: 14% 0 auto;
+  font-size: clamp(18px, 3.6cqw, 44px);
+  animation: gn-seg-toast 2.5s ease-out both;
+}
+@keyframes gn-seg-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  12%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gn-banner-seg {
+    animation: none;
+  }
 }
 .gn-opening-tip {
   position: absolute;

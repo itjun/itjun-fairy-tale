@@ -30,7 +30,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "g2L": {
-    "x": 668,
+    "x": 372,
     "y": 1204,
     "w": 286,
     "h": 286,
@@ -39,7 +39,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "g2LB": {
-    "x": 962,
+    "x": 666,
     "y": 1204,
     "w": 286,
     "h": 286,
@@ -75,7 +75,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "g3b2": {
-    "x": 1426,
+    "x": 1130,
     "y": 1204,
     "w": 288,
     "h": 272,
@@ -84,7 +84,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "g3b3": {
-    "x": 1722,
+    "x": 1426,
     "y": 1204,
     "w": 288,
     "h": 272,
@@ -129,8 +129,8 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "g3o2": {
-    "x": 76,
-    "y": 1500,
+    "x": 1722,
+    "y": 1204,
     "w": 288,
     "h": 272,
     "srcW": 16,
@@ -138,7 +138,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "g3o3": {
-    "x": 372,
+    "x": 76,
     "y": 1500,
     "w": 288,
     "h": 272,
@@ -165,7 +165,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "g4c": {
-    "x": 668,
+    "x": 372,
     "y": 1500,
     "w": 285,
     "h": 270,
@@ -174,7 +174,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "g4s": {
-    "x": 961,
+    "x": 665,
     "y": 1500,
     "w": 288,
     "h": 252,
@@ -218,15 +218,6 @@ export const WEAPON_SPRITES = {
     "srcH": 16,
     "pad": 1
   },
-  "bF": {
-    "x": 564,
-    "y": 612,
-    "w": 288,
-    "h": 288,
-    "srcW": 16,
-    "srcH": 16,
-    "pad": 1
-  },
   "bB": {
     "x": 8,
     "y": 8,
@@ -237,7 +228,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "bT0": {
-    "x": 860,
+    "x": 564,
     "y": 612,
     "w": 288,
     "h": 288,
@@ -246,7 +237,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "bT1": {
-    "x": 1156,
+    "x": 860,
     "y": 612,
     "w": 288,
     "h": 288,
@@ -255,7 +246,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "bWl": {
-    "x": 1256,
+    "x": 960,
     "y": 1204,
     "w": 162,
     "h": 279,
@@ -264,7 +255,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "bWs": {
-    "x": 1452,
+    "x": 1156,
     "y": 612,
     "w": 160,
     "h": 288,
@@ -273,7 +264,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "i1": {
-    "x": 1620,
+    "x": 1324,
     "y": 612,
     "w": 288,
     "h": 288,
@@ -282,8 +273,8 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "i2": {
-    "x": 76,
-    "y": 908,
+    "x": 1620,
+    "y": 612,
     "w": 288,
     "h": 288,
     "srcW": 16,
@@ -291,7 +282,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "i3": {
-    "x": 372,
+    "x": 76,
     "y": 908,
     "w": 288,
     "h": 288,
@@ -300,7 +291,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "i4": {
-    "x": 668,
+    "x": 372,
     "y": 908,
     "w": 288,
     "h": 288,
@@ -309,7 +300,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "i5": {
-    "x": 964,
+    "x": 668,
     "y": 908,
     "w": 288,
     "h": 288,
@@ -318,7 +309,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "iF": {
-    "x": 1260,
+    "x": 964,
     "y": 908,
     "w": 288,
     "h": 288,
@@ -327,7 +318,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "iB": {
-    "x": 1556,
+    "x": 1260,
     "y": 908,
     "w": 288,
     "h": 288,
@@ -336,8 +327,8 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "iT": {
-    "x": 76,
-    "y": 1204,
+    "x": 1556,
+    "y": 908,
     "w": 288,
     "h": 288,
     "srcW": 14,
@@ -345,7 +336,7 @@ export const WEAPON_SPRITES = {
     "pad": 1
   },
   "iW": {
-    "x": 372,
+    "x": 76,
     "y": 1204,
     "w": 288,
     "h": 288,

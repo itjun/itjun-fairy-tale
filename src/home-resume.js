@@ -34,6 +34,8 @@ export function isStandaloneInProgress(game, storage = localStorage) {
   if (!key) return false;
   try {
     const saved = JSON.parse(storage.getItem(key));
+    // 中国战机改十区后，版本 1 的旧存档已废弃，不再算作可继续的一局。
+    if (game === 'gun-nac' && saved?.version !== 2) return false;
     return !!saved && saved.phase !== 'ending';
   } catch {
     return false;

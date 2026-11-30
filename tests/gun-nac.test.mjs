@@ -10,10 +10,21 @@ import {
   nextSpeed,
   setFlightWidth,
 } from '../src/gun-nac/flight.js';
-import { AREA_NAMES, BOSS, ROUTES, playBounds, spawnFoe } from '../src/gun-nac/stages.js';
+import {
+  AREA_NAMES,
+  BOSS,
+  LAST_AREA,
+  ROUTES,
+  SEGMENTS,
+  SEGMENT_STARTS,
+  playBounds,
+  segmentAt,
+  spawnFoe,
+} from '../src/gun-nac/stages.js';
 import { bomb, bombGeometry, bombTouches, collect, shoot, supply } from '../src/gun-nac/arsenal.js';
+import { lightningBolts } from '../src/gun-nac/lightning.js';
 import { enterBoss, bossTargets, hitBoss, updateBoss } from '../src/gun-nac/bosses.js';
-import { STAGE_THEMES, BOSS_THEME } from '../src/gun-nac/sound.js';
+import { AREA_THEMES, STAGE_THEMES, BOSS_THEME } from '../src/gun-nac/sound.js';
 import { BASE_SHIP_SIZE, WINGED_SHIP_WIDTH, WINGED_SHIP_HEIGHT } from '../src/gun-nac/ship-art.js';
 import { crescentDrawSize } from '../src/gun-nac/crescent.js';
 import { makePilot } from '../scripts/helpers/gun-nac-pilot.mjs';
@@ -117,8 +128,8 @@ test('五种武器、机翼与四档机速通过实际拾取与开火生效', ()
   assert.equal(s.ship.power, 6);
   s.shots = [];
   shoot(s);
-  assert.equal(s.shots.length, 1);
-  assert.ok(s.shots[0].r > 7);
+  assert.equal(s.shots.length, 6);
+  assert.ok(s.shots.every((b) => b.gun === 2 && b.damage > 10 && b.blast > 20));
   collect(s, { kind: 'gun4' });
   s.shots = [];
   shoot(s);
@@ -151,6 +162,21 @@ test('五种武器、机翼与四档机速通过实际拾取与开火生效', ()
     assert.equal(s.bombs[0].kind, t);
     assert.ok(s.ship.stock < 11);
   }
+});
+test('2 号霹雳导弹一次打出多枚，并转向侧面的敌机', () => {
+  const s = newFlight();
+  s.wait = 400;
+  s.ship.gun = 2;
+  s.ship.power = 1;
+  s.shots = [];
+  shoot(s);
+  assert.equal(s.shots.length, 2);
+  assert.ok(s.shots.every((b) => b.damage >= 7 && b.blast >= 24));
+  const foe = spawnFoe(s, 'scout', 36, 150);
+  for (let i = 0; i < 10; i++) tick(s, { autoFire: false });
+  const live = s.shots.filter((b) => b.gun === 2 && !b.dead);
+  assert.ok(live.length >= 1);
+  assert.ok(live.every((b) => b.lock === 'e' + foe.id && b.vx < -0.2));
 });
 test('击落、续关、商店和预送炸弹各结算一次', () => {
   const s = newFlight({ area: 1 });
@@ -253,7 +279,7 @@ test('兔眼独立，海底、沙下与陶偶行走期间不受枪击', () => {
     }
   }
 });
-test('正常输入从 0 号开场区起飞，经一区连续打过八区与结局', () => {
+test('正常输入从 0 号开场区起飞，连续打过十区与结局', () => {
   const s = newFlight({ area: 0, seed: 0x16f00d }),
     pilot = makePilot(),
     seen = new Map(),
@@ -263,7 +289,7 @@ test('正常输入从 0 号开场区起飞，经一区连续打过八区与结�
     start = s.frame,
     midSave = false,
     tries = 0;
-  while (s.phase !== 'ending' && s.frame < 390000) {
+  while (s.phase !== 'ending' && s.frame < 560000) {
     if (s.phase === 'over') {
       assert.ok(++tries < 6, '飞手多次坠毁 ' + s.area);
       continueFlight(s);
@@ -298,12 +324,12 @@ test('正常输入从 0 号开场区起飞，经一区连续打过八区与结�
     JSON.stringify({ area: s.area, frame: s.frame, boss: s.boss, ship: s.ship }),
   );
   assert.ok(midSave);
-  for (let i = 0; i < 9; i++)
+  for (let i = 0; i <= LAST_AREA; i++)
     assert.deepEqual(
       [...seen.get(i)],
       ROUTES[i].filter((e) => e.boss).map((e) => e.boss),
     );
-  assert.equal(seen.get(7).size, 1);
+  assert.equal(s.area, LAST_AREA);
   assert.ok(Object.keys(BOSS).length >= 15);
   console.log('全程实飞各区秒数', JSON.stringify(times), '续关', tries);
 });
@@ -334,7 +360,7 @@ test('汉化版首段固定输入保留四档位移、子弹与补给时序', ()
   }
   assert.equal(firstEnemy, 108);
   // 开局不再白送武器。第一件补给是钱袋，来自中段运输机。
-  assert.equal(firstItem, 768);
+  assert.equal(firstItem, 741);
   assert.equal(firstKind, 'money');
   enterBoss(s, 'rabbit');
   for (let f = 0; f < 72; f++) updateBoss(s);
@@ -346,7 +372,7 @@ test('汉化版首段固定输入保留四档位移、子弹与补给时序', ()
   assert.equal(open, 68);
 });
 test('击破场景物件、折向光束和落底泡弹各自触发', () => {
-  const s = newFlight({ area: 8 });
+  const s = newFlight({ area: LAST_AREA });
   s.wait = 10000;
   s.ship.inv = 999;
   s.hostile.push({
@@ -376,22 +402,22 @@ test('击破场景物件、折向光束和落底泡弹各自触发', () => {
   assert.equal(tile.hp, 0);
 });
 test('商店可寄下一关，终关换弹和封顶余额可跨保存恢复', () => {
-  const s = newFlight({ area: 7 });
+  const s = newFlight({ area: LAST_AREA - 1 });
   s.phase = 'shop';
   s.ship.cash = 53;
   s.ship.stock = 15;
-  assert.ok(shopBuy(s, 'parcel', 8));
+  assert.ok(shopBuy(s, 'parcel', LAST_AREA));
   const restored = decodeFlight(JSON.stringify(s));
   assert.ok(depart(restored));
-  assert.equal(restored.area, 8);
+  assert.equal(restored.area, LAST_AREA);
   assert.equal(restored.ship.stock, 20);
   assert.equal(restored.ship.cash, 9);
-  assert.equal(restored.orders[8], 0);
+  assert.equal(restored.orders[LAST_AREA], 0);
   assert.ok(!depart(restored));
   assert.equal(decodeFlight(JSON.stringify({ ...restored, ship: { ...restored.ship, gun: 7 } })), null);
 });
 test('战场固定 4∶3，开局不再白送五种武器', () => {
-  for (let area = 0; area <= 8; area++) {
+  for (let area = 0; area <= LAST_AREA; area++) {
     assert.notEqual(ROUTES[area][0].wave, 'I', `第 ${area} 区不应再以五武器编队起手`);
     const s = newFlight({ area, width: 426 });
     assert.equal(s.width, 256);
@@ -462,13 +488,14 @@ test('小飞机、小月牙不劈弹，掉落以钱和芯片为主', () => {
   assert.ok(supKinds.filter((k) => k === 'money').length > supKinds.filter((k) => k === 'wing').length);
 });
 
-test('第 0～8 区与首领战各自拥有独立的背景音乐编曲，八关旋律与配器互不重复', () => {
+test('第 0～9 区与首领战各自拥有独立的背景音乐编曲，八关旋律与配器互不重复', () => {
   assert.equal(STAGE_THEMES.length, 9);
   const ids = new Set();
   const melodies = new Set();
   const basses = new Set();
-  for (let area = 0; area <= 8; area++) {
-    const t = STAGE_THEMES[area];
+  assert.equal(AREA_THEMES.length, 10);
+  for (let area = 0; area <= 9; area++) {
+    const t = AREA_THEMES[area];
     assert.ok(t.id && t.root > 100);
     assert.equal(t.melody.length, 64, `第 ${area} 区拥有完整 64 步主旋律`);
     assert.equal(t.bass.length, 64, `第 ${area} 区拥有完整 64 步低音线`);
@@ -476,18 +503,88 @@ test('第 0～8 区与首领战各自拥有独立的背景音乐编曲，八关�
     melodies.add(JSON.stringify(t.melody));
     basses.add(JSON.stringify(t.bass));
   }
-  assert.equal(ids.size, 9);
-  assert.equal(melodies.size, 9);
-  assert.equal(basses.size, 9);
+  assert.equal(ids.size, 10);
+  assert.equal(melodies.size, 10);
+  assert.equal(basses.size, 10);
   assert.equal(BOSS_THEME.melody.length, 64);
   assert.ok(!ids.has(BOSS_THEME.id));
 });
-test('F 火环 1 级很快张成大圈，圈内都算受烧，圈外不算', () => {
-  const grown = bombGeometry({ kind: 'F', power: 1, age: 40, x: 100, y: 160 }, { x: 100, y: 160 });
-  assert.ok(grown.ring >= 70 && grown.ring <= 74, grown.ring);
-  assert.equal(grown.x, 100);
-  assert.equal(bombTouches({ kind: 'F', power: 1 }, grown, 100, 160 - grown.ring * 0.5, 2), true);
-  assert.equal(bombTouches({ kind: 'F', power: 1 }, grown, 100, 160 - grown.ring - 20, 2), false);
+test('F 雷达：四道水波纹先后从机身扫出，圈内敌弹被清除，圈外不算', () => {
+  const b = { kind: 'F', power: 1, age: 30, x: 100, y: 160 };
+  const g = bombGeometry(b, { x: 100, y: 160 });
+  assert.equal(g.waves.length, 2, '第 30 步应有两道波');
+  assert.ok(g.ring > 120 && g.ring < 140, g.ring);
+  assert.equal(bombTouches(b, g, 100, 160 - g.ring * 0.5, 2), true);
+  assert.equal(bombTouches(b, g, 100, 160 - g.ring - 20, 2), false);
+  assert.equal(bombGeometry({ ...b, age: 1 }, { x: 100, y: 160 }).waves.length, 1);
+  assert.equal(bombGeometry({ ...b, age: 50 }, { x: 100, y: 160 }).waves.length, 3);
+});
+test('T 雷电：整屏无死角，任何位置的敌弹都会被清掉，强度越高折线越多、判定越宽', () => {
+  for (let power = 1; power <= 4; power++)
+    for (const age of [0, 10, 60, 110, 121]) {
+      const b = { kind: 'T', power, age, x: 0, y: 0 };
+      const g = bombGeometry(b, { x: 40, y: 200 });
+      assert.equal(g.strands.length, 4 + power, `Lv.${power} 折线数`);
+      let missed = 0;
+      for (let x = 0; x <= 256; x += 4)
+        for (let y = -4; y <= 244; y += 4) if (!bombTouches(b, g, x, y, 0)) missed++;
+      assert.equal(missed, 0, `Lv.${power} age ${age} 漏掉 ${missed} 个点`);
+    }
+  assert.ok(bombGeometry({ kind: 'T', power: 4, age: 10 }, { x: 0 }).width > bombGeometry({ kind: 'T', power: 1, age: 10 }, { x: 0 }).width);
+});
+test('T 雷电形态：折裂主干加分叉，开头自上而下劈落，隔几步换形，同一步形状固定，且都落在判定带内', () => {
+  const at = (power, age) => {
+    const g = bombGeometry({ kind: 'T', power, age }, { x: 128 });
+    return { g, ...lightningBolts(g, age, 122) };
+  };
+  for (const power of [1, 4]) {
+    let branches = 0;
+    for (let age = 0; age <= 121; age += 7) {
+      const { g, bolts } = at(power, age);
+      assert.equal(bolts.length, g.strands.length);
+      bolts.forEach(({ main, branches: bs }, i) => {
+        const cx = g.strands[i].points[0][0];
+        branches += bs.length;
+        for (const pts of [main, ...bs.map((b) => b.points)])
+          for (const [x] of pts) assert.ok(Math.abs(x - cx) <= g.width + 1e-6, `Lv.${power} age ${age} 越出判定带`);
+      });
+    }
+    assert.ok(branches > 0, `Lv.${power} 应有分叉`);
+  }
+  // 劈落：第 1 步只到屏幕上部，第 8 步已到屏底。
+  const early = at(1, 1).bolts[0].main;
+  const late = at(1, 8).bolts[0].main;
+  assert.ok(early.at(-1)[1] < 120, '开头只劈到上半屏');
+  assert.ok(late.at(-1)[1] >= 247 - 1e-6 && late[0][1] === -12, '之后从屏顶一路到屏底');
+  assert.ok(late.length >= 33, '主干足够细碎');
+  // 同一步结果固定，换形周期内不变，周期之间会变。
+  assert.deepEqual(at(2, 30).bolts, at(2, 30).bolts);
+  assert.deepEqual(at(2, 30).bolts, at(2, 31).bolts);
+  assert.notDeepEqual(at(2, 30).bolts, at(2, 34).bolts);
+  // 亮度：开头与回击时猛亮，结尾渐隐。
+  assert.equal(at(1, 2).flash, 1);
+  assert.ok(at(1, 121).bright < at(1, 60).bright);
+});
+test('F 雷达：波前扫过时敌人受重伤，扫不到的远处敌人不受伤，弹幕被清空', () => {
+  const s = newFlight({ area: 0, seed: 7 });
+  s.phase = 'flight';
+  s.enemies = [];
+  s.hostile = [];
+  s.hazards = [];
+  s.ship.stock = 5;
+  s.ship.bomb = 'F';
+  s.bombs.push({ kind: 'F', power: 1, age: 0, x: s.ship.x, y: s.ship.y, life: 148 });
+  const near = spawnFoe(s, 'scout', 128, 100, 'ground', 1, 0);
+  near.age = 5;
+  near.hp = 999;
+  const hp0 = near.hp;
+  s.enemies.push(near);
+  s.hostile.push({ kind: 'round', x: 128, y: 120, vx: 0, vy: 0, r: 2, life: 999, age: 0 });
+  for (let i = 0; i < 60; i++) tick(s, {});
+  assert.ok(near.hp < hp0 - 10, `敌人应被波前打中: ${near.hp}`);
+  assert.equal(s.hostile.filter((h) => h.kind === 'round' && !h.dead).length, 0, '圈内敌弹应被清除');
+  for (let i = 0; i < 100; i++) tick(s, {});
+  assert.equal(s.bombs.length, 0, '雷达放完自己消失');
 });
 
 const GUN_NAC_ART = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'gun-nac');
@@ -498,7 +595,7 @@ test('高清图集：精灵每格 1024，背景 2560×1920，与源图格数一�
     'weapons.webp': [2048, 1780],
     'hangar.webp': [2560, 1920],
   };
-  for (let i = 0; i < 9; i++) expected[`field-${i}.webp`] = [2560, 1920];
+  for (const list of SEGMENTS) for (const seg of list) expected[`seg-${seg.id}.webp`] = [2560, 1920];
   for (const [file, [width, height]] of Object.entries(expected)) {
     const meta = await sharp(join(GUN_NAC_ART, file)).metadata();
     assert.deepEqual([meta.width, meta.height], [width, height], file);
@@ -506,9 +603,10 @@ test('高清图集：精灵每格 1024，背景 2560×1920，与源图格数一�
   assert.equal(SHIP_CANVAS_SIZE, 512);
 });
 
+const ALL_SEGMENTS = SEGMENTS.flat();
 test('滚动背景上下边缘无缝衔接，不含硬切割接缝', async () => {
-  for (let i = 0; i < 9; i++) {
-    const file = `field-${i}.webp`;
+  for (const { id } of ALL_SEGMENTS) {
+    const file = `seg-${id}.webp`;
     const { data, info } = await sharp(join(GUN_NAC_ART, file))
       .removeAlpha()
       .raw()
@@ -529,6 +627,58 @@ test('滚动背景上下边缘无缝衔接，不含硬切割接缝', async () =>
   }
 });
 
+test('十区 37 段背景不与浅蓝白小飞机撞色，且每段都有素材和地名', async () => {
+  assert.equal(SEGMENTS.length, AREA_NAMES.length);
+  assert.equal(ALL_SEGMENTS.length, 37);
+  for (const { id, name, note } of ALL_SEGMENTS) {
+    assert.ok(name && note, `${id} 缺地名`);
+    const { data } = await sharp(join(GUN_NAC_ART, `seg-${id}.webp`))
+      .resize(320, 240)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    let near = 0;
+    for (let i = 0; i < data.length; i += 3) {
+      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+      if (r > 150 && g > 180 && b > 200 && b >= r) near++;
+    }
+    assert.ok(near / (data.length / 3) < 0.03, `${id} 浅蓝白像素过多，会遮住小飞机`);
+  }
+});
+
+test('地貌段按路线条目平均切分，新段进入时给出地名提示', () => {
+  for (let area = 0; area <= LAST_AREA; area++) {
+    const starts = SEGMENT_STARTS[area];
+    assert.equal(starts[0], 0);
+    assert.ok(starts.every((n, k) => k === 0 || n > starts[k - 1]), `第 ${area} 区段落起点递增`);
+    assert.equal(segmentAt(area, 0), 0);
+    assert.equal(segmentAt(area, ROUTES[area].length + 1), SEGMENTS[area].length - 1);
+  }
+  const s = newFlight({ area: 1, seed: 5 });
+  let toasts = 0;
+  for (let i = 0; i < 60 * 600 && s.phase === 'flight'; i++) {
+    if (s.boss) s.boss.hp = 0;
+    const before = s.seg;
+    tick(s, {});
+    s.ship.inv = 999;
+    if (s.seg !== before) {
+      toasts++;
+      assert.equal(s.segBanner, 150);
+    }
+  }
+  assert.equal(toasts, SEGMENTS[1].length - 1, '西域区应依次进入其余三段');
+});
+
+test('九区旧存档（版本 1）直接丢弃，不迁移；十区新存档往返无损', () => {
+  const old = newFlight({ area: 4, seed: 77 });
+  old.version = 1;
+  assert.equal(decodeFlight(JSON.stringify(old)), null);
+  const fresh = newFlight({ area: 4, seed: 77 });
+  const back = decodeFlight(JSON.stringify(fresh));
+  assert.equal(back.version, 2);
+  assert.equal(back.area, 4);
+  assert.equal(decodeFlight(JSON.stringify({ ...fresh, area: 10 })), null);
+});
 test('画质默认最高，手动切到标准写入本机存储，存储不可用时不报错', () => {
   const store = new Map();
   globalThis.localStorage = {
@@ -589,7 +739,8 @@ test('画面插值：按时间比例取位置，渲染后还原，瞬移与换�
 test('新局默认从 0 号区起飞，不再需要声音测试解锁', () => {
   const s = newFlight();
   assert.equal(s.area, 0);
-  assert.equal(AREA_NAMES[0], '昆仑雪山');
+  assert.equal(AREA_NAMES[0], '北疆长城·林海雪原');
+  assert.equal(AREA_NAMES.length, 10);
 });
 
 test('原版音效表：每条映射都指向存在的采样，新增击破与首领爆炸事件', async () => {

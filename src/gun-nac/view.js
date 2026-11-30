@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { playBounds } from './stages.js';
+import { SEGMENTS, playBounds } from './stages.js';
 import { bombGeometry } from './arsenal.js';
+import { radarArcs } from './radar.js';
+import { lightningBolts } from './lightning.js';
 import { branchTip, rabbitEye } from './bosses.js';
 import { flareWidth } from './flight.js';
 import {
@@ -9,12 +11,11 @@ import {
   shotArt,
   enemyCrescentArt,
   itemIconArt,
-  fireOrbs,
-  boltChain,
   iceWallArt,
   waterDropArt,
   waterSeedArt,
 } from './weapon-art.js';
+import { MISSILE_COLORS, MISSILE_H, MISSILE_W, paintMissile } from './missile-art.js';
 import {
   SHIP_CANVAS_SIZE,
   BASE_SHIP_WIDTH,
@@ -283,9 +284,69 @@ export async function createFlightView(host, onResize, options = {}) {
     ),
     true,
   );
-  const fields = [];
+  // F 雷达水波纹用的纯色条：奶白描边、青色和奶白填充；T 雷电的淡蓝外层与白色亮芯。
+  for (const [key, color] of [
+    ['radarEdge', '#fff6de'],
+    ['radarCyan', '#38d9ff'],
+    ['radarWhite', '#d9fbff'],
+    ['boltMid', 'rgba(142, 200, 255, 0.9)'],
+    ['boltCore', '#ffffff'],
+  ])
+    material(
+      key,
+      own(
+        textureFrom((g) => {
+          g.fillStyle = color;
+          g.fillRect(0, 0, 8, 8);
+        }, 8),
+      ),
+    );
+  // 霹雳导弹：整枚弹体（含尾焰）一张贴图，朝飞行方向旋转。
+  material('missile', own(textureFrom(paintMissile, 256, 128)));
+  // 地貌段背景按需加载：只常驻当前段、上一段（渐变用）、下一段和下一区首段，避免十区三十多张大图全进显存。
+  const segs = new Map();
+  let disposed = false;
+  function ensureSeg(id) {
+    const known = segs.get(id);
+    if (known) return known;
+    const rec = { state: 'loading', tex: null, mat: null, promise: null };
+    segs.set(id, rec);
+    rec.promise = loader.loadAsync(BASE + 'seg-' + id + '.webp').then(
+      (tex) => {
+        if (disposed || segs.get(id) !== rec) {
+          tex.dispose();
+          return;
+        }
+        own(tex);
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.wrapS = THREE.MirroredRepeatWrapping;
+        rec.tex = tex;
+        rec.mat = material('seg' + id, tex, true);
+        renderer.initTexture?.(tex);
+        rec.state = 'ready';
+      },
+      (error) => {
+        rec.state = 'failed';
+        throw error;
+      },
+    );
+    return rec;
+  }
+  function releaseSegs(keep) {
+    for (const [id, rec] of [...segs]) {
+      if (keep.has(id)) continue;
+      segs.delete(id);
+      if (!rec.tex) continue;
+      rec.tex.dispose();
+      textures.delete(rec.tex);
+      rec.mat.dispose();
+      materials.delete('seg' + id);
+    }
+  }
+  let bg = null;
   let observer;
   function dispose() {
+    disposed = true;
     observer?.disconnect();
     for (const m of materials.values()) m.dispose();
     for (const t of textures) t.dispose();
@@ -295,9 +356,11 @@ export async function createFlightView(host, onResize, options = {}) {
     renderer.forceContextLoss();
   }
   try {
-    const [craft, boss, weapons, ...maps] = await Promise.all([
+    const firstArea = Math.max(0, Math.min(SEGMENTS.length - 1, options.area ?? 0));
+    const firstSeg = SEGMENTS[firstArea][Math.max(0, options.seg ?? 0)] || SEGMENTS[firstArea][0];
+    const [craft, boss, weapons] = await Promise.all([
       ...['craft', 'bosses', 'weapons'].map((n) => loader.loadAsync(BASE + n + '.webp').then(own)),
-      ...Array.from({ length: 9 }, (_, i) => loader.loadAsync(BASE + 'field-' + i + '.webp').then(own)),
+      ensureSeg(firstSeg.id).promise,
     ]);
     tileAtlas('c', craft, 5, 4);
     tileAtlas('b', boss, 4, 4);
@@ -326,12 +389,6 @@ export async function createFlightView(host, onResize, options = {}) {
       }, SHIP_CANVAS_SIZE),
     );
     material('wingHalo', haloTex, true);
-    maps.forEach((tex, i) => {
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.wrapS = THREE.MirroredRepeatWrapping;
-      fields.push(tex);
-      material('field' + i, tex, false);
-    });
   } catch (error) {
     dispose();
     throw error;
@@ -366,13 +423,37 @@ export async function createFlightView(host, onResize, options = {}) {
       camera.right = 128 + w / 2;
       camera.updateProjectionMatrix();
     }
-    // 每个区一张中国山川背景，按战场宽度横向铺满，沿飞行方向无缝滚动。
-    const tex = fields[s.area];
-    tex.offset.y = s.scroll / 240;
+    // 每区由若干地貌段接续：沿飞行方向无缝滚动，切段时在一屏高度内渐变。
     const rep = w / 256;
-    tex.repeat.x = rep;
-    tex.offset.x = (1 - rep) / 2;
-    draw('field' + s.area, 128, 120, w, 240);
+    const segList = SEGMENTS[s.area];
+    const seg = Math.min(s.seg || 0, segList.length - 1);
+    if (!bg || bg.area !== s.area) bg = { area: s.area, seg, from: null, at: 0 };
+    else if (bg.seg !== seg) bg = { area: s.area, seg, from: bg.seg, at: s.scroll };
+    const fade = bg.from === null ? 1 : Math.max(0, Math.min(1, (s.scroll - bg.at) / 240));
+    if (bg.from !== null && (fade >= 1 || s.scroll < bg.at)) bg.from = null;
+    const wanted = new Set([segList[seg].id]);
+    if (bg.from !== null) wanted.add(segList[bg.from].id);
+    if (segList[seg + 1]) wanted.add(segList[seg + 1].id);
+    if (!segList[seg + 1] || s.phase === 'shop')
+      if (SEGMENTS[s.area + 1]) wanted.add(SEGMENTS[s.area + 1][0].id);
+    releaseSegs(wanted);
+    for (const id of wanted) ensureSeg(id).promise?.catch(() => {});
+    const paintSeg = (id, opacity) => {
+      const rec = segs.get(id);
+      if (rec?.state !== 'ready') return false;
+      rec.tex.offset.y = s.scroll / 240;
+      rec.tex.repeat.x = rep;
+      rec.tex.offset.x = (1 - rep) / 2;
+      rec.mat.opacity = opacity;
+      draw('seg' + id, 128, 120, w, 240);
+      return true;
+    };
+    const curId = segList[seg].id;
+    if (bg.from !== null) {
+      const fromId = segList[bg.from].id;
+      const hasFrom = paintSeg(fromId, 1);
+      paintSeg(curId, hasFrom ? fade : 1);
+    } else paintSeg(curId, 1);
     for (const h of s.hazards) {
       if (h.kind === 'flare') {
         if (h.age < 42) draw(symbol('ring', GOLD), h.x + h.sign * 4, h.y, 8 + Math.sin(h.age * 0.3) * 2);
@@ -441,6 +522,12 @@ export async function createFlightView(host, onResize, options = {}) {
       else draw(symbol('badge', '#aceaf1', '★'), i.x, i.y, 12);
     }
     for (const shot of s.shots) {
+      if (shot.gun === 2) {
+        const a = Math.atan2(shot.vy, shot.vx);
+        if (motionOn()) draw(glow(MISSILE_COLORS.flame), shot.x - Math.cos(a) * 11, shot.y - Math.sin(a) * 11, 16, 16);
+        draw('missile', shot.x, shot.y, MISSILE_W, MISSILE_H, a);
+        continue;
+      }
       const art = shotArt(shot);
       const a = art.turn ? Math.atan2(shot.vy, shot.vx) + Math.PI / 2 : 0;
       const color = ['', BLUE, '#ffad22', '#7ad8ff', '#ffad22', '#66ffd9'][shot.gun];
@@ -472,21 +559,55 @@ export async function createFlightView(host, onResize, options = {}) {
     }
     for (const b of s.bombs) {
       const g = bombGeometry(b, p, w);
-      if (b.kind === 'F')
-        for (const orb of fireOrbs(g.x, g.y, g.ring, b.age)) {
-          if (motionOn()) draw(glow('#ff9a3c'), orb.x, orb.y, orb.w * 1.9);
-          draw('w:' + orb.name, orb.x, orb.y, orb.w, orb.h);
-        }
+      if (b.kind === 'F') {
+        // 雷达：机身处一团青光，几道 WiFi 水波纹向四周外扩，波越远越细。
+        if (motionOn()) draw(glow('#4fe3ff'), g.x, g.y, 30 + Math.sin(b.age * 0.5) * 8);
+        for (const wave of g.waves)
+          for (const arc of radarArcs(wave, b.age)) {
+            const steps = 12;
+            // 先描一圈奶白边，再填青色（内弧填奶白），弧线连成一整条，不出现分段的珠子。
+            for (const [key, extra] of [
+              ['radarEdge', 1.7],
+              [arc.inner ? 'radarWhite' : 'radarCyan', 0],
+            ])
+              for (let i = 0; i < steps; i++) {
+                const a0 = arc.from + ((arc.to - arc.from) * i) / steps,
+                  a1 = arc.from + ((arc.to - arc.from) * (i + 1)) / steps;
+                line(
+                  key,
+                  g.x + Math.cos(a0) * arc.r,
+                  g.y + Math.sin(a0) * arc.r,
+                  g.x + Math.cos(a1) * arc.r,
+                  g.y + Math.sin(a1) * arc.r,
+                  arc.width + extra,
+                );
+              }
+          }
+      }
       if (b.kind === 'B') {
         const wall = iceWallArt(g.width * 2.5);
         if (motionOn()) draw(glow('#92e3ff'), g.x, 120, wall.w * 2.6, 240);
         draw('w:' + wall.name, g.x, 120, wall.w, wall.h);
       }
-      if (b.kind === 'T')
-        for (const bolt of boltChain(g.points, g.width, b.age)) {
-          if (motionOn()) draw(glow(GOLD), bolt.x, bolt.y, bolt.w * 1.6);
-          draw('w:' + bolt.name, bolt.x, bolt.y, bolt.w, bolt.h, bolt.turn);
+      if (b.kind === 'T') {
+        // 雷电：折裂的主干加斜向分叉，开头自上而下劈落，之后每几步重新闪一次；
+        // 先画光晕，再画淡蓝外层，最后画白色亮芯，所有交叉处亮芯在最上面。
+        const { bolts, bright, flash } = lightningBolts(g, b.age, b.life);
+        const thick = (0.75 + 0.5 * bright) * (1 + (b.power - 1) * 0.1);
+        if (motionOn()) {
+          if (flash) draw(glow('#d8ecff'), 128, 120, 200 + flash * 300);
+          for (const { main } of bolts)
+            for (let i = 0; i < main.length; i += 2) draw(glow('#7fb2ff'), main[i][0], main[i][1], 16 + 20 * bright);
         }
+        const lines = bolts.flatMap(({ main, branches }) => [{ points: main, k: 1 }, ...branches]);
+        for (const [key, width] of [
+          ['boltMid', 3.6],
+          ['boltCore', 1.5],
+        ])
+          for (const { points, k } of lines)
+            for (let i = 1; i < points.length; i++)
+              line(key, points[i - 1][0], points[i - 1][1], points[i][0], points[i][1], width * thick * k);
+      }
       if (b.kind === 'W' && b.age < 24) {
         const seed = waterSeedArt(b.power);
         for (let j = 0; j < 4; j++) draw('w:' + seed.name, b.x + (j - 1.5) * b.age * 0.74, b.y - b.age * 6, seed.w, seed.h);

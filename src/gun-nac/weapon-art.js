@@ -53,46 +53,6 @@ export function itemIconArt(kind, size = 14) {
   return null;
 }
 
-/** F 火环：一圈圈旋转的火球，外圈顺转、内圈逆转。 */
-export function fireOrbs(x, y, ring, age) {
-  const orbs = [];
-  const layers = [
-    [ring, 1, 9],
-    [ring * 0.6, -1, 8],
-  ];
-  for (const [radius, dir, gap] of layers) {
-    if (radius < 6) continue;
-    const count = Math.max(6, Math.min(40, Math.round((Math.PI * 2 * radius) / gap)));
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + age * 0.045 * dir;
-      orbs.push({ x: x + Math.cos(a) * radius, y: y + Math.sin(a) * radius, ...byWidth('bF', radius === ring ? 15 : 12) });
-    }
-  }
-  return orbs;
-}
-
-/** T 雷电：折线上排一串原版小电弧，沿折线方向转，两帧交替闪。 */
-export function boltChain(points, width, age) {
-  const bolts = [];
-  const size = 9 + width * 1.2;
-  let n = 0;
-  for (let i = 1; i < points.length; i++) {
-    const [x1, y1] = points[i - 1],
-      [x2, y2] = points[i];
-    const dx = x2 - x1,
-      dy = y2 - y1,
-      len = Math.hypot(dx, dy);
-    const steps = Math.max(1, Math.round(len / (size * 0.78)));
-    // 原版电弧斜着画（右上方向），转到线段方向。
-    const turn = Math.atan2(dy, dx) + Math.PI / 4;
-    for (let j = 0; j <= steps; j++, n++) {
-      const name = (n + Math.floor(age / 2)) % 2 ? 'bT1' : 'bT0';
-      bolts.push({ x: x1 + (dx * j) / steps, y: y1 + (dy * j) / steps, turn, ...byWidth(name, size) });
-    }
-  }
-  return bolts;
-}
-
 /** B 冰壁：一整条原版冰晶纹竖柱，宽度跟着等级。 */
 export function iceWallArt(width) {
   return { name: 'bB', w: width, h: 240 };

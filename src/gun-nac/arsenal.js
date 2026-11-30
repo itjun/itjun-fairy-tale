@@ -1,5 +1,6 @@
 import { clamp, random } from './stages.js';
 import { crescentRadius } from './crescent.js';
+import { radarWaves } from './radar.js';
 
 const TAU = Math.PI * 2;
 export function hostile(s, x, y, angle, speed, kind = 'round', options = {}) {
@@ -52,10 +53,17 @@ export function shoot(s) {
     if (level >= 4) angles.push(2.45, -2.45);
     angles.forEach((a) => fire(up + a, 9, 1.05 + (level - 1) * 0.28, 1.5 + (level - 1) * 0.12));
   } else if (gun === 2) {
-    // 慢射、始终一发，但等级越高球越大、越重、爆开越广。不追踪、不劈弹。
-    fire(up, 3.1, 6.8 + (level - 1) * 1.4, 3.2 + (level - 1) * 0.85, {
-      blast: 16 + level * 6,
-    });
+    // 霹雳空空导弹：1 级两枚，每高一级多一枚，最多六枚。飞出后各自追踪，打中炸开。
+    const count = Math.min(6, level + 1);
+    const step = count <= 2 ? 0.34 : 0.2;
+    const damage = 7.5 + (level - 1) * 1.35;
+    for (let i = 0; i < count; i++) {
+      const side = i - (count - 1) / 2;
+      fire(up + side * step, 7.4, damage, 2.6, {
+        blast: 20 + level * 4,
+        life: 150,
+      });
+    }
   } else if (gun === 3) {
     // 等级是几就飞出几把，最多 8 把。换枪不改等级。
     const count = Math.min(level, 8);
@@ -91,7 +99,7 @@ export function shoot(s) {
         hit: [],
       });
   }
-  s.cooldown = Math.max(3, [0, 7, 18, 14, 8, 11][gun] - p.turbo);
+  s.cooldown = Math.max(3, [0, 7, 10, 14, 8, 11][gun] - p.turbo);
   s.sounds.push('shot' + gun);
 }
 
@@ -106,7 +114,7 @@ export function bomb(s) {
     age: 0,
     x: p.x,
     y: p.y,
-    life: { F: 156, B: 145, T: 122, W: 162 }[p.bomb] + p.bombPower * 6,
+    life: { F: 142, B: 145, T: 122, W: 162 }[p.bomb] + p.bombPower * 6,
   });
   s.sounds.push('bomb' + p.bomb);
 }
@@ -117,22 +125,30 @@ export function bombGeometry(b, ship, width = 256) {
     half = width / 2,
     left = 128 - half,
     span = width / 256;
-  // F 火环：贴着机身张开，一下子撑到大圈，圈内全部受烧。
-  if (b.kind === 'F') return { ring: Math.min(t * 4, 60 + p * 12), x: b.x, y: b.y };
+  // F 雷达：几道水波纹从机身向四周外扩；ring 是最外一道波的半径，圈内敌弹全部消除。
+  if (b.kind === 'F') {
+    const waves = radarWaves(t);
+    return { waves, ring: waves.reduce((m, w) => Math.max(m, w.r), 0), x: b.x, y: b.y };
+  }
   if (b.kind === 'B') return { x: 128 - (half + 15) * Math.cos(t * 0.048), width: 6 + p * 2 };
   if (b.kind === 'T') {
-    const x = ship.x + Math.sin(t * 0.11) * 80 * span;
-    const rx = (k) => 128 + (x - 128) * k;
-    return {
-      points: [
-        [x, -12],
-        [rx(-0.65), 52],
-        [rx(0.8), 117],
-        [rx(-0.8), 174],
-        [x, 247],
-      ],
-      width: 3 + p,
-    };
+    // 雷电：整屏等距落下 4+Lv 道闪电，每道从屏顶劈到屏底。这里只给判定用的竖直中轴，
+    // 判定宽度随强度加宽且至少盖住两道之间的空隙，整屏无死角；闪电自己的折裂与分叉见 lightning.js，
+    // 它们都落在这条判定带之内。
+    const count = 4 + p;
+    const gap = width / count;
+    const reach = Math.max(gap * 0.58, 14 + p * 5);
+    const strands = [];
+    for (let i = 0; i < count; i++) {
+      const cx = left + gap * (i + 0.5);
+      strands.push({
+        points: [
+          [cx, -12],
+          [cx, 247],
+        ],
+      });
+    }
+    return { strands, width: reach };
   }
   const drops = [];
   if (t >= 24) {
@@ -156,7 +172,9 @@ export function bombTouches(b, g, x, y, r) {
   if (b.kind === 'F') return Math.hypot(x - g.x, y - g.y) <= g.ring + r;
   if (b.kind === 'B') return Math.abs(x - g.x) <= g.width + r;
   if (b.kind === 'T')
-    return g.points.some((v, i) => i && segmentDistance(x, y, g.points[i - 1], v) <= g.width + r);
+    return g.strands.some(({ points }) =>
+      points.some((v, i) => i && segmentDistance(x, y, points[i - 1], v) <= g.width + r),
+    );
   return g.drops.some((d) => Math.hypot(x - d.x, y - d.y) < 10 + r + b.power);
 }
 

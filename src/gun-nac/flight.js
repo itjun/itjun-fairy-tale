@@ -2,11 +2,13 @@ import {
   AREA_NAMES,
   BOSS,
   FOES,
+  LAST_AREA,
   ROUTES,
   SHIP_SPEED,
   clamp,
   playBounds,
   random,
+  segmentAt,
   launchWave,
 } from './stages.js';
 import {
@@ -24,6 +26,7 @@ import {
   supply,
   segmentDistance,
 } from './arsenal.js';
+import { RADAR } from './radar.js';
 import { branchTip, bossTargets, enterBoss, hitBoss, updateBoss } from './bosses.js';
 
 export const SAVE_KEY = 'garden-gun-nac-flight-v1';
@@ -40,9 +43,9 @@ export function newFlight({
 } = {}) {
   void _width;
   const s = {
-    version: 1,
+    version: 2,
     width: 256,
-    area: clamp(area | 0, 0, 8),
+    area: clamp(area | 0, 0, LAST_AREA),
     difficulty: clamp(difficulty | 0, 1, 4),
     ricochet,
     seed: seed >>> 0,
@@ -50,7 +53,7 @@ export function newFlight({
     frame: 0,
     score: 0,
     nextLife: 30000,
-    orders: Array(9).fill(0),
+    orders: Array(AREA_NAMES.length).fill(0),
     converter: false,
     ship: {
       x: 128,
@@ -95,6 +98,8 @@ function startArea(s, area) {
     cooldown: 0,
     fireRun: 0,
     banner: 100,
+    seg: 0,
+    segBanner: 0,
   });
   Object.assign(s.ship, { x: 128, y: 161, dx: 0, inv: 120 });
   s.ship.stock = Math.min(20, s.ship.stock + s.orders[area]);
@@ -120,7 +125,7 @@ export function shopBuy(s, item, target = 0) {
   let price;
   if (item === 'wing' || /^gun[1-5]$/.test(item)) price = 10;
   else if (item === 'turbo') price = 6;
-  else if (item === 'parcel' && Number.isInteger(target) && target > s.area && target <= 8) price = 4;
+  else if (item === 'parcel' && Number.isInteger(target) && target > s.area && target <= LAST_AREA) price = 4;
   else return false;
   if (
     p.cash < price ||
@@ -139,7 +144,7 @@ export function shopBuy(s, item, target = 0) {
 }
 export function depart(s) {
   if (s.phase !== 'shop') return false;
-  if (s.area === 7) {
+  if (s.area === LAST_AREA - 1) {
     s.converter = true;
     const traded = Math.min(20 - s.ship.stock, Math.floor(s.ship.cash / 10));
     s.ship.cash -= traded * 10;
@@ -163,8 +168,13 @@ function advance(s) {
   if (s.boss) return;
   if (--s.wait > 0) return;
   const entry = ROUTES[s.area][s.index++];
+  const seg = segmentAt(s.area, s.index);
+  if (seg !== s.seg) {
+    s.seg = seg;
+    s.segBanner = 150;
+  }
   if (!entry) {
-    s.phase = s.area === 8 ? 'ending' : 'shop';
+    s.phase = s.area === LAST_AREA ? 'ending' : 'shop';
     s.ship.inv = 0;
     s.sounds.push('clear');
     return;
@@ -232,7 +242,7 @@ function fireEnemy(s, e) {
       e.dead = true;
       break;
     case 'turret':
-      if (s.area === 8)
+      if (s.area === LAST_AREA)
         hostile(s, e.x, e.y, DOWN, 1.7, 'elbow', { turnAt: 45, side: s.ship.x < e.x ? -1 : 1 });
       else fan(s, e.x, e.y, a, 2, 0.22, 1.18);
       break;
@@ -364,6 +374,23 @@ function lockedTarget(s, key) {
 }
 function moveShot(s, b) {
   b.age++;
+  if (b.gun === 2 && b.age > 6) {
+    // 先散开再锁定。目标被打掉以后改追下一只，和 3 号月牙锁死一只不同。
+    if (!lockedTarget(s, b.lock)) {
+      const found = nearestTarget(s, b.x, b.y);
+      if (found) b.lock = targetKey(found);
+    }
+    const goal = lockedTarget(s, b.lock);
+    if (goal) {
+      const old = Math.atan2(b.vy, b.vx),
+        to = Math.atan2(goal.y - b.y, goal.x - b.x);
+      const turn = clamp(Math.atan2(Math.sin(to - old), Math.cos(to - old)), -0.16, 0.16);
+      const angle = old + turn;
+      const v = Math.min(8.8, Math.hypot(b.vx, b.vy) + 0.06);
+      b.vx = Math.cos(angle) * v;
+      b.vy = Math.sin(angle) * v;
+    }
+  }
   if (b.gun === 3 && b.age > 4) {
     // 先锁住第一只够得到的敌人。它没死就一直跟着；死了也不再去找下一只。
     if (!b.lock) {
@@ -485,38 +512,49 @@ function updateHazards(s) {
   }
   s.hazards = s.hazards.filter((h) => h.age < h.life);
 }
+function radarSweep(s, b, g) {
+  // 每道波前扫过的那一步，敌人吃一记重伤；四道波依次扫过，战场边缘也不放过。
+  for (const w of g.waves) {
+    for (const e of s.enemies) {
+      if (!enemyOpen(e)) continue;
+      const d = Math.hypot(e.x - b.x, e.y - b.y) - e.r;
+      if (d <= w.r && d > w.prev) {
+        e.hp -= 10 + b.power * 4;
+        if (e.hp <= 0) defeat(s, e);
+      }
+    }
+    for (const z of bossTargets(s.boss)) {
+      const d = Math.hypot(z.x - b.x, z.y - b.y) - z.r;
+      if (d <= w.r && d > w.prev) hitBoss(s.boss, z, 5 + b.power * 2);
+    }
+  }
+}
 function updateBombs(s) {
   const { width } = playBounds(s);
   for (const b of s.bombs) {
     b.age++;
-    // 火环跟着机身走，圈子始终护住飞机。
     if (b.kind === 'F') {
+      // 雷达架在机身上，波纹始终从飞机身上发出。
       b.x = s.ship.x;
       b.y = s.ship.y;
     }
     const g = bombGeometry(b, s.ship, width);
-    if (b.age === 25 || b.age % 45 === 0) s.sounds.push('pulse' + b.kind);
-    if (b.kind === 'F' && b.age === b.life) {
-      // 火环收尾爆开一次：圈内所有敌人和首领都吃一记重伤。
-      s.sounds.push('boom');
-      burst(s, b.x, b.y, 'blast', 18);
-      for (const e of s.enemies)
-        if (enemyOpen(e) && bombTouches(b, g, e.x, e.y, e.r)) {
-          e.hp -= 8 + b.power * 3;
-          if (e.hp <= 0) defeat(s, e);
-        }
-      for (const z of bossTargets(s.boss))
-        if (bombTouches(b, g, z.x, z.y, z.r)) hitBoss(s.boss, z, 4 + b.power * 2);
-    }
+    if (b.kind === 'F') {
+      if ((b.age - 1) % RADAR.gap === 0 && (b.age - 1) / RADAR.gap < RADAR.waves) s.sounds.push('pulseF');
+    } else if (b.age === 25 || b.age % 45 === 0) s.sounds.push('pulse' + b.kind);
     for (const h of s.hostile) if (bombTouches(b, g, h.x, h.y, h.r)) h.dead = true;
-    if (b.age % 8 === 0) {
+    if (b.kind === 'F') radarSweep(s, b, g);
+    else if (b.age % 8 === 0) {
+      // 雷电整屏覆盖、每 8 步一跳，单跳伤害要够重；其他炸弹保持原数值。
+      const enemyHit = b.kind === 'T' ? 7 + b.power * 3 : 4 + b.power;
+      const bossHit = b.kind === 'T' ? 5 + b.power * 2 : 2 + b.power;
       for (const e of s.enemies)
         if (enemyOpen(e) && bombTouches(b, g, e.x, e.y, e.r)) {
-          e.hp -= 4 + b.power;
+          e.hp -= enemyHit;
           if (e.hp <= 0) defeat(s, e);
         }
       for (const z of bossTargets(s.boss))
-        if (bombTouches(b, g, z.x, z.y, z.r)) hitBoss(s.boss, z, 2 + b.power);
+        if (bombTouches(b, g, z.x, z.y, z.r)) hitBoss(s.boss, z, bossHit);
     }
     if (b.age === b.life) s.sounds.push('end' + b.kind);
   }
@@ -528,6 +566,7 @@ export function tick(s, input = {}) {
   s.frame++;
   s.areaTick++;
   s.banner = Math.max(0, s.banner - 1);
+  s.segBanner = Math.max(0, (s.segBanner || 0) - 1);
   s.scroll += s.boss?.kind === 'rabbit' ? 0 : 0.54;
   const { left, right } = playBounds(s);
   const p = s.ship;
@@ -610,7 +649,7 @@ export function decodeFlight(raw) {
   try {
     const s = JSON.parse(raw);
     if (
-      s?.version !== 1 ||
+      s?.version !== 2 ||
       !Number.isInteger(s.area) ||
       !AREA_NAMES[s.area] ||
       !['flight', 'shop', 'ending', 'over'].includes(s.phase)
@@ -618,7 +657,7 @@ export function decodeFlight(raw) {
       return null;
     const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
     const finite = (obj, keys) => obj && keys.every((k) => Number.isFinite(obj[k]));
-    if ((s.phase === 'shop' && s.area === 8) || (s.phase === 'ending' && s.area !== 8)) return null;
+    if ((s.phase === 'shop' && s.area === LAST_AREA) || (s.phase === 'ending' && s.area !== LAST_AREA)) return null;
     const ship = s.ship;
     if (
       !finite(s, ['areaTick', 'scroll', 'wait', 'supplyCount', 'kills', 'serial', 'cooldown', 'banner']) ||
@@ -638,7 +677,7 @@ export function decodeFlight(raw) {
       ship.bomb?.length !== 1
     )
       return null;
-    if (!Array.isArray(s.orders) || s.orders.length !== 9 || !s.orders.every((n) => integer(n, 0, 20)))
+    if (!Array.isArray(s.orders) || s.orders.length !== AREA_NAMES.length || !s.orders.every((n) => integer(n, 0, 20)))
       return null;
     for (const key of ['enemies', 'hostile', 'shots', 'items', 'effects', 'hazards', 'bombs']) {
       if (
@@ -690,6 +729,8 @@ export function decodeFlight(raw) {
     )
       return null;
     s.width = 256;
+    s.seg = segmentAt(s.area, s.index);
+    s.segBanner = 0;
     s.ship.x = clamp(s.ship.x, 6, 250);
     s.sounds = [];
     return s;

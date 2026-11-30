@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { crescentRadius } from './crescent.js';
+import { bombGeometry } from './arsenal.js';
+import { lightningBolts } from './lightning.js';
+import { radarArcs, radarWaves } from './radar.js';
 import { makeShipCanvas } from './ship-art.js';
-import { WEAPON_SPRITES, shotArt, fireOrbs, boltChain, iceWallArt, waterDropArt, waterSeedArt } from './weapon-art.js';
+import { WEAPON_SPRITES, shotArt, iceWallArt, waterDropArt, waterSeedArt } from './weapon-art.js';
+import { MISSILE_COLORS, MISSILE_W, paintMissile } from './missile-art.js';
 
 const BLUE = '#70dcff';
 const FLAME = '#ffad22';
@@ -185,8 +189,13 @@ function makeGunDemo(gun, level = 4) {
           angles.forEach((a) => fire(up + a, 5.4, 1.6, 48));
           cool = 8;
         } else if (gun === 2) {
-          fire(up, 2.4, 4.2 + (level - 1) * 0.85, 70, { blast: 0 });
-          cool = 18;
+          const count = Math.min(6, level + 1);
+          const step = count <= 2 ? 0.34 : 0.2;
+          for (let i = 0; i < count; i++) {
+            const side = i - (count - 1) / 2;
+            fire(up + side * step, 4.6, 2.4, 90, { home: true, missile: true, blast: 0 });
+          }
+          cool = 12;
         } else if (gun === 3) {
           const count = Math.min(level, 8);
           const r = crescentRadius(level);
@@ -214,7 +223,7 @@ function makeGunDemo(gun, level = 4) {
       }
       for (const s of shots) {
         s.age += 1;
-        if (s.home) {
+        if (s.home && !s.blast && !(s.missile && s.age <= 6)) {
           if (!s.lock) {
             const goal = nearest(s.x, s.y);
             if (goal) s.lock = goal;
@@ -225,8 +234,9 @@ function makeGunDemo(gun, level = 4) {
             let d = ang - cur;
             while (d > Math.PI) d -= Math.PI * 2;
             while (d < -Math.PI) d += Math.PI * 2;
-            const next = cur + Math.max(-0.26, Math.min(0.26, d));
-            const spd = Math.min(3.6, Math.hypot(s.vx, s.vy) + 0.02);
+            const limit = s.missile ? 0.16 : 0.26;
+            const next = cur + Math.max(-limit, Math.min(limit, d));
+            const spd = Math.min(s.missile ? 5.4 : 3.6, Math.hypot(s.vx, s.vy) + (s.missile ? 0.06 : 0.02));
             s.vx = Math.cos(next) * spd;
             s.vy = Math.sin(next) * spd;
           }
@@ -235,12 +245,11 @@ function makeGunDemo(gun, level = 4) {
         s.x += s.vx;
         s.y += s.vy;
         s.life -= 1;
-        if (gun === 2 && s.blast === 0 && (s.y < 70 || s.life < 8)) {
+        if (s.missile && s.blast === 0 && s.life < 6) {
           s.blast = 1;
-          s.life = 14;
+          s.life = 12;
           s.vx = 0;
           s.vy = 0;
-          s.r = 22;
         }
         if (s.blast > 0) {
           s.blast += 1;
@@ -252,7 +261,16 @@ function makeGunDemo(gun, level = 4) {
             if (s.hits?.has(f)) continue;
             s.hits?.add(f);
             f.flash = 8;
-            if (gun !== 4 && gun !== 5) {
+            if (gun === 2) {
+              f.alive = false;
+              f.respawn = 44;
+              if (!s.blast) {
+                s.blast = 1;
+                s.life = 12;
+                s.vx = 0;
+                s.vy = 0;
+              }
+            } else if (gun !== 4 && gun !== 5) {
               f.alive = false;
               f.respawn = 44;
               if (!s.pierce || s.hits.size >= s.pierce) s.life = 0;
@@ -291,17 +309,17 @@ function makeBombDemo(kind) {
       for (let i = bullets.length - 1; i >= 0; i--) if (bullets[i].life <= 0) bullets.splice(i, 1);
       wait -= 1;
       if (!bomb && wait <= 0) {
-        bomb = { kind, age: 0, x: shipX, y: shipY - 8, power: 3, life: { F: 110, B: 100, T: 90, W: 130 }[kind] };
+        bomb = { kind, age: 0, x: shipX, y: shipY - 8, power: 3, life: { F: 148, B: 100, T: 90, W: 130 }[kind] };
         wait = 40;
       }
       if (bomb) {
         bomb.age += 1;
         bomb.life -= 1;
         if (bomb.kind === 'F') {
-          const ring = Math.min(bomb.age * 3, 48 + bomb.power * 10);
+          const reach = radarWaves(bomb.age).reduce((m, w) => Math.max(m, w.r), 0);
           for (let i = bullets.length - 1; i >= 0; i--) {
             const b = bullets[i];
-            if (Math.abs(Math.hypot(b.x - bomb.x, b.y - bomb.y) - ring) < ring * 0.22) bullets.splice(i, 1);
+            if (Math.hypot(b.x - bomb.x, b.y - bomb.y) <= reach) bullets.splice(i, 1);
           }
         } else if (bomb.kind === 'B') {
           const x = W * 0.5 - W * 0.55 * Math.cos(bomb.age * 0.05);
@@ -440,22 +458,51 @@ function drawBombFx(g, img, bomb, shipX) {
   const t = bomb.age,
     p = bomb.power;
   if (bomb.kind === 'F') {
-    const ring = Math.min(t * 3, 48 + p * 10);
-    for (const orb of fireOrbs(bomb.x, bomb.y, ring, t)) drawSprite(g, img, orb, orb.x, orb.y);
+    // 雷达水波纹：与战场同一套弧线，青色粗弧加奶白细弧。
+    g.save();
+    g.lineCap = 'round';
+    for (const wave of radarWaves(t))
+      for (const arc of radarArcs(wave, t)) {
+        g.beginPath();
+        g.arc(bomb.x, bomb.y, arc.r, arc.from, arc.to);
+        g.strokeStyle = '#fff6de';
+        g.lineWidth = arc.width + 1.7;
+        g.stroke();
+        g.strokeStyle = arc.inner ? '#d9fbff' : '#38d9ff';
+        g.lineWidth = arc.width;
+        g.stroke();
+      }
+    g.restore();
   } else if (bomb.kind === 'B') {
     const x = W * 0.5 - W * 0.55 * Math.cos(t * 0.05);
     drawSprite(g, img, iceWallArt((6 + p * 2) * 2.5), x, H / 2);
   } else if (bomb.kind === 'T') {
-    const x = shipX + Math.sin(t * 0.12) * 40;
-    const rx = (k) => W * 0.5 + (x - W * 0.5) * k;
-    const pts = [
-      [x, 4],
-      [rx(-0.65), 50],
-      [rx(0.8), 105],
-      [rx(-0.8), 155],
-      [x, H - 8],
-    ];
-    for (const bolt of boltChain(pts, 3 + p, t)) drawSprite(g, img, bolt, bolt.x, bolt.y, bolt.turn);
+    // 与战场同一套闪电形态：折裂主干加斜向分叉，淡蓝外层加白色亮芯。
+    const { bolts, bright, flash } = lightningBolts(bombGeometry(bomb, { x: shipX }, W), t, bomb.life);
+    const thick = (0.75 + 0.5 * bright) * (1 + (p - 1) * 0.1);
+    const lines = bolts.flatMap(({ main, branches }) => [{ points: main, k: 1 }, ...branches]);
+    g.save();
+    if (flash) {
+      g.fillStyle = `rgba(216, 236, 255, ${0.35 * flash})`;
+      g.fillRect(0, 0, W, H);
+    }
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const [color, width, blur] of [
+      ['rgba(142, 200, 255, 0.9)', 3.6, 10],
+      ['#ffffff', 1.5, 0],
+    ]) {
+      g.strokeStyle = color;
+      g.shadowColor = '#7fb2ff';
+      g.shadowBlur = blur;
+      for (const { points, k } of lines) {
+        g.lineWidth = width * thick * k;
+        g.beginPath();
+        points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.stroke();
+      }
+    }
+    g.restore();
   } else if (bomb.kind === 'W') {
     if (t < 24) {
       const seed = waterSeedArt(p);
@@ -533,11 +580,36 @@ export function ManualDemo({ tab, item, level = 4 }) {
         for (const s of shots) {
           const gun = Number(item.tag);
           const fade = gun === 4 ? Math.max(0.35, 1 - s.age / Math.max(8, s.life + s.age)) : 1;
-          const art = shotArt(
-            { ...s, gun, span: 8 + fade * 14 },
-            s.blast > 0 ? { diameter: Math.min(28, 8 + s.blast) } : {},
-          );
-          drawSprite(g, weapons, art, s.x, s.y, art.turn ? Math.atan2(s.vy, s.vx) + Math.PI / 2 : 0);
+          if (gun === 2) {
+            if (s.blast > 0) {
+              g.strokeStyle = MISSILE_COLORS.nose;
+              g.lineWidth = 3;
+              g.beginPath();
+              g.arc(s.x, s.y, 6 + s.blast * 2.4, 0, Math.PI * 2);
+              g.stroke();
+              g.strokeStyle = MISSILE_COLORS.band;
+              g.lineWidth = 2;
+              g.beginPath();
+              g.arc(s.x, s.y, 3 + s.blast * 1.3, 0, Math.PI * 2);
+              g.stroke();
+            } else {
+              // 与战场共用同一张画法，按飞行方向转过去。
+              const k = MISSILE_W / 256;
+              g.save();
+              g.translate(s.x, s.y);
+              g.rotate(Math.atan2(s.vy, s.vx));
+              g.scale(k, k);
+              g.translate(-128, -64);
+              paintMissile(g);
+              g.restore();
+            }
+          } else {
+            const art = shotArt(
+              { ...s, gun, span: 8 + fade * 14 },
+              s.blast > 0 ? { diameter: Math.min(28, 8 + s.blast) } : {},
+            );
+            drawSprite(g, weapons, art, s.x, s.y, art.turn ? Math.atan2(s.vy, s.vx) + Math.PI / 2 : 0);
+          }
         }
         drawCraft(g, craft, shipX, shipY, winged, t);
       } else if (tab === 'bombs') {
