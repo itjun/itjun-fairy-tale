@@ -71,16 +71,16 @@ function drawSprite(g, img, art, x, y, rot = 0) {
 
 let cachedBaseShip;
 let cachedWingedShip;
-function drawCraft(g, _img, x, y, isWinged, t = 0) {
+function drawCraft(g, _img, x, y, isWinged, t = 0, scale = 1) {
   if (!cachedBaseShip) cachedBaseShip = makeShipCanvas(false);
   if (!cachedWingedShip) cachedWingedShip = makeShipCanvas(true);
   const pulse = 0.86 + Math.sin(t * 0.42) * 0.18;
   if (isWinged) {
-    paintShape(g, 'flame', FLAME, x, y + 10, 3, 5 * pulse, Math.PI);
-    g.drawImage(cachedWingedShip, x - 13, y - 8, 26, 16);
+    paintShape(g, 'flame', FLAME, x, y + 10 * scale, 3 * scale, 5 * pulse * scale, Math.PI);
+    g.drawImage(cachedWingedShip, x - 13 * scale, y - 8 * scale, 26 * scale, 16 * scale);
   } else {
-    paintShape(g, 'flame', FLAME, x, y + 10, 3, 5 * pulse, Math.PI);
-    g.drawImage(cachedBaseShip, x - 8, y - 8, 16, 16);
+    paintShape(g, 'flame', FLAME, x, y + 10 * scale, 3 * scale, 5 * pulse * scale, Math.PI);
+    g.drawImage(cachedBaseShip, x - 8 * scale, y - 8 * scale, 16 * scale, 16 * scale);
   }
 }
 
@@ -407,6 +407,46 @@ function makeItemDemo(kind) {
   };
 }
 
+function makeRouteDemo(item) {
+  const places = item.places?.length ? item.places : [item.name];
+  return {
+    step(t) {
+      const shipX = W * 0.5 + Math.sin(t * 0.028) * 34;
+      const shipY = H * 0.62 + Math.sin(t * 0.05) * 6;
+      if (item.demo === 'hit') {
+        const winged = t % 180 < 108;
+        return {
+          shipX,
+          shipY,
+          winged,
+          flash: winged ? 0 : t % 180 < 122 ? 12 : 0,
+          banner: winged ? '机翼挡下这一下' : '变回小飞机',
+          sky: item.sky,
+        };
+      }
+      if (item.demo === 'fly') {
+        const lines = ['自动射击', '慢慢加速，松开慢慢停', '机速 1 最稳，4 最快'];
+        return {
+          shipX,
+          shipY,
+          winged: false,
+          banner: lines[Math.floor(t / 90) % lines.length],
+          sky: item.sky,
+          shots: true,
+        };
+      }
+      return {
+        shipX,
+        shipY,
+        winged: true,
+        banner: places[Math.floor(t / 110) % places.length],
+        sub: item.name,
+        sky: item.sky,
+      };
+    },
+  };
+}
+
 function makeDropDemo(kind) {
   return {
     step(t) {
@@ -539,7 +579,8 @@ export function ManualDemo({ tab, item, level = 4 }) {
     let isAlive = true;
     let isVisible = true;
     let demo;
-    if (tab === 'guns') demo = makeGunDemo(Number(item.tag), level);
+    if (tab === 'route') demo = makeRouteDemo(item);
+    else if (tab === 'guns') demo = makeGunDemo(Number(item.tag), level);
     else if (tab === 'bombs') demo = makeBombDemo(item.tag);
     else if (tab === 'drops') demo = makeDropDemo(item.demo || item.sprite || item.tag);
     else demo = makeItemDemo(item.sprite || item.tag);
@@ -577,7 +618,54 @@ export function ManualDemo({ tab, item, level = 4 }) {
         g.fillRect(sx, sy, 2, 2);
       }
 
-      if (tab === 'guns') {
+      if (tab === 'route') {
+        const { shipX, shipY, winged, banner, sub, sky, flash, shots } = state;
+        const skyColor = sky || '#102040';
+        g.fillStyle = skyColor;
+        g.fillRect(0, 0, W, H);
+        g.fillStyle = 'rgba(255,246,222,.16)';
+        for (let i = 0; i < 16; i++) {
+          const sx = (i * 41 + t * 0.35) % W;
+          const sy = (i * 29 + t * 0.7) % (H * 0.42);
+          g.fillRect(sx, sy, 2, 2);
+        }
+        if (shots) {
+          g.strokeStyle = '#fff6de';
+          g.lineWidth = 2;
+          for (let i = 0; i < 3; i++) {
+            const y = ((t * 4 + i * 28) % 120) + 20;
+            g.beginPath();
+            g.moveTo(shipX, shipY - 18 - y);
+            g.lineTo(shipX, shipY - 30 - y);
+            g.stroke();
+          }
+        }
+        g.fillStyle = 'rgba(8, 16, 36, 0.72)';
+        g.strokeStyle = '#ffdf7b';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.roundRect(18, 28, W - 36, sub ? 58 : 44, 10);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#fff4da';
+        g.font = 'bold 16px GardenHand, Microsoft YaHei, sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(banner || '', W * 0.5, sub ? 46 : 50);
+        if (sub) {
+          g.fillStyle = '#ffdf7b';
+          g.font = '13px GardenHand, Microsoft YaHei, sans-serif';
+          g.fillText(sub, W * 0.5, 70);
+        }
+        if (flash > 0) {
+          g.strokeStyle = GOLD;
+          g.lineWidth = 3;
+          g.beginPath();
+          g.arc(shipX, shipY, 20, 0, Math.PI * 2);
+          g.stroke();
+        }
+        drawCraft(g, craft, shipX, shipY, winged, t, 2.6);
+      } else if (tab === 'guns') {
         const { shipX, shipY, shots, foes, winged } = state;
         for (const f of foes) {
           if (!f.alive) continue;
