@@ -368,10 +368,19 @@ function buildItemCells() {
     `);
 
   // 原版石斧：红斧头、白刃口、短褐柄。飞出时由画面旋转，看起来在翻滚。
+  // 石斧（女儿原画风格）：粗黑马克笔线勾边，斧头用蓝色蜡笔斜线涂色（不做高光），
+  // 木柄用棕色蜡笔涂，线条略微歪斜，与原画里的房子、花朵处理方式一致
+  const axeHeadPath = 'M104 56 L150 44 L192 36 Q236 74 220 124 Q210 156 176 160 L146 136 L124 128 L104 118 Z';
+  const axeHatch = [];
+  for (let x = -120; x < 300; x += 24) axeHatch.push(`<line x1="${x}" y1="0" x2="${x + 96}" y2="256" />`);
   const axe = W(`
-    <path d="M118 108 L168 96 L186 168 L150 184 Z" fill="#8a4b2a" stroke="${INK}" stroke-width="9"/>
-    <path d="M42 86 L132 64 L154 118 L132 170 L42 146 Q24 116 42 86 Z" fill="#e4313a" stroke="${INK}" stroke-width="10"/>
-    <path d="M42 86 L72 78 L72 154 L42 146 Q24 116 42 86 Z" fill="#fff7ea" stroke="${INK}" stroke-width="8"/>
+    <defs><clipPath id="axeHeadClip"><path d="${axeHeadPath}"/></clipPath></defs>
+    <line x1="128" y1="252" x2="128" y2="74" stroke="${INK}" stroke-width="32" stroke-linecap="round"/>
+    <line x1="128" y1="252" x2="128" y2="74" stroke="#b87a45" stroke-width="18" stroke-linecap="round"/>
+    <path d="M124 170 L138 170 M124 200 L138 200 M124 230 L138 230" stroke="#8c5630" stroke-width="5" stroke-linecap="round"/>
+    <path d="${axeHeadPath}" fill="#8a9199" stroke="${INK}" stroke-width="11" stroke-linejoin="round"/>
+    <g clip-path="url(#axeHeadClip)" stroke="#b3bac2" stroke-width="9" opacity="0.8">${axeHatch.join('')}</g>
+    <path d="${axeHeadPath}" fill="none" stroke="${INK}" stroke-width="11" stroke-linejoin="round"/>
   `);
 
   const fireball = W(`
