@@ -393,7 +393,8 @@ function findHomingTarget(state, pr) {
   const { stage, cameraX } = state;
   const minX = cameraX - 20;
   const maxX = cameraX + VIEW_W + 36;
-  const maxRangeSq = 230 * 230;
+  // 搜索半径 300：石斧飞得远一些也能锁到屏幕里的怪（2026-12-01 反馈：原来 230 太窄，常常追不到）
+  const maxRangeSq = 300 * 300;
   let best = null;
   let bestScore = Infinity;
 
@@ -445,7 +446,8 @@ export function tickProjectiles(state, emit, onHitBoss) {
       let diff = wantAngle - curAngle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      const maxTurn = pr.kind === 'fireball' ? 0.17 : 0.21;
+      // 石斧转弯更明显（0.3 弧度/帧），让孩子看得出是在追
+      const maxTurn = pr.kind === 'fireball' ? 0.17 : 0.3;
       const nextAngle = curAngle + Math.max(-maxTurn, Math.min(maxTurn, diff));
       pr.vx = Math.cos(nextAngle) * speed;
       pr.vy = Math.sin(nextAngle) * speed;
