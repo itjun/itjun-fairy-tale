@@ -130,7 +130,10 @@ export function createBuilder({ stageIndex, area, rng }) {
     return pl;
   };
 
+  // 随机种类的水果：附近（横向 140、纵向 50 以内）已有保留的水果就省掉，避免扎堆（2026-12-01 反馈：太密）；
+  // 指定种类的香蕉、牛奶等照常保留，空档不会超过原来的间距
   b.fruit = (x, y, kind) => {
+    if (!kind && b.fruits.some((f) => Math.abs(f.x - x) < 140 && Math.abs(f.y - y) < 50)) return;
     b.fruits.push({
       id: b.id('fr'),
       x: Math.round(x),
@@ -139,8 +142,10 @@ export function createBuilder({ stageIndex, area, rng }) {
       collected: false,
     });
   };
+  // 水果线减半（2026-12-01 反馈：原来每 80 像素一个太密）：数量取一半，仍铺满整段
   b.fruitLine = (x0, x1, y, n) => {
-    for (let i = 0; i < n; i++) b.fruit(x0 + ((x1 - x0) * i) / Math.max(1, n - 1), y);
+    const m = Math.max(1, Math.ceil(n / 2));
+    for (let i = 0; i < m; i++) b.fruit(m === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (m - 1), y);
   };
   b.fruitArc = (x0, x1, yBase, h, n) => {
     for (let i = 0; i < n; i++) {

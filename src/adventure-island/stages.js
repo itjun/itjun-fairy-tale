@@ -211,7 +211,7 @@ export function buildStage(stageIndex) {
     if (contentTarget - b.x > 0) {
       const w = Math.max(80, contentTarget - b.x);
       const fx = b.flat(w);
-      b.fruitLine(fx + 30, fx + w - 30, b.y - 26, Math.max(1, Math.round(w / 120)));
+      b.fruitLine(fx + 30, fx + w - 30, b.y - 26, Math.max(1, Math.round(w / 240)));
       b.decorRun(fx, fx + w, b.y);
     }
     sections.push({ index: s, sectionIndex, themeId, x0, x1: b.x, plan: b.used.slice(usedFrom).map((u) => u.name) });

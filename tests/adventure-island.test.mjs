@@ -345,7 +345,8 @@ test('开局与检查点复活自带石斧可随时打下空中怪，水果分�
     const stage = buildStage(i);
     const xs = stage.fruits.filter((f) => f.x <= stage.length).map((f) => f.x).sort((a, b) => a - b);
     const perThousand = (xs.length / stage.length) * 1000;
-    assert.ok(perThousand >= 4 && perThousand <= 12, `${stage.code} 每千像素水果 ${perThousand.toFixed(1)}`);
+    // 2026-12-01 反馈水果太密，密度降到约一半（原来约 12 个/千像素，现约 4～5）
+    assert.ok(perThousand >= 2.5 && perThousand <= 8, `${stage.code} 每千像素水果 ${perThousand.toFixed(1)}`);
     for (let k = 1; k < xs.length; k++) {
       assert.ok(xs[k] - xs[k - 1] <= 1000, `${stage.code} x=${xs[k - 1]} 之后 ${xs[k] - xs[k - 1]} 像素没有水果`);
     }
