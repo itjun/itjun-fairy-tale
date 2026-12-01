@@ -27,7 +27,7 @@ export function stepAdventureEnemies(enemies, players, dt, elapsed, projectiles,
     const target = options.lure && options.lure.until > elapsed && Math.abs(enemy.x-options.lure.x) < 9 ? options.lure : players.reduce((a,b) => Math.abs(a.x-enemy.x) < Math.abs(b.x-enemy.x) ? a : b);
     const beat = Math.floor((enemy.elapsed + phase) / period);
     const isActing = cycle >= actAt;
-    const emit = (kind, vx, vy, y = enemy.baseY + 0.8, life = 4) => projectiles.push({ x: enemy.x, y, vx, vy, gravity: 0, age: 0, kind, life, damage: 20, id: `${enemy.id}:${beat}:${projectiles.length}`, isActive: true });
+    const emit = (kind, vx, vy, y = enemy.baseY + 0.8, life = 4, image) => projectiles.push({ x: enemy.x, y, vx, vy, gravity: 0, age: 0, kind, life, damage: 20, id: `${enemy.id}:${beat}:${projectiles.length}`, isActive: true, ...(image ? { image } : {}) });
     enemy.y = enemy.baseY;
     enemy.isHidden = false; enemy.isGuarding = false;
     if(enemy.behavior==='swoop'){enemy.y+=isActing?3-Math.sin((cycle-actAt)/actWindow*Math.PI)*3:3;speed*=isActing?3.5:.08;}
@@ -63,7 +63,8 @@ export function stepAdventureEnemies(enemies, players, dt, elapsed, projectiles,
       if (!['vine','inkhop','stomp'].includes(enemy.behavior)) {
         const dx = target.x - enemy.x, dy = (target.y ?? enemy.baseY) + 0.9 - (enemy.y + 0.8);
         const distance = Math.max(0.1, Math.hypot(dx, dy));
-        emit('bubble', dx / distance * 5, dy / distance * 5, enemy.y + 0.8, 4);
+        // 几何小怪发出自己的图形；没有 shot 字段的老怪仍用泡泡。
+        emit('bubble', dx / distance * 5, dy / distance * 5, enemy.y + 0.8, 4, enemy.shot);
       }
     }
     if (options.lure && target === options.lure) enemy.direction = Math.sign(target.x-enemy.x) || 1;

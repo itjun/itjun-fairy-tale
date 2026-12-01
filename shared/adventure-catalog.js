@@ -1,5 +1,5 @@
-// 服务端和游戏共用怪物奖励定义。地图只留这一版：第 11 版，三段路线和逐波推进的战区。
-export const ADVENTURE_GENERATION_VERSION = 11;
+// 服务端和游戏共用怪物奖励定义。地图第 12 版：在第 11 版三段路线与逐波战区的基础上，加入女儿画的几何小怪，旧版进行中的冒险会被清除。
+export const ADVENTURE_GENERATION_VERSION = 12;
 export const MONSTERS = Object.freeze({
   plane:{name:'纸飞机怪',points:25,family:'flight',behavior:'swoop',image:'monster-plane'},
   balloon:{name:'气球团',points:25,family:'flight',behavior:'balloon',image:'monster-balloon'},
@@ -31,18 +31,26 @@ export const MONSTERS = Object.freeze({
   burrow: { name: '地洞团', points: 20, family: 'nature', behavior: 'burrow', image: 'monster-burrow' },
   paint: { name: '彩笔桶', points: 30, family: 'bubble', behavior: 'summon', image: 'monster-paint' },
   candy: { name: '糖果团', points: 20, family: 'bubble', behavior: 'split', image: 'enemy-candy' },
+  // 女儿新画的几何图形：每只小怪发出的弹丸就是它自己的图形（shot 字段），图形与笑脸来自 scripts/build-shape-enemy-art.mjs。
+  round: { name: '圆圆怪', points: 20, family: 'bubble', behavior: 'bounce', image: 'monster-round', shot: 'shot-round' },
+  oval: { name: '扁扁怪', points: 20, family: 'flight', behavior: 'roll', image: 'monster-oval', shot: 'shot-oval' },
+  box: { name: '方方怪', points: 20, family: 'power', behavior: 'crawl', image: 'monster-box', shot: 'shot-box' },
+  tri: { name: '尖尖怪', points: 25, family: 'flight', behavior: 'dart', image: 'monster-tri', shot: 'shot-tri' },
+  heart: { name: '爱心怪', points: 20, family: 'nature', behavior: 'leap', image: 'monster-heart', shot: 'shot-heart' },
+  cloud: { name: '云团怪', points: 20, family: 'frost', behavior: 'float', image: 'monster-cloud', shot: 'shot-cloud' },
+  house: { name: '房子怪', points: 25, family: 'power', behavior: 'hop', image: 'monster-house', shot: 'shot-house' },
 });
-// 每个世界自己的怪物池。每行最后三种原先只在旧地图里出场，现在并进来，三十种怪都能遇到。
+// 每个世界自己的怪物池。每行最后三种原先只在旧地图里出场，现在并进来，三十七种怪都能遇到（含几何小怪）。
 export const EXPANDED_THEME_MONSTERS = Object.freeze({
-  rainbow: ['jelly', 'leaf', 'mushroom', 'puff', 'flowerpot', 'umbrella', 'ink', 'wool', 'plane', 'balloon', 'dandelion'],
-  family: ['leaf', 'toy', 'puff', 'squirrel', 'bell', 'leafshield', 'pillow', 'paint', 'twins', 'plane', 'balloon'],
-  sweet: ['jelly', 'candy', 'mushroom', 'toy', 'pillow', 'ink', 'paint', 'umbrella', 'balloon', 'twins', 'octopus'],
-  beach: ['crab', 'fish', 'puff', 'jelly', 'sandcastle', 'umbrella', 'burrow', 'wool', 'octopus', 'plane', 'balloon'],
-  meadow: ['leaf', 'squirrel', 'firefly', 'mushroom', 'flowerpot', 'leafshield', 'wool', 'burrow', 'dandelion', 'plane', 'twins'],
-  snow: ['snowball', 'snowflower', 'puff', 'toy', 'icicle', 'pillow', 'umbrella', 'bell', 'penguin', 'balloon', 'plane'],
-  forest: ['mushroom', 'squirrel', 'firefly', 'leaf', 'moth', 'leafshield', 'flowerpot', 'burrow', 'dandelion', 'octopus', 'balloon'],
-  cartoon: ['toy', 'candy', 'fish', 'firefly', 'paint', 'bell', 'ink', 'moth', 'twins', 'plane', 'octopus'],
-  desert: ['sandcastle', 'burrow', 'wool', 'moth', 'crab', 'dandelion', 'leafshield', 'jelly', 'puff', 'balloon', 'bell'],
+  rainbow: ['jelly', 'leaf', 'mushroom', 'puff', 'flowerpot', 'umbrella', 'ink', 'wool', 'plane', 'balloon', 'dandelion', 'round', 'heart'],
+  family: ['leaf', 'toy', 'puff', 'squirrel', 'bell', 'leafshield', 'pillow', 'paint', 'twins', 'plane', 'balloon', 'house', 'heart', 'box'],
+  sweet: ['jelly', 'candy', 'mushroom', 'toy', 'pillow', 'ink', 'paint', 'umbrella', 'balloon', 'twins', 'octopus', 'heart', 'round'],
+  beach: ['crab', 'fish', 'puff', 'jelly', 'sandcastle', 'umbrella', 'burrow', 'wool', 'octopus', 'plane', 'balloon', 'round', 'cloud'],
+  meadow: ['leaf', 'squirrel', 'firefly', 'mushroom', 'flowerpot', 'leafshield', 'wool', 'burrow', 'dandelion', 'plane', 'twins', 'tri', 'cloud'],
+  snow: ['snowball', 'snowflower', 'puff', 'toy', 'icicle', 'pillow', 'umbrella', 'bell', 'penguin', 'balloon', 'plane', 'cloud', 'box'],
+  forest: ['mushroom', 'squirrel', 'firefly', 'leaf', 'moth', 'leafshield', 'flowerpot', 'burrow', 'dandelion', 'octopus', 'balloon', 'oval', 'house'],
+  cartoon: ['toy', 'candy', 'fish', 'firefly', 'paint', 'bell', 'ink', 'moth', 'twins', 'plane', 'octopus', 'oval', 'tri', 'box'],
+  desert: ['sandcastle', 'burrow', 'wool', 'moth', 'crab', 'dandelion', 'leafshield', 'jelly', 'puff', 'balloon', 'bell', 'tri', 'box'],
 });
 export const WEAPONS = Object.freeze({
   lightblade: { name:'近战光刀', shortName:'光刀', image:'weapon-lightblade', hint:'伤害 96，挥出大型刀光，每刀可砍碎一发敌方攻击', damage:96, interval:0.4, family:'power', isMelee:true },

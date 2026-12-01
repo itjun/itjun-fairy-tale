@@ -28,9 +28,9 @@ function singleWeapon(id) {
 }
 function grant(a,type,id,rarity='legendary',s=newSurvival()) {const j=newJourney();j.pending={id:crypto.randomUUID(),player:0,choices:[{type,id,rarity}]};assert.ok(chooseReward(a,j,0,s));return s;}
 
-test('八个世界关各一场首领，30 种怪物都会出场，首领房门口有补给',()=>{
+test('八个世界关各一场首领，37 种怪物都会出场，首领房门口有补给',()=>{
  const seen=new Set();
- assert.equal(Object.keys(MONSTERS).length,30);
+ assert.equal(Object.keys(MONSTERS).length,37);
  for(const act of WORLD_ACTS)for(const seed of [1,42,137,999,2024]){
   const w=createRoomWorld(seed,act);
   assert.equal(w.bossArenas.length,1);
@@ -39,7 +39,7 @@ test('八个世界关各一场首领，30 种怪物都会出场，首领房门�
   const lifeSupplies=w.supplies.filter(s=>s.kind!=='hotAirBalloon');
   assert.deepEqual(lifeSupplies.map(s=>s.kind).sort(),['life','medkit']);assert.ok(lifeSupplies.every(s=>w.platforms[s.platformId].roomId===bossRoom.id));
  }
- assert.equal(seen.size,30);
+ assert.equal(seen.size,37);
 });
 test('首领奖励保底一张传奇，领过的品质不会变低',()=>{
  for(const act of WORLD_ACTS)for(let seed=0;seed<8;seed++){

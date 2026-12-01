@@ -11,11 +11,12 @@ test('第 11 版旧局补守卫时不改变原状态和已清房间，新存档�
   const fixture = roomFixture('boss-moon'), originalCount = fixture.state.enemies.findIndex(e => e.isReinforcement);
   fixture.state.enemies = fixture.state.enemies.slice(0, originalCount);
   fixture.state.defeatedIds = fixture.state.defeatedIds.filter(id => id <= originalCount);
-  const original = structuredClone(fixture.state.enemies);
+  // 存档只保存有值的字段，所以基准也按存档格式（去掉 undefined）比较。
+  const original = JSON.parse(JSON.stringify(fixture.state.enemies));
   const data = new Map(), storage = {getItem:k=>data.get(k) ?? null, setItem:(k,v)=>data.set(k,v), removeItem:k=>data.delete(k)};
   writeAdventure(fixture.run, fixture.state, storage);
   const loaded = readAdventure(storage); assert.ok(loaded);
-  assert.deepEqual(loaded.state.enemies.slice(0, originalCount), original);
+  assert.deepEqual(loaded.state.enemies.slice(0, originalCount), original.slice(0, originalCount));
   assert.ok(loaded.state.enemies.slice(originalCount).every(e => e.isDormant));
   writeAdventure(loaded.run, loaded.state, storage);
   assert.deepEqual(readAdventure(storage), loaded);
