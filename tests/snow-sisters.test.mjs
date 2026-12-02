@@ -118,6 +118,52 @@ test('二层台面前方空地时雪片会落到地面并打到下面的怪物',
   assert.equal(leftGround, false, '连续地面上雪片应贴着台面飞');
 });
 
+test('雪片直线或向下自动追怪，不会往上飘去追', () => {
+  const s = newSnowGame({ players: 1, skipIntro: true });
+  s.enemies = [];
+  s.boss = null;
+  const p1 = s.players[0];
+  p1.x = 60;
+  p1.y = 224;
+  p1.dir = 1;
+  p1.onGround = true;
+  p1.cooldown = 0;
+
+  // 同高偏下前方：雪片应把轨迹往怪的 X 靠。
+  const ahead = makeEnemy(s, 'goblin', 150, 224, -1);
+  s.enemies = [ahead];
+  tickSnow(s, { p1: { shoot: true } });
+  assert.equal(s.shots.length, 1);
+  const grounded = s.shots[0];
+  const startX = grounded.x;
+  for (let i = 0; i < 18; i++) tickSnow(s, {});
+  assert.ok(s.shots[0] || ahead.snow > 0, '雪片应继续飞或已命中同高小怪');
+  if (s.shots[0]) assert.ok(s.shots[0].x > startX, '同高追怪时仍向前飞');
+
+  // 头顶有怪时，下落中的雪片不得把 vy 抬成向上。
+  s.shots = [];
+  s.enemies = [makeEnemy(s, 'goblin', 120, 116, -1)];
+  p1.x = 90;
+  p1.y = 188;
+  p1.dir = 1;
+  p1.onGround = true;
+  p1.cooldown = 0;
+  tickSnow(s, { p1: { shoot: true } });
+  assert.equal(s.shots.length, 1);
+  // 推到台缘外，进入下落
+  const falling = s.shots[0];
+  falling.x = 130;
+  falling.wasRiding = true;
+  falling.vy = 0;
+  for (let i = 0; i < 8; i++) {
+    const beforeY = falling.y;
+    tickSnow(s, {});
+    if (!s.shots.includes(falling)) break;
+    assert.ok(falling.y >= beforeY - 0.05, '追怪时雪片不得往上飘');
+    assert.ok(falling.vy >= -0.05, '向下追踪时竖直速度不应向上');
+  }
+});
+
 test('贴身推动静止雪球会顺着方向滚起来', () => {
   const s = newSnowGame({ players: 1, skipIntro: true });
   s.enemies = [];
@@ -402,34 +448,42 @@ test('五大Boss配置、2P血量平衡、50层尖刺与Time模式倒计时', ()
 
 test('超时刷出南瓜头与幽灵、2P中途加入以及命用完后继续', () => {
   const s = newSnowGame({ players: 1, skipIntro: true });
-  assert.equal(INITIAL_LIVES, 5);
-  assert.equal(s.players[0].lives, 5);
+  assert.equal(INITIAL_LIVES, 30);
+  assert.equal(s.players[0].lives, 30);
   assert.equal(s.players[1].active, false);
+  // 按住加入键不重复触发；松开再按才加入
   tickSnow(s, { p2: { join: true } });
   assert.equal(s.players[1].active, true);
-  assert.equal(s.players[1].lives, 5);
+  assert.equal(s.players[1].lives, 30);
   assert.equal(s.mode, 2);
+  s.players[1].active = false;
+  s.mode = 1;
+  tickSnow(s, { p2: { join: true } });
+  assert.equal(s.players[1].active, false, '按住加入键不应再次把妹妹拉进来');
+  tickSnow(s, { p2: { join: false } });
+  tickSnow(s, { p2: { join: true } });
+  assert.equal(s.players[1].active, true);
 
   // 推进超时刷出南瓜头
   s.stageTimer = 4799;
   tickSnow(s, {});
   assert.ok(s.enemies.some((e) => e.kind === 'pumpkin'), '超时后应出现南瓜头');
 
-  // 全灭后从本层继续，再给 5 条命，分数和字母留着，可以一直继续
+  // 全灭后从本层继续，再给 30 条命，分数和字母留着，可以一直继续
   s.phase = 'over';
   s.players[0].score = 17900;
   s.players[0].letters = ['S', 'N'];
   s.players[1].score = 800;
   assert.equal(continueSnowGame(s), true);
   assert.equal(s.phase, 'play');
-  assert.equal(s.players[0].lives, 5);
-  assert.equal(s.players[1].lives, 5);
+  assert.equal(s.players[0].lives, 30);
+  assert.equal(s.players[1].lives, 30);
   assert.equal(s.players[0].score, 17900);
   assert.deepEqual(s.players[0].letters, ['S', 'N']);
   assert.equal(s.players[1].score, 800);
   s.phase = 'over';
   assert.equal(continueSnowGame(s), true);
-  assert.equal(s.players[0].lives, 5);
+  assert.equal(s.players[0].lives, 30);
   assert.equal(s.players[0].score, 17900);
 
   // 12 首原声曲目检查

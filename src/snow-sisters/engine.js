@@ -17,7 +17,7 @@ import { createBossForFloor, hitBossWithBall, hitBossWithShot, isBossDefeated, u
 export const SAVE_KEY = 'garden-snow-sisters-v1';
 export const RECORD_KEY = 'garden-snow-sisters-record-v1';
 export const FIXED_DT = 1000 / 60;
-export const INITIAL_LIVES = 5;
+export const INITIAL_LIVES = 30;
 
 function makePlayer(id, active, x = 104, y = 224) {
   return {
@@ -148,6 +148,7 @@ export function newSnowGame({
     hiddenHits: 0,
     hiddenRevealed: false,
     warpCollectorId: null,
+    joinHeld: false,
   };
   loadFloor(s, s.floor);
   return s;
@@ -493,10 +494,11 @@ export function tickSnow(s, rawInput = {}) {
     return;
   }
 
-  // 检查 2P 中途按加入键
-  if (in2.join && !s.players[1].active) {
+  // 2P 加入只认按下瞬间，避免标题页按 Enter 开 1P 后按键还按着就误把妹妹拉进来。
+  if (in2.join && !s.joinHeld && !s.players[1].active) {
     joinSecondPlayer(s);
   }
+  s.joinHeld = !!in2.join;
 
   // Time 竞速模式倒计时
   if (s.timeMode) {

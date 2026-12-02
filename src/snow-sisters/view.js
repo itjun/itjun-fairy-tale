@@ -175,15 +175,21 @@ export async function createSnowView(host, onResize) {
           materials.delete(old);
         }
       }
-      const tex = makeCanvasTex(192, 48, (g) => {
+      // 先量字宽，长中文（开场提示、一球全灭等）不被 192 画布裁掉。
+      const measure = document.createElement('canvas').getContext('2d');
+      measure.font = 'bold 28px "LXGW WenKai", "PingFang SC", sans-serif';
+      const textW = Math.ceil(measure.measureText(text).width);
+      const width = Math.max(192, textW + 36);
+      const height = 48;
+      const tex = makeCanvasTex(width, height, (g) => {
         g.font = 'bold 28px "LXGW WenKai", "PingFang SC", sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.lineWidth = 7;
         g.strokeStyle = '#152038';
-        g.strokeText(text, 96, 24);
+        g.strokeText(text, width / 2, height / 2);
         g.fillStyle = color;
-        g.fillText(text, 96, 24);
+        g.fillText(text, width / 2, height / 2);
       });
       textures.add(tex);
       material(key, tex, true);
@@ -734,15 +740,22 @@ export async function createSnowView(host, onResize) {
       drawLine(bankKeyOf(len), sl.x1 + ox, sl.y1 + oy, sl.x2 + ox, sl.y2 + oy, 13);
     }
 
-    // 开场过场：阿奇奇大魔王掠走双胞胎公主
+    // 开场过场：阿奇奇大魔王掠走双胞胎公主；1P 只出场姐姐，2P 姐妹同屏。
     if (s.phase === 'intro') {
       const lift = Math.max(0, 150 - s.introTimer) * 0.45;
+      const isCoop = s.mode === 2 || s.players[1]?.active;
       draw('b15', 128, 92 - lift, 44, 44);
       draw('i19', 128, 134 - lift, 34, 34);
-      draw('p4', 86, 206, 22, 22);
-      draw('p14', 170, 206, -22, 22);
-      const pop = popupMaterial('救出双胞胎公主！', '#ffe67b');
-      draw(pop, 128, 174, 150, 24);
+      if (isCoop) {
+        draw('p4', 86, 206, 22, 22);
+        draw('p14', 170, 206, -22, 22);
+      } else {
+        draw('p4', 128, 206, 24, 24);
+      }
+      const tip = isCoop ? '救出双胞胎公主！' : '救出被抓走的公主！';
+      const pop = popupMaterial(tip, '#ffe67b');
+      const tipW = Math.min(220, 28 + tip.length * 18);
+      draw(pop, 128, 174, tipW, 28);
       for (let i = used; i < meshes.length; i++) meshes[i].visible = false;
       renderer.render(scene, camera);
       return;
@@ -912,9 +925,10 @@ export async function createSnowView(host, onResize) {
       }
     }
 
-    // 加分/奖命/提示飘字
+    // 加分/奖命/提示飘字（按字数加宽，避免中文被挤扁裁切）
     for (const pop of s.popups) {
-      draw(popupMaterial(pop.text, pop.color), pop.x, pop.y, 76, 18);
+      const popW = Math.max(76, 20 + String(pop.text).length * 12);
+      draw(popupMaterial(pop.text, pop.color), pop.x, pop.y, popW, 18);
     }
 
     for (let i = used; i < meshes.length; i++) meshes[i].visible = false;

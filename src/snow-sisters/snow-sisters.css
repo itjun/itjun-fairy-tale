@@ -424,8 +424,11 @@
 .sn-title h1 {
   color: #ffe37a;
   font-size: clamp(32px, 7.2cqw, 92px);
+  line-height: 1.35;
   text-shadow: 2px 3px #182144;
   letter-spacing: 0.04em;
+  overflow: visible;
+  white-space: nowrap;
 }
 .sn-title .sn-best {
   color: #9be8fa;
