@@ -1,0 +1,24 @@
+在本机仓库 /Users/itjun/iLearn/itjun-fairy-tale 里，按女儿原画调整四位可玩角色的颜色和发型，使四人都能一眼区分。详细身份和提示词见 docs/art-fix-identity-2026-12-01.md。不要 commit、不要 push、不要建 PR。不要 brew install，不要动 Gun-Nac-Game-Manual.pdf、paseo.json，不要改 girl-player.png，不要重画加纳战机/中国战机和雪姐妹的图集（它们的 2P 紫裙留在小游戏里即可）。不要改坏已经正确的 dad-*（象牙白四口袋短发，dad-attack 已是 1254×1254）。
+
+身份以 public/artworks/7.jpg 和 3.jpg 为准（画廊里这两张是旋转 -90° 观看的，请先自己旋转再看），以及 docs/design/single-player-characters/README.md。family.png 不优先于原画。当前 public/assets 里姐姐顶髻、妹妹马尾，是按合照改过的，和原画相反，不能当目标参考。
+
+目标：
+- 妈妈：大顶髻+两侧长发，红色三角裙约 #C41E3A。四张 mom-*。
+- 姐姐：两侧发束、没有顶髻，粉红三角裙约 #F0559A。四张 sister-*。
+- 妹妹：高椭圆发髻、没有马尾，深玫红短三角裙约 #C2185B；站立/攻击须占满 1254 画布高度约 95%（现在 little-player 头顶空了 378 像素，可见身高只有爸爸的 52%，这要改掉）。四张 little-*。
+- 同步更新 public/assets/family.png（1536×1024），让首页合照与可玩角色一致。
+- 画布尺寸除必要时保持原尺寸。站立/攻击 1254×1254。只允许等比缩放，禁止拉胖拉瘦。
+
+做法：
+1. 先把将要替换的当前文件备份到 public/assets/_backup-2026-12-01/（mom、sister、little 各四张，以及 family.png）。不要覆盖 11-28 的备份。
+2. 用 Image Gen 按提示词重画姐姐、妹妹的 8 张，以及 family.png。妈妈如果只需把现有品红裙改成红色并保住发型和姿势，可以换色；如果换色后仍和姐姐不够区分，或发型不够像原画，就整张重画四张 mom。先写到 staging，验收后再替换。
+3. 原画参考：把 7.jpg、3.jpg 旋转 -90°（或 PIL rotate 90°）后作为身份参考。姿势参考可用当前对应精灵，但不要抄当前错误发型（姐姐顶髻、妹妹马尾）和妹妹过小的画布占比。
+4. 若某张不合格，留在 staging，不要覆盖 public/assets。若 Image Gen 不可用，不要再做剪贴发型，停止并报告。
+
+验收：
+- 并排对比旋转后的 7.jpg、3.jpg：四人发型与裙色都能分开，且对得上表里的身份。
+- 妹妹站立可见高度应接近画布的 95%，1080p 下可见身高应接近设定 1.90/2.65（约为爸爸可见身高的 70% 上下，绝不能再是 52%）。
+- 主线 little-player / little-attack 不能再是紫裙。
+- 写出前后测量和预览（合照原画 vs 新四人站立；新的 12 张总览）。预览放到 public/assets/_backup-2026-12-01/previews/。
+
+完成后报告改了哪些路径、测量、预览、哪些做不到。不要 commit 或 push。
