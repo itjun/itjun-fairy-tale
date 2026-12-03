@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { PLAYABLE_WORLDS, findStage } from '../shared/levels.js';
 import { ATLAS_LANDMARKS, ADVENTURE_WORLDS, findLandmark, isLastAdventureWorld, nextAdventureWorld } from '../shared/world-atlas.js';
 
-test('世界地图包含 10 个地标：7 处跳台、北方雪山小雪人姐妹、东海海岛冒险岛、空军基地中国战机', () => {
-  assert.equal(ATLAS_LANDMARKS.length, 10);
+test('世界地图包含 11 个地标：7 处跳台、北方雪山小雪人姐妹、东海海岛冒险岛、空军基地中国战机、滚滚弹珠城', () => {
+  assert.equal(ATLAS_LANDMARKS.length, 11);
   const ids = ATLAS_LANDMARKS.map(item => item.id);
-  assert.equal(new Set(ids).size, 10);
+  assert.equal(new Set(ids).size, 11);
 
   const snow = findLandmark('snow');
   assert.equal(snow.game, 'snow-sisters');
@@ -26,6 +26,13 @@ test('世界地图包含 10 个地标：7 处跳台、北方雪山小雪人姐�
   assert.equal(airbase.region, '中国战机');
   assert.equal(airbase.stage, null);
   assert.ok(airbase.art.endsWith('atlas-airbase.png'));
+
+  const pinball = findLandmark('pinball');
+  assert.equal(pinball.game, 'roller-pinball');
+  assert.equal(pinball.name, '滚滚弹珠城');
+  assert.equal(pinball.region, '弹珠乐园');
+  assert.equal(pinball.stage, null);
+  assert.ok(pinball.art.endsWith('atlas-pinball.png'));
 
   const platforms = ATLAS_LANDMARKS.filter(item => item.game === 'platform');
   assert.equal(platforms.length, 7);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { openStore } from '../server/store.mjs';
 import {
-  FLIGHT_PLAYTIME_KEY, ISLAND_PLAYTIME_KEY, bankSession, flightPlaytime, formatPlaytime, frameSeconds, islandPlaytime, readLedger, recordSession, snowPlaytime,
+  FLIGHT_PLAYTIME_KEY, ISLAND_PLAYTIME_KEY, PINBALL_PLAYTIME_KEY, bankSession, flightPlaytime, formatPlaytime, frameSeconds, islandPlaytime, pinballPlaytime, readLedger, recordSession, snowPlaytime,
 } from '../src/playtime.js';
 
 function memoryStorage() {
@@ -43,13 +43,17 @@ test('没有账本时，用当前存档的帧数补出本局', () => {
   storage.setItem('garden-gun-nac-flight-v1', JSON.stringify({ frame: 60 * 90 }));
   storage.setItem('garden-snow-sisters-v1', JSON.stringify({ frame: 60 * 30 + 5 }));
   storage.setItem('garden-adventure-island-v1', JSON.stringify({ frame: 60 * 42 + 10 }));
+  storage.setItem('garden-roller-pinball-v1', JSON.stringify({ frame: 60 * 55 + 3 }));
   assert.equal(flightPlaytime(storage), 90);
   assert.equal(snowPlaytime(storage), 30);
   assert.equal(islandPlaytime(storage), 42);
+  assert.equal(pinballPlaytime(storage), 55);
   bankSession(FLIGHT_PLAYTIME_KEY, 90, storage);
   bankSession(ISLAND_PLAYTIME_KEY, 42, storage);
+  bankSession(PINBALL_PLAYTIME_KEY, 55, storage);
   assert.equal(flightPlaytime(storage), 90);
   assert.equal(islandPlaytime(storage), 42);
+  assert.equal(pinballPlaytime(storage), 55);
 });
 
 test('存档损坏时累计按零显示', () => {

@@ -420,3 +420,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - 小怪本体与弹丸由 `scripts/build-shape-enemy-art.mjs` 生成，输出 `public/assets/monster-<id>.png` 与 `shot-<id>.png`；图形颜色取自女儿笔迹，带笑脸的本体与无脸半透明弹丸。修改图形或颜色时改脚本重新生成，不手改 PNG。
 - 小怪目录的 `shot` 字段指定弹丸图；普通攻击时弹丸沿用原来的瞄准和速度，只换图形。
 - 几何小怪进入各世界随机池，地图版本升到第 12 版，进行中的旧版冒险按规则清除（用户确认）。成绩本历史保留；以后再换地图版本，仍要先问。
+
+## 滚滚弹珠城（2026-12-03）
+
+- 按女儿磁力画板双圆球小怪兽涂鸦（原图归档在 `docs/design/roller-pinball/daughter-original-2026-12-03.jpg`），在世界地图东南角新增第 11 个独立地标 `pinball`（名称「滚滚弹珠城」，区域「弹珠乐园」，贴图 `public/assets/atlas-pinball.png`），保留原有 10 个地标。
+- 玩法为高清彩笔弹珠打砖块闯关（`src/roller-pinball/`），支持 1P 单人（蓝格轮轮托板、笑脸滚滚变弹珠）与 2P 双人同屏合作（随时加入、柔和防重叠、交替接球触发金色双人合击弹珠）；含 4 大主题 20 关、4 位关底 BOSS、圆形保险杠、成对传送门、8 种道具与每轮 10 命无限续关。
+- 高清素材由 `scripts/build-roller-pinball-art.mjs` 生成到 `public/roller-pinball/` 与 `public/assets/atlas-pinball.png`；Three.js 4∶3 正交渲染（像素比最高 3，默认最高画质，帧间插值）与本地 Web Audio 离线音效/配乐；独立存档键 `garden-roller-pinball-v1`、最高分键 `garden-roller-pinball-record-v1`、游玩时长键 `garden-roller-pinball-playtime-v1`，并接入首页「继续弹珠城」与成绩本游玩时长统计。

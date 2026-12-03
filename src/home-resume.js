@@ -6,14 +6,16 @@ const SAVE_KEYS = {
   'snow-sisters': 'garden-snow-sisters-v1',
   'gun-nac': 'garden-gun-nac-flight-v1',
   'adventure-island': 'garden-adventure-island-v1',
+  'roller-pinball': 'garden-roller-pinball-v1',
 };
 
-const GAMES = ['platform', 'adventure-island', 'gun-nac', 'snow-sisters'];
+const GAMES = ['platform', 'adventure-island', 'gun-nac', 'snow-sisters', 'roller-pinball'];
 
 const LANDMARK_BY_GAME = {
   'adventure-island': 'beach',
   'gun-nac': 'airbase',
   'snow-sisters': 'snow',
+  'roller-pinball': 'pinball',
 };
 
 export function rememberResume(game, storage = localStorage) {
@@ -46,7 +48,7 @@ export function listInProgress(storage = localStorage) {
   const games = [];
   const platform = readAdventure(storage);
   if (platform) games.push({ game: 'platform', isOver: platform.state.survival?.phase === 'over' });
-  for (const game of ['adventure-island', 'gun-nac', 'snow-sisters']) {
+  for (const game of ['adventure-island', 'gun-nac', 'snow-sisters', 'roller-pinball']) {
     if (isStandaloneInProgress(game, storage)) games.push({ game, isOver: false });
   }
   return games;
@@ -74,14 +76,16 @@ export function resumeLabel(resume) {
   if (resume?.game === 'adventure-island') return '继续冒险岛';
   if (resume?.game === 'gun-nac') return '继续飞行';
   if (resume?.game === 'snow-sisters') return '继续高塔';
+  if (resume?.game === 'roller-pinball') return '继续弹珠城';
   return '继续冒险';
 }
 
-// 分不清最近一局时，地图先落在有存档的冒险岛、空军基地或雪山。
+// 分不清最近一局时，地图先落在有存档的冒险岛、空军基地、雪山或滚滚弹珠城。
 export function resumeLandmark(resume, storage = localStorage) {
   if (LANDMARK_BY_GAME[resume?.game]) return LANDMARK_BY_GAME[resume.game];
   if (isStandaloneInProgress('adventure-island', storage)) return 'beach';
   if (isStandaloneInProgress('gun-nac', storage)) return 'airbase';
   if (isStandaloneInProgress('snow-sisters', storage)) return 'snow';
+  if (isStandaloneInProgress('roller-pinball', storage)) return 'pinball';
   return null;
 }

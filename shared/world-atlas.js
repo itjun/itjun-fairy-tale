@@ -126,6 +126,19 @@ export const ATLAS_LANDMARKS = Object.freeze([
     region: '中国战机',
     description: '启动无人机，飞越祖国山川海洋，抵抗侵略者，保家卫国。',
   }),
+  Object.freeze({
+    id: 'pinball',
+    name: '滚滚弹珠城',
+    game: 'roller-pinball',
+    stage: null,
+    art: './assets/atlas-pinball.png',
+    x: 84.5,
+    y: 81.5,
+    portraitX: 84,
+    portraitY: 80.5,
+    region: '弹珠乐园',
+    description: '和蓝格轮轮、笑脸滚滚一起，用彩笔弹珠撞开 20 座欢乐机关关。',
+  }),
 ]);
 
 // 当前仍在跳台冒险主线中的世界（按原始世界顺序，自动跳过已改为其他游戏的地标）。

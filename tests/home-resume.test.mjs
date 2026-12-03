@@ -14,6 +14,7 @@ import { roomFixture } from './helpers/adventure-fixtures.mjs';
 const ISLAND_KEY = 'garden-adventure-island-v1';
 const FLIGHT_KEY = 'garden-gun-nac-flight-v1';
 const SNOW_KEY = 'garden-snow-sisters-v1';
+const PINBALL_KEY = 'garden-roller-pinball-v1';
 
 function memoryStorage() {
   const data = new Map();
@@ -29,6 +30,7 @@ test('只有一局时继续这一局', () => {
   assert.equal(resumeLabel({ game: 'gun-nac', isOver: false }), '继续飞行');
   assert.equal(resumeLabel({ game: 'adventure-island', isOver: false }), '继续冒险岛');
   assert.equal(resumeLabel({ game: 'snow-sisters', isOver: false }), '继续高塔');
+  assert.equal(resumeLabel({ game: 'roller-pinball', isOver: false }), '继续弹珠城');
   assert.equal(resumeLabel({ game: 'platform', isOver: true }), '查看探险结算');
 });
 
@@ -102,4 +104,14 @@ test('跳台结算没看时，按钮仍是查看探险结算', () => {
   assert.equal(resume.game, 'platform');
   assert.equal(resume.isOver, true);
   assert.equal(resumeLabel(resume), '查看探险结算');
+});
+
+test('滚滚弹珠城有进行中存档时，首页显示继续弹珠城并指向新地标', () => {
+  const storage = memoryStorage();
+  storage.setItem(PINBALL_KEY, JSON.stringify({ version: 1, phase: 'playing', stage: 3 }));
+  rememberResume('roller-pinball', storage);
+  const resume = readHomeResume(storage);
+  assert.equal(resume.game, 'roller-pinball');
+  assert.equal(resumeLabel(resume), '继续弹珠城');
+  assert.equal(resumeLandmark(resume, storage), 'pinball');
 });
