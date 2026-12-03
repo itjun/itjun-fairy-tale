@@ -26,8 +26,13 @@ import {
   newSnowGame,
   tickSnow,
 } from '../src/snow-sisters/engine.js';
-import { makeEnemy } from '../src/snow-sisters/enemies.js';
-import { bounceSnowballUp, createSnowballFromEnemy, kickSnowball } from '../src/snow-sisters/snowball.js';
+import { getPumpkinWarning, makeEnemy, pumpkinAppearLimit } from '../src/snow-sisters/enemies.js';
+import {
+  bounceSnowballUp,
+  clashShotAgainstHazards,
+  createSnowballFromEnemy,
+  kickSnowball,
+} from '../src/snow-sisters/snowball.js';
 import { BOSS_REWARDS, hitBossWithShot, isBossDefeated } from '../src/snow-sisters/bosses.js';
 import { SNOW_TRACKS } from '../src/snow-sisters/sound.js';
 
@@ -459,6 +464,72 @@ test('五大Boss配置、2P血量平衡、50层尖刺与Time模式倒计时', ()
   tickSnow(tm, {});
   tickSnow(tm, {});
   assert.equal(tm.phase, 'over');
+});
+
+test('南瓜倒计时：普通 80 秒、限时 45 秒，Boss 层不提示，出现后标记 arrived', () => {
+  const normal = newSnowGame({ players: 1, skipIntro: true });
+  assert.equal(pumpkinAppearLimit(normal), 4800);
+  let warn = getPumpkinWarning(normal);
+  assert.equal(warn.arrived, false);
+  assert.equal(warn.framesLeft, 4800);
+  normal.stageTimer = 4800 - 90;
+  warn = getPumpkinWarning(normal);
+  assert.equal(warn.framesLeft, 90);
+
+  const timed = newSnowGame({ players: 1, timeMode: true, skipIntro: true });
+  assert.equal(pumpkinAppearLimit(timed), 2700);
+  assert.equal(getPumpkinWarning(timed).framesLeft, 2700);
+
+  const boss = newSnowGame({ players: 1, startFloor: 10, skipIntro: true });
+  assert.equal(getPumpkinWarning(boss), null);
+
+  normal.stageTimer = 4799;
+  tickSnow(normal, {});
+  warn = getPumpkinWarning(normal);
+  assert.equal(warn.arrived, true);
+  assert.ok(normal.enemies.some((e) => e.kind === 'pumpkin'));
+});
+
+test('雪片可与怪物火焰、手里剑等弹丸互相抵消', () => {
+  const s = newSnowGame({ players: 1, skipIntro: true });
+  s.enemies = [];
+  s.boss = null;
+  s.hazards = [{ id: ++s.serial, kind: 'flame', x: 120, y: 210, vx: -1.5, vy: 0, life: 40 }];
+  s.shots = [
+    {
+      id: ++s.serial,
+      owner: 1,
+      x: 118,
+      y: 208,
+      vx: 3,
+      vy: 0,
+      life: 12,
+      wasRiding: true,
+      power: 1,
+      r: 4.5,
+    },
+  ];
+  assert.equal(clashShotAgainstHazards(s, s.shots[0]), true);
+  assert.equal(s.hazards.length, 0);
+  assert.ok(s.sounds.includes('freeze'));
+
+  s.hazards = [{ id: ++s.serial, kind: 'shuriken', x: 140, y: 200, vx: -2, vy: 0, life: 40 }];
+  s.shots = [
+    {
+      id: ++s.serial,
+      owner: 1,
+      x: 138,
+      y: 198,
+      vx: 3,
+      vy: 0,
+      life: 12,
+      wasRiding: true,
+      power: 1,
+      r: 4.5,
+    },
+  ];
+  tickSnow(s, {});
+  assert.equal(s.hazards.some((h) => h.kind === 'shuriken'), false, '飞过来的手里剑应被雪片挡掉');
 });
 
 test('超时刷出南瓜头与幽灵、2P中途加入以及命用完后继续', () => {

@@ -231,6 +231,34 @@ function shouldDropForBelowTarget(floorDef, shot, target, supportY, prevFoot) {
   return aheadSupport == null || aheadSupport > supportY + 6;
 }
 
+/** 雪片可抵消的怪物弹丸 / 残火（地面残火也能浇灭）。 */
+export const CLASHABLE_HAZARDS = new Set(['flame', 'shuriken', 'fireBomb', 'orb', 'trapBubble', 'firePatch', 'blast']);
+
+export function clashShotAgainstHazards(s, shot) {
+  for (let i = s.hazards.length - 1; i >= 0; i--) {
+    const h = s.hazards[i];
+    if (!CLASHABLE_HAZARDS.has(h.kind)) continue;
+    const hr = h.r || (h.kind === 'firePatch' || h.kind === 'blast' ? 12 : 7);
+    if (Math.abs(shot.x - h.x) < shot.r + hr && Math.abs(shot.y - (h.y - (h.kind === 'firePatch' ? 0 : 2))) < shot.r + hr + 2) {
+      s.hazards.splice(i, 1);
+      s.sounds.push('freeze');
+      spawnPopup(s, (shot.x + h.x) * 0.5, Math.min(shot.y, h.y) - 10, '❄️挡掉!', '#9ad8ff');
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 怪物弹丸挪过来后，再和还在飞的雪片对消一次。 */
+export function clashRemainingShotsWithHazards(s) {
+  if (!s.shots.length || !s.hazards.length) return;
+  const keep = [];
+  for (const shot of s.shots) {
+    if (!clashShotAgainstHazards(s, shot)) keep.push(shot);
+  }
+  s.shots = keep;
+}
+
 export function updateShots(s, floorDef, onHitBoss) {
   const keep = [];
   for (const shot of s.shots) {
@@ -296,6 +324,9 @@ export function updateShots(s, floorDef, onHitBoss) {
         }
       }
     }
+
+    // 雪片先挡掉怪物的火焰、手里剑等弹丸，再去打怪。
+    if (clashShotAgainstHazards(s, shot)) continue;
 
     let consumed = false;
     for (let i = s.enemies.length - 1; i >= 0; i--) {

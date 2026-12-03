@@ -2,6 +2,7 @@
 
 import { WALL_LEFT, WALL_RIGHT, findSupportY, resolveWallX, slopeAt } from './floors.js';
 import { nextRng, spawnPopup } from './items.js';
+import { clashRemainingShotsWithHazards } from './snowball.js';
 
 export function makeEnemy(s, kind, x, y, dir = 1, extra = {}) {
   return {
@@ -242,8 +243,8 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
     }
   }
 
-  // 更新敌人弹幕与残火危险物
-  const keepHaz = [];
+  // 更新敌人弹幕与残火危险物：先移动，再和雪片对消，最后才判定伤人。
+  const movedHaz = [];
   for (const h of s.hazards) {
     h.life--;
     if (h.life <= 0) continue;
@@ -254,7 +255,7 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
       h.vy += 0.14;
       const sy = findSupportY(floorDef, h.x, prevY, h.y, true);
       if (sy != null && h.vy > 0) {
-        keepHaz.push({ id: ++s.serial, kind: 'firePatch', x: h.x, y: sy, vx: 0, vy: 0, life: 150 });
+        movedHaz.push({ id: ++s.serial, kind: 'firePatch', x: h.x, y: sy, vx: 0, vy: 0, life: 150 });
         continue;
       }
     } else if (h.kind === 'firePatch') {
@@ -267,7 +268,13 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
       h.y += h.vy;
       if (h.x < WALL_LEFT || h.x > WALL_RIGHT || h.y < 12 || h.y > 236) continue;
     }
+    movedHaz.push(h);
+  }
+  s.hazards = movedHaz;
+  clashRemainingShotsWithHazards(s);
 
+  const keepHaz = [];
+  for (const h of s.hazards) {
     let hitPlayer = false;
     for (const p of s.players) {
       if (!p.active || p.state !== 'alive' || p.invuln > 0 || p.giantTimer > 0 || p.ridingBallId) continue;
@@ -283,10 +290,29 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
   s.hazards = keepHaz;
 }
 
+/** 普通模式约 80 秒，Time 模式约 45 秒（60 帧/秒）。Boss 层不刷南瓜。 */
+export function pumpkinAppearLimit(s) {
+  return s?.timeMode ? 2700 : 4800;
+}
+
+/** 给页面倒计时用：Boss 层返回 null；已出现则 arrived；否则给出剩余帧数。 */
+export function getPumpkinWarning(s) {
+  if (!s || s.floor % 10 === 0) return null;
+  if (s.enemies.some((e) => e.kind === 'pumpkin')) {
+    return { arrived: true, framesLeft: 0, limit: pumpkinAppearLimit(s) };
+  }
+  const limit = pumpkinAppearLimit(s);
+  return {
+    arrived: false,
+    framesLeft: Math.max(0, limit - (s.stageTimer | 0)),
+    limit,
+  };
+}
+
 export function spawnPumpkinIfTimedOut(s) {
   if (s.floor % 10 === 0 || s.snowHeadTimer > 0) return;
   s.stageTimer++;
-  const limit = s.timeMode ? 2700 : 4800;
+  const limit = pumpkinAppearLimit(s);
   if (s.stageTimer === limit && !s.enemies.some((e) => e.kind === 'pumpkin')) {
     s.enemies.push(makeEnemy(s, 'pumpkin', 128, 36, 1));
     s.sounds.push('pumpkin');

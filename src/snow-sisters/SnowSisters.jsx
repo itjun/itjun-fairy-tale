@@ -5,6 +5,7 @@ import { useGamepad } from '../input/GamepadSupport.jsx';
 import { PadHint, PadKey } from '../input/PadKey.jsx';
 import { getFloor } from './floors.js';
 import { matchTimeCode } from './bonus.js';
+import { getPumpkinWarning } from './enemies.js';
 import {
   SAVE_KEY,
   RECORD_KEY,
@@ -100,6 +101,32 @@ function BossBar({ boss }) {
   );
 }
 
+function PumpkinWarning({ state }) {
+  if (!state || state.phase !== 'play') return null;
+  const info = getPumpkinWarning(state);
+  if (!info) return null;
+  if (info.arrived) {
+    return (
+      <div className="sn-pumpkin-warn arrived" role="status">
+        <strong>🎃 南瓜头来了！</strong>
+        <small>幽灵会追人，快点清怪过关</small>
+      </div>
+    );
+  }
+  const urgent = info.framesLeft <= 15 * 60;
+  const clock = formatClock(info.framesLeft);
+  return (
+    <div
+      className={'sn-pumpkin-warn' + (urgent ? ' urgent' : '')}
+      role="status"
+      aria-label={`还有 ${clock} 清不完怪，南瓜幽灵就要出现`}
+    >
+      <strong>🎃 {clock}</strong>
+      <small>清不完怪，南瓜幽灵就要来了</small>
+    </div>
+  );
+}
+
 function PlayerStatusCard({ player, tagLabel, cls }) {
   const letters = ['S', 'N', 'O', 'W'];
   return (
@@ -156,6 +183,22 @@ function RailRight({ state, isGamepad, onPause, onJoinP2 }) {
         {formatPlaytime(frameSeconds(state.frame))}
       </span>
       {state.timeMode && <span className="sn-time-pill">TIME {formatClock(state.timeLeft)}</span>}
+      {(() => {
+        const warn = state.phase === 'play' ? getPumpkinWarning(state) : null;
+        if (!warn) return null;
+        if (warn.arrived) {
+          return <span className="sn-pumpkin-rail arrived">🎃 南瓜来了</span>;
+        }
+        return (
+          <span
+            className={'sn-pumpkin-rail' + (warn.framesLeft <= 15 * 60 ? ' urgent' : '')}
+            aria-label={`南瓜还有 ${formatClock(warn.framesLeft)}`}
+          >
+            <small>🎃 南瓜倒计时</small>
+            {formatClock(warn.framesLeft)}
+          </span>
+        );
+      })()}
       {p2.active ? (
         <PlayerStatusCard player={p2} tagLabel="2P 妹妹" cls="p2" />
       ) : (
@@ -727,6 +770,7 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
                   }}
                 />
                 <BossBar boss={s.boss} />
+                <PumpkinWarning state={s} />
                 {isSlot && s.bonus && (
                   <div className="sn-slot-overlay" role="dialog" aria-label={s.bonus.message}>
                     <h2>{s.bonus.message}</h2>
