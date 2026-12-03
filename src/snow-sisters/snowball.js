@@ -165,21 +165,21 @@ function surfaceCrossed(floorDef, x, prevFoot, nextFoot) {
 }
 
 function shotTargetPoint(s, shot) {
-  const dir = Math.sign(shot.vx) || 1;
+  const dir = Math.sign(shot.vx) || (shot.dir || 1);
   let best = null;
   let bestScore = Infinity;
 
   const consider = (x, y) => {
     const dx = x - shot.x;
     const dy = y - shot.y;
-    // 只追前方，且不能往上飘（违反重力）。
-    if (dx * dir < -6) return;
-    if (dy < -10) return;
-    const sameLine = Math.abs(dy) <= 14;
+    // 只追前方附近，且不能往上飘（违反重力）。
+    if (dx * dir < -10) return;
+    if (dy < -8) return;
+    const sameLine = Math.abs(dy) <= 18;
     const below = dy > 2;
     if (!sameLine && !below) return;
-    // 同高优先；越近越好。身后不算，斜上方不算。
-    const score = Math.hypot(dx, Math.max(0, dy)) + (sameLine ? 0 : 18);
+    // 同高优先；越近越好。身后、斜上方不算。
+    const score = Math.hypot(Math.max(0, dx * dir), Math.max(0, dy)) + (sameLine ? 0 : 12);
     if (score < bestScore) {
       bestScore = score;
       best = { x, y, dx, dy, sameLine, below };
@@ -200,58 +200,70 @@ function shotTargetPoint(s, shot) {
 }
 
 function clampShotSpeed(shot, dir, minSpeed, maxSpeed) {
-  if (shot.vx * dir < 0) shot.vx = dir * minSpeed;
+  if (shot.vx * dir <= 0) shot.vx = dir * minSpeed;
   const speed = Math.abs(shot.vx);
   if (speed < minSpeed) shot.vx = dir * minSpeed;
   else if (speed > maxSpeed) shot.vx = Math.sign(shot.vx) * maxSpeed;
 }
 
-function steerShotTowardTarget(shot, target) {
+function steerShotTowardTarget(shot, target, { falling = false } = {}) {
   if (!target) return;
   const dir = Math.sign(shot.vx) || 1;
 
-  if (target.sameLine) {
-    // 直线上自动微调朝怪飞，不改变贴台高度。
-    shot.vx += Math.max(-0.4, Math.min(0.4, target.dx * 0.04));
-    clampShotSpeed(shot, dir, 2.2, 4.6);
-    return;
-  }
+  // 朝目标 X 主动纠偏，远一点也要能拐过去打中。
+  const xPull = Math.max(-1.4, Math.min(1.4, target.dx * (falling || target.below ? 0.12 : 0.09)));
+  shot.vx += xPull;
+  clampShotSpeed(shot, dir, falling || target.below ? 1.8 : 2.4, 4.8);
 
-  if (target.below) {
-    // 向下追踪：略微朝怪的 X 靠，并加快下落，绝不往上。
-    shot.vx += Math.max(-0.7, Math.min(0.7, target.dx * 0.05));
-    clampShotSpeed(shot, dir, 1.6, 4.6);
-    shot.vy = Math.max(shot.vy, Math.min(5.5, 0.55 + target.dy * 0.035));
+  if (target.below && falling) {
+    // 向下追踪：加快下落，绝不往上。
+    shot.vy = Math.max(shot.vy, Math.min(5.8, 1.1 + target.dy * 0.06));
   }
+}
+
+function shouldDropForBelowTarget(floorDef, shot, target, supportY, prevFoot) {
+  if (!target?.below || supportY == null) return false;
+  const dir = Math.sign(shot.vx) || 1;
+  // 已经飞到怪头顶附近，或前方一小段没有同高台面，就提前落下追。
+  if (Math.abs(target.dx) <= 22) return true;
+  const aheadX = shot.x + dir * 10;
+  const aheadSupport = surfaceUnderShot(floorDef, aheadX, prevFoot);
+  return aheadSupport == null || aheadSupport > supportY + 6;
 }
 
 export function updateShots(s, floorDef, onHitBoss) {
   const keep = [];
   for (const shot of s.shots) {
     const prevFoot = shot.y + SHOT_FOOT;
+    const dir = Math.sign(shot.vx) || 1;
+    shot.dir = dir;
     const target = shotTargetPoint(s, shot);
-    if (target) steerShotTowardTarget(shot, target);
+    if (target) steerShotTowardTarget(shot, target, { falling: !shot.wasRiding || shot.vy > 0 });
 
     shot.x += shot.vx;
     if (shot.x < WALL_LEFT || shot.x > WALL_RIGHT) continue;
 
-    // 站在台上发射：贴着台面飞，前方空了就掉到更低的台面或地面。跳起来发射仍走原来的短弧。
+    // 站在台上发射：贴着台面飞；前方空了或要追下方的怪时再落下。跳起来发射仍走原来的短弧。
     let spendsLife = true;
     const supportY = surfaceUnderShot(floorDef, shot.x, prevFoot);
-    if (supportY != null) {
+    const dropForTarget = shouldDropForBelowTarget(floorDef, shot, target, supportY, prevFoot);
+    if (supportY != null && !dropForTarget) {
       shot.y = supportY - SHOT_FOOT;
       shot.vy = 0;
       shot.airTime = 0;
       shot.wasRiding = true;
-    } else if (shot.wasRiding) {
-      shot.vy = Math.min(5.5, Math.max(0, shot.vy) + 0.8);
-      if (target?.below) steerShotTowardTarget(shot, target);
+      if (target?.sameLine) spendsLife = false;
+    } else if (shot.wasRiding || dropForTarget) {
+      shot.wasRiding = true;
+      shot.vy = Math.min(5.8, Math.max(0.35, shot.vy) + 0.85);
+      if (target?.below) steerShotTowardTarget(shot, target, { falling: true });
       shot.y += shot.vy;
       const landed = surfaceCrossed(floorDef, shot.x, prevFoot, shot.y + SHOT_FOOT);
       if (landed != null) {
         shot.y = landed - SHOT_FOOT;
         shot.vy = 0;
         shot.airTime = 0;
+        if (target?.sameLine || target?.below) spendsLife = false;
       } else {
         shot.airTime = (shot.airTime || 0) + 1;
         spendsLife = false;
@@ -259,15 +271,18 @@ export function updateShots(s, floorDef, onHitBoss) {
     } else {
       // 空中发射：可向下追怪，但不能把轨迹抬高去追头顶的怪。
       if (target?.below) {
-        steerShotTowardTarget(shot, target);
+        steerShotTowardTarget(shot, target, { falling: true });
       } else if (target?.sameLine && shot.vy < 0) {
         shot.vy = Math.min(shot.vy, -0.05);
       }
       shot.y += shot.vy;
       shot.vy += 0.065;
-      if (shot.vy < 0 && target && target.dy < -4) shot.vy = Math.min(0, shot.vy + 0.08);
+      if (shot.vy < 0 && target && target.dy < -4) shot.vy = Math.min(0, shot.vy + 0.12);
+      if (target) spendsLife = false;
     }
-    if (shot.y > 236 || shot.airTime > 50) continue;
+    if (shot.y > 236 || shot.airTime > 70) continue;
+    shot.chaseTime = (shot.chaseTime || 0) + 1;
+    if (shot.chaseTime > 110) continue;
 
     // 检查 FC 隐藏连续射击彩蛋点
     if (floorDef.hidden && !s.hiddenRevealed) {

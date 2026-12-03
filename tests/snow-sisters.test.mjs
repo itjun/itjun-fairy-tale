@@ -118,27 +118,43 @@ test('二层台面前方空地时雪片会落到地面并打到下面的怪物',
   assert.equal(leftGround, false, '连续地面上雪片应贴着台面飞');
 });
 
-test('雪片直线或向下自动追怪，不会往上飘去追', () => {
+test('雪片直线或向下自动追怪并打中，不会往上飘去追', () => {
   const s = newSnowGame({ players: 1, skipIntro: true });
   s.enemies = [];
   s.boss = null;
   const p1 = s.players[0];
-  p1.x = 60;
+  p1.x = 48;
   p1.y = 224;
   p1.dir = 1;
   p1.onGround = true;
   p1.cooldown = 0;
 
-  // 同高偏下前方：雪片应把轨迹往怪的 X 靠。
-  const ahead = makeEnemy(s, 'goblin', 150, 224, -1);
+  // 同高前方：直线追踪后必须打中。
+  const ahead = makeEnemy(s, 'goblin', 168, 224, -1);
+  ahead.vx = 0;
   s.enemies = [ahead];
   tickSnow(s, { p1: { shoot: true } });
   assert.equal(s.shots.length, 1);
-  const grounded = s.shots[0];
-  const startX = grounded.x;
-  for (let i = 0; i < 18; i++) tickSnow(s, {});
-  assert.ok(s.shots[0] || ahead.snow > 0, '雪片应继续飞或已命中同高小怪');
-  if (s.shots[0]) assert.ok(s.shots[0].x > startX, '同高追怪时仍向前飞');
+  for (let i = 0; i < 55 && ahead.snow === 0; i++) tickSnow(s, {});
+  assert.ok(ahead.snow > 0, '同高直线追踪应打中前方小怪');
+
+  // 二层台上打地面偏一侧的怪：落下后要拐过去打中。
+  s.shots = [];
+  s.snowballs = [];
+  const upper = getFloor(1).platforms.find((pl) => pl.y === 188 && pl.x2 < 120);
+  assert.ok(upper);
+  const below = makeEnemy(s, 'goblin', 148, 224, -1);
+  below.vx = 0;
+  s.enemies = [below];
+  p1.x = upper.x2 - 14;
+  p1.y = upper.y;
+  p1.dir = 1;
+  p1.onGround = true;
+  p1.cooldown = 0;
+  tickSnow(s, { p1: { shoot: true } });
+  assert.equal(s.shots.length, 1);
+  for (let i = 0; i < 70 && below.snow === 0; i++) tickSnow(s, {});
+  assert.ok(below.snow > 0, '向下追踪应打中更低处的小怪');
 
   // 头顶有怪时，下落中的雪片不得把 vy 抬成向上。
   s.shots = [];
@@ -150,7 +166,6 @@ test('雪片直线或向下自动追怪，不会往上飘去追', () => {
   p1.cooldown = 0;
   tickSnow(s, { p1: { shoot: true } });
   assert.equal(s.shots.length, 1);
-  // 推到台缘外，进入下落
   const falling = s.shots[0];
   falling.x = 130;
   falling.wasRiding = true;
