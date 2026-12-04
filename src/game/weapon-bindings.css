@@ -6,7 +6,7 @@
   color:#4b3426;
 }
 .weapon-bindings::before {
-  content:''; position:fixed; inset:0; background:url('/assets/paper-texture.png') center / 640px auto;
+  content:''; position:fixed; inset:0; background:url('/assets/paper-texture.webp') center / 640px auto;
   opacity:.24; mix-blend-mode:multiply; pointer-events:none;
 }
 .weapon-bindings header {
@@ -33,7 +33,7 @@
   background:#fbefd8; transition:none; transform:none;
 }
 #root .weapon-wheel > button::before,.weapon-wheel-center::before {
-  content:''; position:absolute; inset:0; background:url('/assets/paper-texture.png') center / 520px auto;
+  content:''; position:absolute; inset:0; background:url('/assets/paper-texture.webp') center / 520px auto;
   opacity:.20; mix-blend-mode:multiply; pointer-events:none;
 }
 #root .weapon-wheel > button[aria-pressed="true"], #root .weapon-wheel > button:focus-visible {

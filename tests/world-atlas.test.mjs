@@ -25,14 +25,14 @@ test('世界地图包含 11 个地标：7 处跳台、北方雪山小雪人姐�
   assert.equal(airbase.name, '空军基地');
   assert.equal(airbase.region, '中国战机');
   assert.equal(airbase.stage, null);
-  assert.ok(airbase.art.endsWith('atlas-airbase.png'));
+  assert.ok(airbase.art.endsWith('atlas-airbase.webp'));
 
   const pinball = findLandmark('pinball');
   assert.equal(pinball.game, 'roller-pinball');
   assert.equal(pinball.name, '滚滚弹珠城');
   assert.equal(pinball.region, '弹珠乐园');
   assert.equal(pinball.stage, null);
-  assert.ok(pinball.art.endsWith('atlas-pinball.png'));
+  assert.ok(pinball.art.endsWith('atlas-pinball.webp'));
 
   const platforms = ATLAS_LANDMARKS.filter(item => item.game === 'platform');
   assert.equal(platforms.length, 7);

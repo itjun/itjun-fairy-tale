@@ -80,7 +80,7 @@ export function WeaponBindingsPage({ adventure, isGamepad, onBack, onBind }) {
         const item = attackItem(id);
         return <button key={id} type="button" aria-label={item.name} aria-pressed={selected === id} data-attack={id}
           style={wheelShape(index, items.length)} onClick={() => setSelected(id)}>
-          <img src={`./assets/${item.image}.png`} alt="" />
+          <img src={`./assets/${item.image}.webp`} alt="" />
         </button>;
       })}
       <div className="weapon-wheel-center">

@@ -10,7 +10,7 @@ import { LAYER } from '../shared/room-terrain.js';
 import { addForestViews } from '../src/game/forest-view.js';
 
 async function material(name) {
-  const { width, height } = await sharp(fileURLToPath(new URL(`../public/assets/${name}.png`, import.meta.url))).metadata();
+  const { width, height } = await sharp(fileURLToPath(new URL(`../public/assets/${name}.webp`, import.meta.url))).metadata();
   return new THREE.MeshBasicMaterial({ map: new THREE.Texture({ width, height }), transparent: true, alphaTest: .08 });
 }
 // 素材只读尺寸，裁剪方式和引擎里一样，这样量出来的贴图高度就是游戏里的高度。
@@ -67,7 +67,7 @@ test('树冠救援的地面和静止叶台在落脚面内侧没有贴图缺口',
   const world = createRoomWorld(42, 'forest-rescue'), game = render(world);
   const leaf = world.platforms.find(p => p.skin === 'leaf' && !p.isMoving);
   for (const [platform, image] of [[world.start, 'terrain-bank'], [leaf, 'lift-leaf']]) {
-    const { data, info } = await sharp(fileURLToPath(new URL(`../public/assets/${image}.png`, import.meta.url)))
+    const { data, info } = await sharp(fileURLToPath(new URL(`../public/assets/${image}.webp`, import.meta.url)))
       .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const view = game.platformViews.get(platform.id);
     // 在台面下沿水平方向采样实际 PNG 的透明度，端点内侧应当连成一整块。

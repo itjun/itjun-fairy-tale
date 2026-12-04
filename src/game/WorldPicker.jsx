@@ -71,7 +71,7 @@ export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, fres
     backLabel="回地图" onBack={() => { setError(''); setListing(false); }}>
     <div className="world-saves" aria-label="选择要继续的冒险">{entries.map(saved =>
       <button key={saved.run.id} data-run={saved.run.id} onClick={() => enterPlatform(landmark, saved)}>
-        <img src={`./assets/${CHARACTERS[saved.state.survival.character].image}.png`} alt="" />
+        <img src={`./assets/${CHARACTERS[saved.state.survival.character].image}.webp`} alt="" />
         <span><strong>{CHARACTERS[saved.state.survival.character].name}</strong>
           <small>第 {saved.state.adventure.cycle || 1} 轮 · 第 {saved.state.rooms.path.length} 段 · {difficultyOf(saved.state.adventure.difficulty).name}</small>
           <small>{new Date(saved.run.startedAt).toLocaleString('zh-CN')}</small></span>

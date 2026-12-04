@@ -16,6 +16,8 @@ files:
   - LICENSE
   - THIRD_PARTY_NOTICES.md
   - '!node_modules/**/*'
+  - '!dist/client/assets/_backup*/**'
+  - '!archive/**'
 asar: true
 npmRebuild: false
 artifactName: 'GardenKingdom-${version}-${os}-${arch}.${ext}'

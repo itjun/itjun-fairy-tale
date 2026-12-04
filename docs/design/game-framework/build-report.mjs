@@ -24,7 +24,7 @@ const screenshot = await readFile(new URL('./cycle-2.webp', import.meta.url))
 const probe = JSON.parse(await readFile(new URL('./probe-results.json', import.meta.url), 'utf8'));
 const imageIds = [...new Set([...Object.values(CHARACTERS).map(c=>c.image), ...[WEAPONS,UPGRADES,MONSTERS,SPELLS,COLLECTIBLES,TIMED_ITEMS].flatMap(c=>Object.values(c).map(i=>i.image)), ...Object.values(BOSS_THEMES).map(i=>i.image), ...WORLD_ACTS.map(i=>i.image)])];
 for (const id of imageIds) {
-  const buffer = await sharp(new URL(`../../../public/assets/${id}.png`, import.meta.url).pathname).resize(160,160,{fit:'inside',withoutEnlargement:true}).webp({quality:80}).toBuffer();
+  const buffer = await sharp(new URL(`../../../public/assets/${id}.webp`, import.meta.url).pathname).resize(160,160,{fit:'inside',withoutEnlargement:true}).webp({quality:80}).toBuffer();
   images[id] = `data:image/webp;base64,${buffer.toString('base64')}`;
 }
 const worlds = WORLD_ACTS.map(stage=>{ const world=createRoomWorld(42,stage),boss=world.enemies.find(e=>e.isBoss);return {...stage,boss:{name:boss.name,image:boss.image,hp:boss.hp,skills:boss.skills.map(s=>({name:s.name,kind:s.kind}))},monsters:EXPANDED_THEME_MONSTERS[stage.themeId]};});

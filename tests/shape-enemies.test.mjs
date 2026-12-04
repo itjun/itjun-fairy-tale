@@ -19,7 +19,7 @@ test('几何小怪有本体图和同形弹丸图，并且进入某个世界的�
     assert.equal(spec.image, `monster-${kind}`);
     assert.equal(spec.shot, `shot-${kind}`);
     for (const name of [spec.image, spec.shot]) {
-      assert.ok(existsSync(path.join(ROOT, 'public', 'assets', `${name}.png`)), `缺少素材 ${name}.png`);
+      assert.ok(existsSync(path.join(ROOT, 'public', 'assets', `${name}.webp`)), `缺少素材 ${name}.webp`);
     }
     assert.ok(pooled.has(kind), `${kind} 没有进任何世界的怪物池`);
   }

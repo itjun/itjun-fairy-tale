@@ -8,10 +8,10 @@
 }
 :root {
   --hand-font: GardenHand, 'Kaiti SC', KaiTi, serif;
-  --paper-panel: url('/assets/ui-paper-panel.png');
-  --paper-button: url('/assets/ui-button-cream.png');
-  --green-button: url('/assets/ui-button-green.png');
-  --pink-button: url('/assets/ui-button-pink.png');
+  --paper-panel: url('/assets/ui-paper-panel.webp');
+  --paper-button: url('/assets/ui-button-cream.webp');
+  --green-button: url('/assets/ui-button-green.webp');
+  --pink-button: url('/assets/ui-button-pink.webp');
 }
 body, #root, #root .platform-game, #root .score-screen {
   font-family: var(--hand-font);

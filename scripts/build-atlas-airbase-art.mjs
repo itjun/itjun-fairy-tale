@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * 生成世界地图上的「空军基地」彩笔插画贴图（public/assets/atlas-airbase.png）。
+ * 生成世界地图上的「空军基地」彩笔插画贴图（public/assets/atlas-airbase.webp）。
  * 画风对齐 adventure-china-atlas.webp：彩笔粗墨线、蜡笔颗粒质感、透明底，叠加在画纸上自然融入。
  */
 import sharp from 'sharp';
 
-const OUT = 'public/assets/atlas-airbase.png';
+const OUT = 'public/assets/atlas-airbase.webp';
 const INK = '#263a5c';
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="576" viewBox="0 0 384 288">
@@ -92,5 +92,5 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="576" vi
   </g>
 </svg>`;
 
-await sharp(Buffer.from(svg)).png().toFile(OUT);
+await sharp(Buffer.from(svg)).webp({ quality: 92, alphaQuality: 100 }).toFile(OUT);
 console.log(`已生成 ${OUT}`);

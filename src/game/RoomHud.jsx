@@ -39,18 +39,18 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
   return <div className="room-hud" inert={!isPlaying}>
     <div key={rooms.areaId || rooms.roomId} className="room-fade" aria-hidden="true" />
     <aside className="room-hud-life" aria-label="玩家血量与命数">
-      <img src={`./assets/${person.image}.png`} alt={person.name} />
+      <img src={`./assets/${person.image}.webp`} alt={person.name} />
       <div>
-        <span className="room-hud-lives" aria-label={`还有 ${survival.lives} 条命`}>{Array.from({ length: Math.min(survival.lives, 6) }, (_, index) => <img key={index} src="./assets/life-potion.png" alt="" />)}{survival.lives > 6 && <b>×{survival.lives}</b>}</span>
+        <span className="room-hud-lives" aria-label={`还有 ${survival.lives} 条命`}>{Array.from({ length: Math.min(survival.lives, 6) }, (_, index) => <img key={index} src="./assets/life-potion.webp" alt="" />)}{survival.lives > 6 && <b>×{survival.lives}</b>}</span>
         <progress aria-label="玩家血量" value={survival.hp} max={survival.maxHp} />
         <small>血量 {survival.hp} / {survival.maxHp}{talent && <em>{talent}</em>}</small>
-        {flightSeconds > 0 && <span className="balloon-timer" role="timer" data-ending={flightSeconds <= 3}><img src="./assets/hot-air-balloon.png" alt="" />热气球 <b>{flightSeconds} 秒</b></span>}
+        {flightSeconds > 0 && <span className="balloon-timer" role="timer" data-ending={flightSeconds <= 3}><img src="./assets/hot-air-balloon.webp" alt="" />热气球 <b>{flightSeconds} 秒</b></span>}
       </div>
     </aside>
     <aside className="room-hud-path" aria-label="这一章的房间">
       {rooms.forest ? <ol className="forest-family" aria-label="幼鸟救援进度">
         {['crown', 'roots'].map((side, index) => <li key={side} data-home={rooms.forest[side] === 5}>
-          <img src="./assets/forest-owlet.png" alt=""/><strong>{index ? '树根' : '树冠'}</strong>
+          <img src="./assets/forest-owlet.webp" alt=""/><strong>{index ? '树根' : '树冠'}</strong>
           <small>{RESCUE_STATUS[rooms.forest[side]]}</small>
         </li>)}
       </ol> : <ol>{rooms.layers.map((layer, index) => <li key={index} data-kind={layer.kind || 'unknown'} aria-current={index === rooms.depth || undefined}>
@@ -61,11 +61,11 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
       {isPlaying && stats.enemyGuide?.isNearBarrier && <small className="room-barrier-hint">打完这片小怪，栅栏就会打开</small>}
     </aside>
     {isPlaying && stats.enemyGuide && <div className="room-enemy-guide" data-enemy-id={stats.enemyGuide.id} data-edge={stats.enemyGuide.isAtEdge} style={{ left: `${stats.enemyGuide.x}%`, top: `${stats.enemyGuide.y}%` }}>
-      <span><img src={`./assets/${stats.enemyGuide.image}.png`} alt={stats.enemyGuide.name} />{stats.enemyGuide.label}</span>
+      <span><img src={`./assets/${stats.enemyGuide.image}.webp`} alt={stats.enemyGuide.name} />{stats.enemyGuide.label}</span>
       <ArrowRight size={30} weight="bold" aria-hidden="true" style={{ transform: `rotate(${stats.enemyGuide.angle}deg)` }} />
     </div>}
     <aside className="room-hud-side" aria-label="碎片和积分">
-      <span><img src="./assets/upgrade-recycle.png" alt="" />碎片 <b>{stats.adventure?.resources?.balance || 0}</b></span>
+      <span><img src="./assets/upgrade-recycle.webp" alt="" />碎片 <b>{stats.adventure?.resources?.balance || 0}</b></span>
       <span>积分 <b key={stats.score} className="score-total">{stats.score}</b></span>
       <span className="room-hud-playtime">已玩 <b>{formatPlaytime(stats.seconds)}</b></span>
       {rooms.combo >= 2 && <span key={rooms.combo} className="room-hud-combo">连击 {rooms.combo}</span>}
@@ -100,8 +100,8 @@ export function RunOverview({ stats, onBack, backLabel }) {
     <section aria-label="武器和大招">
       <h2>武器和大招</h2>
       <ul className="overview-cards">
-        {weapons.map(id => <li key={id} style={{ '--rarity-color': RARITIES[quality(`weapon:${id}`)].color }}><img src={`./assets/${WEAPONS[id].image}.png`} alt="" /><strong>{WEAPONS[id].name}</strong><small>每枚伤害 {stats.weaponStats?.[id] || WEAPONS[id].damage}，一次 {stats.weaponCounts?.[id] || 1} 枚</small></li>)}
-        {(magic?.equipped || []).map(id => <li key={id} style={{ '--rarity-color': RARITIES[quality(`spell:${id}`)].color }}><img src={`./assets/${SPELLS[id].image}.png`} alt="" /><strong>{SPELLS[id].name}</strong><small>大招 {magic.ranks[id]} 级，打中怪攒能量</small></li>)}
+        {weapons.map(id => <li key={id} style={{ '--rarity-color': RARITIES[quality(`weapon:${id}`)].color }}><img src={`./assets/${WEAPONS[id].image}.webp`} alt="" /><strong>{WEAPONS[id].name}</strong><small>每枚伤害 {stats.weaponStats?.[id] || WEAPONS[id].damage}，一次 {stats.weaponCounts?.[id] || 1} 枚</small></li>)}
+        {(magic?.equipped || []).map(id => <li key={id} style={{ '--rarity-color': RARITIES[quality(`spell:${id}`)].color }}><img src={`./assets/${SPELLS[id].image}.webp`} alt="" /><strong>{SPELLS[id].name}</strong><small>大招 {magic.ranks[id]} 级，打中怪攒能量</small></li>)}
       </ul>
     </section>
     <section aria-label="本领">
@@ -111,7 +111,7 @@ export function RunOverview({ stats, onBack, backLabel }) {
         const owned = Object.keys(adventure.upgrades).filter(id => UPGRADES[id].family === family), level = rooms ? SET_STEPS.filter(step => owned.length >= step).length : 0;
         return <div key={family} data-level={level}>
           <h3>{set.name} <b>{owned.length}</b>{rooms && <small>{level ? set.steps[level - 1] : `差 ${SET_STEPS[0] - owned.length} 个：${set.steps[0]}`}</small>}</h3>
-          <ul>{owned.map(id => <li key={id}><img src={`./assets/${UPGRADES[id].image}.png`} alt="" />{UPGRADES[id].name}{adventure.upgrades[id] > 1 && ` ${adventure.upgrades[id]} 级`}</li>)}{!owned.length && <li className="is-empty">还没有</li>}</ul>
+          <ul>{owned.map(id => <li key={id}><img src={`./assets/${UPGRADES[id].image}.webp`} alt="" />{UPGRADES[id].name}{adventure.upgrades[id] > 1 && ` ${adventure.upgrades[id]} 级`}</li>)}{!owned.length && <li className="is-empty">还没有</li>}</ul>
         </div>;
       })}</div>
     </section>

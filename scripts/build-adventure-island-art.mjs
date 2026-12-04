@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 生成《冒险岛》FC 彩笔重制版高清图集、五大主题背景、地形砖块、标题/结局插画及分镜总览。
- * 主角直接嵌入女儿原画素材：public/assets/sister-*.png（红裙姐姐）与 little-*.png（紫裙妹妹）。
+ * 主角直接嵌入女儿原画素材：public/assets/sister-*.webp（红裙姐姐）与 little-*.webp（紫裙妹妹）。
  * 图集单格 1024×1024：characters(5×4)、enemies(5×4)、items(5×4) 为 5120×4096；bosses(4×4) 为 4096×4096；
  * 地形 tiles 为 9 地貌 × 9 格（3456×3456）；装饰 decor(5×4)、机关 hazards(5×5)；
  * 9 套背景各拆成 far / mid / near 三层（2560×1920，mid 与 near 透明），标题/结局为 2560×1920。
@@ -50,8 +50,8 @@ async function loadHeroArt(key, prefix) {
     return id;
   };
   return {
-    idle: await load(`${prefix}-player.png`, 'idle'),
-    attack: await load(`${prefix}-attack.png`, 'attack'),
+    idle: await load(`${prefix}-player.webp`, 'idle'),
+    attack: await load(`${prefix}-attack.webp`, 'attack'),
   };
 }
 

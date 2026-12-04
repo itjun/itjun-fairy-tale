@@ -18,7 +18,7 @@ export class PracticeView {
     const loader = new THREE.TextureLoader();
     const names = new Set([this.person.image,this.person.attack,'enemy-leaf','collectible-rainbow','flower',...Object.values(SKILL_ART)]);
     await Promise.all([...names].map(async name=>{
-      const texture=await loader.loadAsync('./assets/'+name+'.png');
+      const texture=await loader.loadAsync('./assets/'+name+'.webp');
       if (this.isDisposed) {texture.dispose(); return;}
       texture.colorSpace=THREE.SRGBColorSpace;
       this.materials.set(name,new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));

@@ -6,7 +6,7 @@
 //   public/roller-pinball/bosses.webp     (4x2, 4096x2048, 每格 1024)
 //   public/roller-pinball/bricks.webp     (4x3, 2048x1536, 每格 512)
 //   public/roller-pinball/field-1..4.webp (2560x1920)
-//   public/assets/atlas-pinball.png       (512x512 世界地图地标贴图)
+//   public/assets/atlas-pinball.webp       (512x512 世界地图地标贴图)
 
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -653,8 +653,8 @@ async function buildAtlasLandmark() {
     </g>
   `);
   await sharp(Buffer.from(svg))
-    .png({ compressionLevel: 9 })
-    .toFile(path.join(ASSETS, 'atlas-pinball.png'));
+    .webp({ quality: 92, alphaQuality: 100 })
+    .toFile(path.join(ASSETS, 'atlas-pinball.webp'));
 }
 
 async function main() {
@@ -668,7 +668,7 @@ async function main() {
     buildBackgrounds(),
     buildAtlasLandmark(),
   ]);
-  console.log('滚滚弹珠城高清彩笔素材已生成：', OUT, '与', path.join(ASSETS, 'atlas-pinball.png'));
+  console.log('滚滚弹珠城高清彩笔素材已生成：', OUT, '与', path.join(ASSETS, 'atlas-pinball.webp'));
 }
 
 main().catch((err) => {

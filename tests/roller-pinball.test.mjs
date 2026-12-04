@@ -38,7 +38,7 @@ function runFrames(state, frames, inputFn = () => []) {
 test('高清彩笔素材与原图档案全部就位', () => {
   const files = [
     'docs/design/roller-pinball/daughter-original-2026-12-03.jpg',
-    'public/assets/atlas-pinball.png',
+    'public/assets/atlas-pinball.webp',
     'public/roller-pinball/characters.webp',
     'public/roller-pinball/items.webp',
     'public/roller-pinball/bosses.webp',

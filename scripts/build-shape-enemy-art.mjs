@@ -1,5 +1,5 @@
 // 跳台冒险的几何图形小怪：按女儿新画的磁力板草图生成彩笔图形。
-// 输出：public/assets/monster-<id>.png（小怪本体，带笑脸）与 shot-<id>.png（它发出的同形弹丸）。
+// 输出：public/assets/monster-<id>.webp（小怪本体，带笑脸）与 shot-<id>.webp（它发出的同形弹丸）。
 // 颜色取自两张照片里的主要笔迹；线条带一点手绘抖动，并用豆点高光模仿磁力板上的彩豆。
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -112,14 +112,14 @@ export function shotSvg(shape) {
 </svg>`;
 }
 
-// 每个图形的两张图都输出：`monster-<id>.png` 与 `shot-<id>.png`。
+// 每个图形的两张图都输出：`monster-<id>.webp` 与 `shot-<id>.webp`。
 export async function buildShapeEnemyArt(outDir = OUT) {
   mkdirSync(outDir, { recursive: true });
   const written = [];
   for (const [id, shape] of Object.entries(SHAPES)) {
     for (const [prefix, svg] of [['monster', bodySvg(id, shape)], ['shot', shotSvg(shape)]]) {
-      const file = path.join(outDir, `${prefix}-${id}.png`);
-      await sharp(Buffer.from(svg)).resize(SIZE, SIZE).png({ compressionLevel: 9 }).toFile(file);
+      const file = path.join(outDir, `${prefix}-${id}.webp`);
+      await sharp(Buffer.from(svg)).resize(SIZE, SIZE).webp({ quality: 92, alphaQuality: 100 }).toFile(file);
       written.push(file);
     }
   }

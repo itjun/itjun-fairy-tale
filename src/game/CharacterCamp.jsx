@@ -98,7 +98,7 @@ function DepartureSettings({ character, build, locked, isSound, onBuild, onBack 
   return <DeparturePage title="出发设置" backLabel="回选角" onBack={onBack} className="loadout-page">
     <div className="loadout-content">
       <section className="practice-column">
-        <div className="character-practice"><img className="character-camp-background" alt="" src="./assets/character-camp.png" />
+        <div className="character-practice"><img className="character-camp-background" alt="" src="./assets/character-camp.webp" />
           <CharacterPractice character={character} build={build} isTrying={isTrying} onError={setError} mixer={mixer.current} />
         </div>
         <div className="character-try-row">
@@ -112,7 +112,7 @@ function DepartureSettings({ character, build, locked, isSound, onBuild, onBack 
         <h3>初始搭配</h3>
         <div className="loadout-items">
           {[...build.weapons.map(id => WEAPONS[id]), ...build.upgrades.map(id => UPGRADES[id])].map(item =>
-            <span key={item.name}><img src={`./assets/${item.image}.png`} alt="" />{item.name}</span>)}
+            <span key={item.name}><img src={`./assets/${item.image}.webp`} alt="" />{item.name}</span>)}
         </div>
         <div className="starter-actions">
           <button className="departure-secondary" onClick={() => onBuild(recommendedStarter(character))}>自动搭配</button>
@@ -149,7 +149,7 @@ export function CharacterCamp({ character, build, locked = [], isSound, onBuild,
             if (!selected) onSelect(id);
             else if (event.detail === 0) onStart();
           }}>
-          <span className="portrait-crop"><img src={`./assets/${person.image}.png`} alt="" /></span>
+          <span className="portrait-crop"><img src={`./assets/${person.image}.webp`} alt="" /></span>
           <span className="portrait-name"><strong>{person.name}</strong>
             {selected && <small><Check weight="bold" />{id === 'little' ? '跳得更高' : person.talent}</small>}
           </span>

@@ -630,7 +630,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
             {page === 'title' && (
               <div className="rp-overlay">
                 <div className="rp-title-hero">
-                  <img className="rp-title-art" src="./assets/atlas-pinball.png" alt="蓝格轮轮与笑脸滚滚" />
+                  <img className="rp-title-art" src="./assets/atlas-pinball.webp" alt="蓝格轮轮与笑脸滚滚" />
                   <h1>滚滚弹珠城</h1>
                   <p>和蓝格轮轮、笑脸滚滚一起弹跳闯过 20 座彩笔机关关，支持 1P 单人或 2P 双人合作！</p>
                 </div>
@@ -738,7 +738,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
             {page === 'ending' && (
               <div className="rp-overlay">
                 <div className="rp-title-hero">
-                  <img className="rp-title-art" src="./assets/atlas-pinball.png" alt="通关庆祝" />
+                  <img className="rp-title-art" src="./assets/atlas-pinball.webp" alt="通关庆祝" />
                   <h1>弹珠城大胜利！</h1>
                   <p>蓝格轮轮和笑脸滚滚一起通关了全部 20 座欢乐机关关！</p>
                 </div>

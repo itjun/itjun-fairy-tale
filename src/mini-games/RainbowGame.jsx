@@ -6,7 +6,7 @@ import { PickItem, DropZone } from './Interaction.jsx';
 function GemLine({ items }) { return <span className="mini-gem-line">{items.map((id, i) => <span key={i}><Gem id={id} />{i < items.length - 1 && <ArrowRight size={23} />}</span>)}</span>; }
 function RainbowPiece({ id, task }) {
   const index = task.answer.indexOf(id);
-  return <div className="rainbow-piece"><div className="rainbow-crop" style={{ '--pieces': task.answer.length, '--piece': index }}><img src="./assets/mini-rainbow-puzzle.png" alt="彩虹碎片" draggable="false" /></div><span className="piece-symbol"><Gem id={id} /></span></div>;
+  return <div className="rainbow-piece"><div className="rainbow-crop" style={{ '--pieces': task.answer.length, '--piece': index }}><img src="./assets/mini-rainbow-puzzle.webp" alt="彩虹碎片" draggable="false" /></div><span className="piece-symbol"><Gem id={id} /></span></div>;
 }
 export function RainbowGame({ session, send }) {
   const task = session.tasks[session.taskIndex], board = session.board;

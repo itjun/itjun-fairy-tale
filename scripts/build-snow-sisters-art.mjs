@@ -61,7 +61,7 @@ const isInk = (px, i) => px[i + 3] >= 128 && Math.max(px[i], px[i + 1], px[i + 2
 const isColor = (px, i) =>
   px[i + 3] >= 128 && Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) > 60;
 
-// 2P 妹妹的紫裙已直接写进源图 public/assets/little-player.png 与 little-attack.png（2026-11-30），
+// 2P 妹妹的紫裙已直接写进源图 public/assets/little-player.webp 与 little-attack.webp（2026-11-30），
 // 构建时不再重新染色；1P 姐姐的红裙也不动。
 function thickenInk({ px, w, h }, radius) {
   const out = new Uint8ClampedArray(px);
@@ -225,8 +225,8 @@ async function loadSisterArt(side, prefix) {
     const img = await sisterRaster(file);
     return thickenInk(img, SIS_LINE_RADIUS);
   };
-  const idle = await prepare(`${prefix}-player.png`);
-  const attack = await prepare(`${prefix}-attack.png`);
+  const idle = await prepare(`${prefix}-player.webp`);
+  const attack = await prepare(`${prefix}-attack.webp`);
   const legs = splitLegs(idle);
   return {
     idle: await registerSister(side, 'idle', idle),
@@ -533,10 +533,10 @@ function buildBrickBankSvg() {
 const WALL_COLORS = ['#5f8fe0', '#4cc2ae', '#7f8cf0', '#d9654f', '#5760c4'];
 // 田野 2～5 仍是冒险原画裁切（雪地第 1 张已改为设计稿），标题与结局改为设计稿。
 const FIELD_ART = [
-  { file: 'level-sweet.png' },
-  { file: 'level-cartoon.png' },
-  { file: 'level-rainbow.png' },
-  { file: 'level-forest.png' },
+  { file: 'level-sweet.webp' },
+  { file: 'level-cartoon.webp' },
+  { file: 'level-rainbow.webp' },
+  { file: 'level-forest.webp' },
 ];
 // 高清输出：把 SVG 的像素尺寸放大 k 倍，坐标系不变，由矢量重新栅格化（不是位图拉伸）。
 const upscale = (svg, k) =>

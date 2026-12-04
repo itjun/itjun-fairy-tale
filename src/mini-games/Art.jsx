@@ -3,13 +3,13 @@ import { GEMS } from './rainbow.js';
 import { FLOWERS, TOOLS } from './flowers.js';
 import { FLAVORS, CONTAINERS, TOPPINGS } from './treat.js';
 
-export function Art({ name, className = '', alt = '' }) { return <img className={`mini-art ${className}`} src={`./assets/${name}.png`} alt={alt} draggable="false" />; }
+export function Art({ name, className = '', alt = '' }) { return <img className={`mini-art ${className}`} src={`./assets/${name}.webp`} alt={alt} draggable="false" />; }
 export function Gem({ id, ...props }) { return <Art name={GEMS[id].image} alt={GEMS[id].name} {...props} />; }
 export function Bloom({ id, ...props }) { return <Art name={FLOWERS[id].image} alt={FLOWERS[id].name} {...props} />; }
 export function Tool({ id, size = 42 }) {
   const image = { water: 'mini-watering-can', sun: 'mini-sun', sunny: 'mini-sun', pollen: 'mini-butterfly' }[id];
   const label = TOOLS[id] || { cloudy: '云遮', rain: '小雨', sunny: '晴天' }[id];
-  if (image) return <img src={`./assets/${image}.png`} alt={label} className={`mini-tool mini-tool-art tool-${id}`} style={{ width: size, height: size }} draggable="false" />;
+  if (image) return <img src={`./assets/${image}.webp`} alt={label} className={`mini-tool mini-tool-art tool-${id}`} style={{ width: size, height: size }} draggable="false" />;
   const Component = { cloudy: Cloud, rain: CloudRain }[id];
   return <Component size={size} weight="duotone" className={`mini-tool tool-${id}`} aria-label={label} />;
 }

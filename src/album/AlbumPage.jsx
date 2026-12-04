@@ -25,7 +25,7 @@ export function AlbumPage({ onBack }) {
       </figure>
       <aside className="album-unlock">
         <h2>{page.isComplete ? '已经解锁' : '集满解锁'}</h2>
-        {page.unlocks.map(item => <p key={`${item.type}:${item.id}`} className={page.isComplete ? 'is-open' : ''}><img src={`./assets/${unlockImage(item)}.png`} alt="" />{unlockName(item)}</p>)}
+        {page.unlocks.map(item => <p key={`${item.type}:${item.id}`} className={page.isComplete ? 'is-open' : ''}><img src={`./assets/${unlockImage(item)}.webp`} alt="" />{unlockName(item)}</p>)}
         <h2>贴纸从哪里来</h2>
         <ul>{albumSources(album).map(source => <li key={source.name}>{source.name}<b>{source.count}{source.limit ? ` / ${source.limit}` : ''}</b></li>)}</ul>
         <small>一共点亮 {total} / {ALBUM_PAGES.length * PIECES_PER_PAGE} 块。画册只解锁新东西，不加攻击和血量。</small>

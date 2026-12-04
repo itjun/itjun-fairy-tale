@@ -27,7 +27,7 @@
   grid-template-rows: minmax(0, 1fr) auto;
   gap: clamp(6px, 1.7vh, 18px);
   padding: clamp(8px, 1.3vw, 24px);
-  background: #fff4da url('/assets/paper-texture.png') center / 420px;
+  background: #fff4da url('/assets/paper-texture.webp') center / 420px;
   background-blend-mode: multiply;
   border: 2px solid #be9c67;
   border-radius: 1.6% 1% 2% 1%;

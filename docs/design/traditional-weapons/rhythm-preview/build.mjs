@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
 const root=new URL('./',import.meta.url),data={images:{},audio:{}};
-const files={person:'../assets/sister-attack.png',saber:'../assets/weapon-saber.png',spear:'../assets/weapon-spear.png',sword:'../assets/weapon-sword.png',halberd:'../assets/weapon-halberd.png',wheel:'../assets/effect-wind-fire-wheel.png',enemy:'../../../../public/assets/enemy-jelly.png'};
+const files={person:'../assets/sister-attack.png',saber:'../assets/weapon-saber.png',spear:'../assets/weapon-spear.png',sword:'../assets/weapon-sword.png',halberd:'../assets/weapon-halberd.png',wheel:'../assets/effect-wind-fire-wheel.png',enemy:'../../../../public/assets/enemy-jelly.webp'};
 for(const [id,file] of Object.entries(files)){const buf=await sharp(new URL(file,root).pathname).resize({width:id==='person'?520:900,withoutEnlargement:true}).webp({quality:90,alphaQuality:100}).toBuffer();data.images[id]='data:image/webp;base64,'+buf.toString('base64');}
 data.reference='data:image/webp;base64,'+(await sharp(new URL('../moveset-options/rhythm.png',root).pathname).resize({width:1400}).webp({quality:88}).toBuffer()).toString('base64');
 for(const id of ['saber','spear','sword','halberd']){data.audio[id]={};for(const kind of ['impact','phrase'])data.audio[id][kind]='data:audio/wav;base64,'+(await readFile(new URL('audio/'+id+'-'+kind+'.wav',root))).toString('base64');}

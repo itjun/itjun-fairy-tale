@@ -26,7 +26,7 @@ export function DeathPanel({ survival, heldKeys, onContinue, onRestart }) {
     if (event.repeat || blocked.current.has(event.code) || event.key === 'Escape') event.preventDefault();
     trapFocus(event);
   }}>
-    <img className="death-bottle" src="./assets/life-potion.png" alt=""/>
+    <img className="death-bottle" src="./assets/life-potion.webp" alt=""/>
     <h2 id="death-title">这条血用完了</h2>
     <p>{survival.lives ? `还剩 ${survival.lives} 条命，可以在附近满血继续。` : '命数用完了，重新出发吧。'}</p>
     <p>继续保留地图、武器和成长。<br/>重来会从第一个世界出发，重置本次成长。</p>

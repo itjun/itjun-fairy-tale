@@ -32,8 +32,8 @@ export const FIXED_DT = 1 / 60;
 export const MAX_VITALITY = 1600; // 16 格体力槽，每 100 为 1 格
 export const INITIAL_LIVES = 5;
 export const HEROES = Object.freeze({
-  sister: { id: 'sister', name: '姐姐', label: '红裙姐姐', accent: '#ff5c7c', art: './assets/sister-player.png' },
-  little: { id: 'little', name: '妹妹', label: '紫裙妹妹', accent: '#a876ff', art: './assets/little-player.png' },
+  sister: { id: 'sister', name: '姐姐', label: '红裙姐姐', accent: '#ff5c7c', art: './assets/sister-player.webp' },
+  little: { id: 'little', name: '妹妹', label: '紫裙妹妹', accent: '#a876ff', art: './assets/little-player.webp' },
 });
 
 const EXTRA_LIFE_STEPS = [20000, 50000, 100000, 200000];
