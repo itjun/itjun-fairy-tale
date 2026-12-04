@@ -19,7 +19,7 @@ export function enterBoss(s, kind) {
     branchX: 128,
     branchY: 170,
   };
-  if (['burrow', 'tower', 'octopus'].includes(kind)) s.boss.open = false;
+  if (['burrow', 'tower', 'octopus', 'trench', 'sub', 'rig'].includes(kind)) s.boss.open = false;
   if (kind === 'burrow')
     s.boss.tiles = [-1, 0, 1].map((n, i) => ({ x: 128 + n * 19, y: 78 + (i % 2) * 12, r: 8, hp: 3 }));
   s.sounds.push('warning');
@@ -238,5 +238,105 @@ export function updateBoss(s) {
       if (start(123)) hostile(s, b.x, b.y, DOWN, 1.65, 'bubble', { r: 6, burstY: 222 });
       if (start(55)) aimed(3, 0.32, 1.07);
       break;
+    case 'lighthouse': {
+      b.x = wobble(48, 0.011);
+      b.y = 52 + Math.sin(t * 0.016) * 8;
+      const sweep = (t * 0.028) % (Math.PI * 1.2) - Math.PI * 0.1;
+      if (t % 7 === 0)
+        hostile(s, b.x, b.y + 6, sweep, 2.05, 'laser', { r: 3.2, life: 90 });
+      if (start(78)) aimed(4, 0.22, 1.2, 'shard', { breakable: 1 });
+      break;
+    }
+    case 'rig': {
+      const cycle = t % 210;
+      b.open = cycle >= 40 && cycle < 170;
+      if (cycle === 1) {
+        b.anchor = left + 36 + random(s) * (width - 72);
+        b.x = b.anchor;
+        b.y = 48;
+      }
+      if (b.open) b.x = b.anchor + Math.sin((cycle - 40) * 0.03) * 28 * scale;
+      if (cycle === 70 || cycle === 130) {
+        const x = clamp(p.x + (random(s) - 0.5) * 40, left + 10, right - 10);
+        s.hazards.push({ kind: 'pillar', x, y: b.y, age: 0, life: 22 });
+      }
+      if (cycle === 96)
+        for (const side of [-1, 1])
+          hostile(s, b.x + side * 16, b.y + 4, DOWN + side * 0.22, 1.7, 'missile', {
+            breakable: 2,
+            r: 4,
+          });
+      break;
+    }
+    case 'coral': {
+      b.x = wobble(72, 0.015);
+      b.y = 58 + Math.sin(t * 0.02) * 14;
+      if (start(84)) ring(s, b.x, b.y, 9, 1.05, t * 0.05, 'shard');
+      if (start(126))
+        for (let i = 0; i < 3; i++)
+          spawnFoe(
+            s,
+            'shell',
+            left + 40 + i * ((width - 80) / 2) + random(s) * 10,
+            90 + random(s) * 40,
+            'sine',
+            i % 2 ? 1 : -1,
+            i * 10,
+          );
+      if (start(64)) aimed(3, 0.28, 1.15, 'pearl', { breakable: 1 });
+      break;
+    }
+    case 'trench': {
+      const cycle = t % 200;
+      b.open = cycle >= 45 && cycle < 150;
+      if (cycle === 1) {
+        b.x = left + 40 + random(s) * (width - 80);
+        b.y = 210;
+      }
+      if (!b.open) {
+        b.y += clamp(210 - b.y, -1.2, 1.2);
+      } else {
+        b.y += clamp(78 - b.y, -2.4, 2.4);
+        b.x += clamp(p.x - b.x, -0.9, 0.9);
+      }
+      if (cycle === 60) aimed(5, 0.3, 1.45, 'bubble', { r: 4.5 });
+      if (cycle === 100) ring(s, b.x, b.y, 8, 1.25, t * 0.03, 'pearl');
+      break;
+    }
+    case 'sub': {
+      const cycle = t % 188;
+      b.open = cycle >= 36 && cycle < 140;
+      if (cycle === 1) {
+        b.x = left + 34 + random(s) * (width - 68);
+        b.y = 54 + random(s) * 50;
+      }
+      if (b.open) {
+        b.x += clamp(p.x - b.x, -0.7, 0.7);
+        if (cycle === 56 || cycle === 98)
+          for (const side of [-1, 0, 1])
+            hostile(s, b.x, b.y + 4, DOWN + side * 0.34, 1.55, 'missile', {
+              breakable: 1,
+              r: 3.6,
+            });
+        if (cycle === 78) aimed(3, 0.2, 1.3, 'curve', { turn: 0.012, turnFrames: 50 });
+      }
+      break;
+    }
+    case 'arm': {
+      b.x = wobble(40, 0.012);
+      b.y = 50 + Math.cos(t * 0.018) * 10;
+      if (start(66))
+        for (const side of [-1, 1])
+          hostile(s, b.x + side * 28, b.y + 8, DOWN + side * 0.08, 2.0, 'elbow', {
+            turnAt: 24 + Math.floor(random(s) * 30),
+            side: -side,
+          });
+      if (start(102)) {
+        const x = clamp(p.x + (random(s) - 0.5) * 50, left + 12, right - 12);
+        s.hazards.push({ kind: 'tile', x, y: clamp(p.y, 80, 210), age: 0, life: 44 });
+      }
+      if (start(48)) aimed(4, 0.26, 1.18, 'shard', { breakable: 1 });
+      break;
+    }
   }
 }

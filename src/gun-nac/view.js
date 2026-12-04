@@ -4,6 +4,7 @@ import { bombGeometry } from './arsenal.js';
 import { radarArcs } from './radar.js';
 import { lightningBolts } from './lightning.js';
 import { branchTip, rabbitEye } from './bosses.js';
+import { EXTRA_BOSS_KINDS, paintExtraBoss } from './boss-art.js';
 import { flareWidth } from './flight.js';
 import {
   WEAPON_ATLAS,
@@ -60,7 +61,14 @@ const BOSSES = {
   gold: 12,
   tower: 13,
   moon: 14,
+  lighthouse: 15,
+  rig: 16,
+  coral: 17,
+  trench: 18,
+  sub: 19,
+  arm: 20,
 };
+const HIDDEN_BOSSES = ['octopus', 'burrow', 'tower', 'trench', 'sub', 'rig'];
 const BLUE = '#70dcff',
   HOT = '#ff643c',
   GOLD = '#ffd442',
@@ -364,6 +372,18 @@ export async function createFlightView(host, onResize, options = {}) {
     ]);
     tileAtlas('c', craft, 5, 4);
     tileAtlas('b', boss, 4, 4);
+    for (const kind of EXTRA_BOSS_KINDS) {
+      const idx = BOSSES[kind];
+      material(
+        'b' + idx,
+        own(
+          textureFrom((g) => {
+            paintExtraBoss(g, kind, 256);
+          }, 256),
+        ),
+        true,
+      );
+    }
     // 武器图集：每张精灵一块矩形，材质名 w:精灵名。
     for (const [name, r] of Object.entries(WEAPON_SPRITES)) {
       const tile = own(weapons.clone());
@@ -468,7 +488,7 @@ export async function createFlightView(host, onResize, options = {}) {
       const size = e.r * (e.kind === 'barge' ? 3.4 : 3);
       draw('shadow', e.x + 3, e.y - 4, size * 0.86, size * 0.3);
     }
-    if (s.boss && (s.boss.open || !['octopus', 'burrow', 'tower'].includes(s.boss.kind))) {
+    if (s.boss && (s.boss.open || !HIDDEN_BOSSES.includes(s.boss.kind))) {
       const size = s.boss.kind === 'rabbit' ? 94 : s.boss.r * 3.65;
       draw('shadow', s.boss.x + 6, s.boss.y - 8, size * 0.9, size * 0.3);
     }
@@ -484,7 +504,7 @@ export async function createFlightView(host, onResize, options = {}) {
     }
     const b = s.boss;
     if (b) {
-      if (!b.open && ['octopus', 'burrow', 'tower'].includes(b.kind)) {
+      if (!b.open && HIDDEN_BOSSES.includes(b.kind)) {
         if (b.kind === 'burrow' && b.age < 202) {
           for (const t of b.tiles || [])
             if (t.hp > 0) draw(symbol('shard', t.hp < 3 ? '#ebaf69' : '#8c938a'), t.x, t.y, 17);

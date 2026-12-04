@@ -396,6 +396,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - 背景素材由 `scripts/build-gun-nac-art.mjs` 从 `docs/design/gun-nac-china-map/segments/` 生成 `public/gun-nac/seg-<id>.webp`（2560×1920，先做上下无缝，再按平均亮度自动压暗，目标 86、不提亮）；`view.js` 按需加载，只常驻当前段、上一段、下一段与下一区首段。不要再恢复整区一张图的 `field-N.webp`。
 - 背景必须避开小飞机的浅蓝白（`#d7e6f8`、`#8eb6de`）：任何一段浅蓝白像素超过 3% 都会让测试失败。新增或重画段落先过这一关。
 - 首领显示名：流浪月球改“失控卫星”，秦岭岩偶改“山岩守卫”；各区首领见 `stages.js` 的 `roads`。十区各有配乐：沿用九首原曲，南海用东海曲改编（`sound.js` 的 `AREA_THEMES`）。
+- 首领不重复（2026-12-04）：10 区共 21 场首领战、21 种互不重复；新增东海灯塔、钻井巨臂、珊瑚王座、海沟巨口、幽灵潜艇、天宫机械臂（运行时彩笔贴图，`boss-art.js`）。全体血量约提到原 5 倍，按 8 级圆月弯刀一场大约 15～30 秒定，避免一轮秒杀。
 - 存档版本升为 2：九区旧存档（版本 1）直接丢弃，不迁移（2026-11-30 用户决定）；存档键 `garden-gun-nac-flight-v1` 不变，最高分键沿用。背景上下回绕处由 `closeVerticalLoop` 渐变收尾，接缝色差测试阈值 4.5。
 - 武器贴图换成 FC 原版《Gun-Nac》的武器与道具造型，用标签平滑法高清重绘：`scripts/build-gun-nac-weapons-art.mjs` 生成 `public/gun-nac/weapons.webp` 与 `src/gun-nac/weapon-atlas.js`（后者不手改），战场与说明书演示共用 `weapon-art.js`。
 - 音效直接使用原版 44 条采样（`public/gun-nac/sfx/N.ogg`），对应表在 `src/gun-nac/original-sfx.js`；原版没标注用途，对应关系按频谱推断，试听页是 `public/gun-nac/sfx/audition.html`，用户听后可改表。没解码完时退回合成音。背景音乐仍是合成曲。

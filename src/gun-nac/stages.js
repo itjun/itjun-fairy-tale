@@ -121,28 +121,28 @@ const roads = [
     'V S C D V P S W C R G V S D C R P H V C S G R C P H V W R D V C',
     '!octopus',
     'G E J P V C J S E W J P C E J G S W J V G E S C J W E J P D',
-    '!siren',
+    '!lighthouse',
   ],
   // 南海：粤港澳 → 海南 → 钻井平台 → 南沙
   [
     'K T M V W C M S G T K P M C W M K T S V T W M G P K M T C D K M W V',
-    '!battery',
+    '!rig',
     'W F L G P F C S L F W F G L C V F W S L W F G L C W S F L P W',
-    '!siren',
+    '!coral',
   ],
   // 深海：海洋牧场 → 蛟龙 → 马里亚纳
   [
     'F V L C S F W L P G F C L V F W S L C F V P G L W S F C L W G',
-    '!octopus',
+    '!trench',
     'X G T W P X S T C V T X W C S T X T C P W X T S G X C W T P S X',
-    '!burrow',
+    '!sub',
   ],
   // 云海天宫：机场 → 北斗 → 天宫，太阳耀斑只出现在这一区
   [
     'Y V Y S C Y G W Y P S Y W C Y V P Y G Y W G Y V Y C S W Y P G Y W',
     '!orb',
     'Y S G Y W C Y V P Y S Y G W Y P Y C Y V Y W G Y S P Y V Y C Y W',
-    '!battery',
+    '!arm',
   ],
   // 月面：广寒宫 → 月背，终章三首领
   [
@@ -202,22 +202,29 @@ export const FOES = {
   fighter: [3, 6, 100],
   tentacle: [3, 6, 80],
 };
+// 血量按 8 级圆月弯刀约 15～30 秒一场定；21 场互不重复。
 export const BOSS = {
-  orb: ['失控卫星', 62, 15],
-  battery: ['重装炮台', 70, 17],
-  siren: ['双潮海妖', 74, 16],
-  acorn: ['蓝橡果', 68, 14],
-  cat: ['招财猫', 85, 18],
-  clay: ['山岩守卫', 55, 14],
-  rabbit: ['机械玉兔', 96, 27],
-  lava: ['火焰山守卫', 110, 21],
-  octopus: ['深海章鱼', 95, 19],
-  tree: ['伸枝树精', 122, 21],
-  gold: ['黄金机械像', 132, 20],
-  tower: ['烽火古塔', 93, 18],
-  moon: ['弯月', 120, 17],
-  burrow: ['地底异兽', 85, 15],
-  alien: ['要塞核心', 155, 22],
+  orb: ['失控卫星', 320, 15],
+  battery: ['重装炮台', 360, 17],
+  siren: ['双潮海妖', 380, 16],
+  acorn: ['蓝橡果', 350, 14],
+  cat: ['招财猫', 430, 18],
+  clay: ['山岩守卫', 300, 14],
+  rabbit: ['机械玉兔', 500, 27],
+  lava: ['火焰山守卫', 560, 21],
+  octopus: ['深海章鱼', 490, 19],
+  tree: ['伸枝树精', 620, 21],
+  gold: ['黄金机械像', 680, 20],
+  tower: ['烽火古塔', 480, 18],
+  moon: ['弯月', 620, 17],
+  burrow: ['地底异兽', 440, 15],
+  alien: ['要塞核心', 900, 22],
+  lighthouse: ['东海灯塔', 520, 18],
+  rig: ['钻井巨臂', 540, 19],
+  coral: ['珊瑚王座', 560, 18],
+  trench: ['海沟巨口', 600, 20],
+  sub: ['幽灵潜艇', 620, 17],
+  arm: ['天宫机械臂', 660, 19],
 };
 export const SHIP_SPEED = [0, 2.8125, 3.75, 4.6875, 5.625];
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));

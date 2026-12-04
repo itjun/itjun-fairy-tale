@@ -317,7 +317,7 @@ test('没有机翼时读档把超过 3 级的武器收下来，连射也不会�
   assert.equal(fires, 5, `60 步里开火 ${fires} 次`);
 });
 test('兔眼独立，海底、沙下与陶偶行走期间不受枪击', () => {
-  for (const kind of ['rabbit', 'octopus', 'tower', 'clay']) {
+  for (const kind of ['rabbit', 'octopus', 'tower', 'clay', 'trench', 'sub', 'rig']) {
     const s = newFlight();
     enterBoss(s, kind);
     for (let i = 0; i < 90; i++) updateBoss(s);
@@ -387,8 +387,45 @@ test('正常输入从 0 号开场区起飞，连续打过十区与结局', () =>
       ROUTES[i].filter((e) => e.boss).map((e) => e.boss),
     );
   assert.equal(s.area, LAST_AREA);
-  assert.ok(Object.keys(BOSS).length >= 15);
+  assert.equal(Object.keys(BOSS).length, 21);
   console.log('全程实飞各区秒数', JSON.stringify(times), '续关', tries);
+});
+
+test('十区 21 场首领互不重复，表里正好 21 种', () => {
+  const kinds = ROUTES.flatMap((route) => route.filter((e) => e.boss).map((e) => e.boss));
+  assert.equal(kinds.length, 21);
+  assert.equal(new Set(kinds).size, 21);
+  assert.equal(Object.keys(BOSS).length, 21);
+  for (const kind of kinds) assert.ok(BOSS[kind], kind);
+});
+
+test('新六首领能进场、有开合窗口，8 级弯刀不能两秒清掉', () => {
+  for (const kind of ['lighthouse', 'rig', 'coral', 'trench', 'sub', 'arm']) {
+    const s = newFlight();
+    enterBoss(s, kind);
+    assert.equal(s.boss.kind, kind);
+    assert.ok(s.boss.maxHp >= 400, kind);
+    let sawOpen = false;
+    let sawClosed = !s.boss.open;
+    for (let i = 0; i < 360; i++) {
+      updateBoss(s);
+      if (bossTargets(s.boss).length) sawOpen = true;
+      else if (s.boss.age > 72) sawClosed = true;
+    }
+    assert.equal(sawOpen, true, kind + ' 应能受击');
+    if (['rig', 'trench', 'sub'].includes(kind)) assert.equal(sawClosed, true, kind + ' 应有躲避窗');
+  }
+  const s = newFlight();
+  s.ship.gun = 3;
+  s.ship.power = 8;
+  s.ship.wing = true;
+  enterBoss(s, 'clay');
+  for (let i = 0; i < 72; i++) updateBoss(s);
+  const startHp = s.boss.hp;
+  for (let i = 0; i < 120; i++) tick(s, { fire: true, autoFire: true });
+  const lost = startHp - s.boss.hp;
+  assert.ok(lost < startHp * 0.55, `两秒内只应打掉一部分，实际掉了 ${lost}/${startHp}`);
+  assert.ok(s.boss.hp > 0, '两秒内不该被 8 级弯刀清空');
 });
 
 test('汉化版首段固定输入保留四档位移、子弹与补给时序', () => {
