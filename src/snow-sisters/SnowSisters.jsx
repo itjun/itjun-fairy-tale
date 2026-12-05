@@ -7,18 +7,21 @@ import { getFloor } from './floors.js';
 import { matchTimeCode } from './bonus.js';
 import { getPumpkinWarning } from './enemies.js';
 import {
-  SAVE_KEY,
+  GAME_MODES,
   RECORD_KEY,
+  SAVE_KEYS,
   FIXED_DT,
   continueSnowGame,
   decodeSnowGame,
+  encodeSnowGame,
   joinSecondPlayer,
   newSnowGame,
+  stageLabel,
   tickSnow,
 } from './engine.js';
 import { createSnowView, readQuality } from './view.js';
 import { createFrameClock } from '../frame-clock.js';
-import { SNOW_TRACKS, SnowSound } from './sound.js';
+import { SNOW_PREVIEW_EFFECTS, SNOW_TRACKS, SnowSound } from './sound.js';
 import { SnowManual } from './Manual.jsx';
 import { SNOW_PLAYTIME_KEY, bankSession, formatPlaytime, frameSeconds, recordSession } from '../playtime.js';
 import './snow-sisters.css';
@@ -45,20 +48,72 @@ const CODE_DIR = {
   KeyA: 'left',
 };
 
-function readSaved() {
+const MODE_INFO = {
+  story: { title: '故事冒险', blurb: '50 层闯关，救出双胞胎公主' },
+  endless: { title: '无尽塔', blurb: '每轮 54 层重新洗牌，一轮比一轮快' },
+  bossRush: { title: '首领连战', blurb: '连打五位大守卫' },
+};
+const LAST_MODE_KEY = 'garden-snow-sisters-last-mode-v1';
+const SFX_LABELS = {
+  shot: '喷雪',
+  wrap: '成球',
+  kick: '踢飞',
+  chain: '双色连锁',
+  potion: '药水',
+  oneUp: '奖命 1UP',
+  crumble: '碎冰',
+  jet: '喷火',
+  spring: '弹簧云',
+  sizzle: '岩浆',
+  revive: '救起姐妹',
+  block: '冰盾格挡',
+};
+
+// 三种模式各用独立的存档键和最高分；故事模式沿用旧键，旧存档照常可读。
+const recordKey = (mode) => (mode === 'story' ? RECORD_KEY : `${RECORD_KEY}-${mode}`);
+
+function readSaved(mode) {
   try {
-    return decodeSnowGame(localStorage.getItem(SAVE_KEY));
+    return decodeSnowGame(localStorage.getItem(SAVE_KEYS[mode]));
   } catch {
     return null;
   }
 }
 
-function readRecord() {
+function readAllSaves() {
+  return Object.fromEntries(GAME_MODES.map((mode) => [mode, readSaved(mode)]));
+}
+
+function readLastMode() {
   try {
-    return Number(localStorage.getItem(RECORD_KEY)) || 0;
+    const mode = localStorage.getItem(LAST_MODE_KEY);
+    return GAME_MODES.includes(mode) ? mode : 'story';
   } catch {
-    return 0;
+    return 'story';
   }
+}
+
+function readRecords() {
+  return Object.fromEntries(
+    GAME_MODES.map((mode) => {
+      try {
+        return [mode, Number(localStorage.getItem(recordKey(mode))) || 0];
+      } catch {
+        return [mode, 0];
+      }
+    }),
+  );
+}
+
+// 结算按钮：故事与无尽塔写「从第 N 层继续」，首领连战写「从第 N 战继续」。
+function continueLabel(s) {
+  if (s.gameMode === 'bossRush') return `从第 ${s.stageIndex} 战继续`;
+  if (s.gameMode === 'endless') return `从第 ${s.stageIndex} 层继续`;
+  return `从第 ${s.floor} 层继续`;
+}
+
+function restartLabel(s) {
+  return s.gameMode === 'bossRush' ? '从第 1 战重新开始' : '从第 1 层重新开始';
 }
 
 function formatClock(frames) {
@@ -175,7 +230,7 @@ function RailRight({ state, isGamepad, onPause, onJoinP2 }) {
         {String(state.hiScore).padStart(6, '0')}
       </span>
       <span className="sn-hud-floor">
-        第 {state.floor} 层
+        {stageLabel(state)}
         <small>{fDef.world.name}</small>
       </span>
       <span className="sn-rail-time" aria-label={'本局已玩 ' + formatPlaytime(frameSeconds(state.frame))}>
@@ -261,7 +316,7 @@ function MenuControlBar({ page, isGamepad, loadError, manualBackLabel }) {
           <>
             <KeyHint keys={['WASD']}>选择</KeyHint>
             <KeyHint keys={['J', 'Enter']}>确定</KeyHint>
-            <KeyHint keys={['Esc']}>{page === 'config' ? '回标题页' : '回世界地图'}</KeyHint>
+            <KeyHint keys={['Esc']}>{page === 'config' || page === 'mode' ? '回标题页' : page === 'replace' ? '保留现有进度' : '回世界地图'}</KeyHint>
           </>
         )}
       </div>
@@ -295,8 +350,10 @@ function MenuControlBar({ page, isGamepad, loadError, manualBackLabel }) {
 export default function SnowSisters({ onExit, isSound, onSound, isResuming = false }) {
   const gamepadState = useGamepad();
   const isPadUi = gamepadState.mode === 'gamepad';
-  const [saved] = useState(readSaved);
-  const [record, setRecord] = useState(readRecord);
+  const [saved] = useState(() => readSaved(readLastMode()));
+  const [records, setRecords] = useState(readRecords);
+  const [saves, setSaves] = useState(readAllSaves);
+  const [menuMode, setMenuMode] = useState('story');
   const gameRef = useRef(saved);
   const viewRef = useRef(null);
   const hostRef = useRef(null);
@@ -315,9 +372,9 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
   const [timeMode, setTimeMode] = useState(false);
   const [timeUnlocked, setTimeUnlocked] = useState(false);
   const [soundTest, setSoundTest] = useState(0);
-  const [pendingMode, setPendingMode] = useState(1);
+  const [pendingMode, setPendingMode] = useState({ players: 1, gameMode: 'story', label: '' });
 
-  const recordRef = useRef(record);
+  const recordsRef = useRef(records);
   const keysRef = useRef(new Set());
   const pad1Ref = useRef({ left: false, right: false, up: false, down: false, jump: false, shoot: false });
   const pad2Ref = useRef({ left: false, right: false, up: false, down: false, jump: false, shoot: false, join: false });
@@ -343,19 +400,23 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
     pageRef.current = next;
     setPage(next);
     if (next !== 'play') audioRef.current?.hush();
+    if (next === 'title' || next === 'mode') setSaves(readAllSaves());
   }
 
   function persist() {
     const g = gameRef.current;
     if (!g) return true;
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(g));
+      const mode = g.gameMode || 'story';
+      // 活地图（机关状态）不写进存档，读档后按层重建。
+      localStorage.setItem(SAVE_KEYS[mode], encodeSnowGame(g));
+      localStorage.setItem(LAST_MODE_KEY, mode);
       recordSession(SNOW_PLAYTIME_KEY, frameSeconds(g.frame));
       const best = Math.max(g.hiScore || 0, g.players[0]?.score || 0, g.players[1]?.score || 0);
-      if (best > recordRef.current) {
-        localStorage.setItem(RECORD_KEY, String(best));
-        recordRef.current = best;
-        setRecord(best);
+      if (best > (recordsRef.current[mode] || 0)) {
+        localStorage.setItem(recordKey(mode), String(best));
+        recordsRef.current = { ...recordsRef.current, [mode]: best };
+        setRecords(recordsRef.current);
       }
       setWarning('');
       return true;
@@ -389,26 +450,44 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
     resume();
   }, [isResuming, ready]);
 
-  function startRun(playerCount) {
+  function startRun(playerCount, gameMode = 'story') {
     // 新开一局前，把上一局的游玩时间并入累计。
     bankSession(SNOW_PLAYTIME_KEY, frameSeconds(gameRef.current?.frame));
     gameRef.current = newSnowGame({
       players: playerCount,
-      timeMode,
+      timeMode: gameMode === 'story' && timeMode,
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
-      hiScore: recordRef.current,
+      hiScore: recordsRef.current[gameMode] || 0,
+      gameMode,
     });
     persist();
     resume();
   }
 
-  function tryLaunch(playerCount) {
-    if (s && !['ending'].includes(s.phase)) {
-      setPendingMode(playerCount);
+  // 读回某个模式已经保存的一局并继续。
+  function loadSaved(gameMode) {
+    const g = readSaved(gameMode);
+    if (!g) return;
+    bankSession(SNOW_PLAYTIME_KEY, frameSeconds(gameRef.current?.frame));
+    gameRef.current = g;
+    persist();
+    resume();
+  }
+
+  function openMode(gameMode) {
+    setMenuMode(gameMode);
+    show('mode');
+  }
+
+  function tryLaunch(playerCount, gameMode) {
+    const cur = gameRef.current;
+    const existing = cur && (cur.gameMode || 'story') === gameMode ? cur : readSaved(gameMode);
+    if (existing && existing.phase !== 'ending') {
+      setPendingMode({ players: playerCount, gameMode, label: stageLabel(existing) });
       show('replace');
       return;
     }
-    startRun(playerCount);
+    startRun(playerCount, gameMode);
   }
 
   function openManual(from) {
@@ -837,23 +916,21 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
               </>
             ) : page === 'title' ? (
               <>
-                <p className="sn-best">最高分　{String(record).padStart(6, '0')}</p>
+                <p className="sn-best">故事最高分　{String(records.story).padStart(6, '0')}</p>
                 <h1>小雪人姐妹</h1>
                 {timeUnlocked && <span className="sn-time-unlocked">TIME 竞速秘籍已开启！</span>}
                 <nav>
-                  {s && s.phase !== 'ending' && (
-                    <button data-sn-first disabled={!ready} onClick={resume}>
-                      {padBadge('A')}
-                      继续第 {s.floor} 层
-                    </button>
-                  )}
-                  <button data-sn-first={!s || s.phase === 'ending'} disabled={!ready} onClick={() => tryLaunch(1)}>
-                    {(!s || s.phase === 'ending') && padBadge('A')}
-                    1P 单人冒险（姐姐）
-                  </button>
-                  <button disabled={!ready} onClick={() => tryLaunch(2)}>
-                    2P 双人同屏（姐妹合作）
-                  </button>
+                  {GAME_MODES.map((mode, idx) => {
+                    const save = saves[mode];
+                    const done = !save || save.phase === 'ending';
+                    return (
+                      <button key={mode} data-sn-first={idx === 0 ? true : undefined} disabled={!ready} onClick={() => openMode(mode)}>
+                        {idx === 0 && padBadge('A')}
+                        {MODE_INFO[mode].title}
+                        <small>{done ? MODE_INFO[mode].blurb : `已到${stageLabel(save)}，可以继续`}</small>
+                      </button>
+                    );
+                  })}
                   <button onClick={() => show('config')}>塔楼与声音设置</button>
                   <button onClick={() => openManual('title')}>图文说明书</button>
                   {back(leave, '回世界地图')}
@@ -876,6 +953,37 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
                   )}
                 </div>
               </>
+            ) : page === 'mode' ? (
+              <>
+                <h2>{MODE_INFO[menuMode].title}</h2>
+                <p>
+                  {MODE_INFO[menuMode].blurb}　最高分 {String(records[menuMode]).padStart(6, '0')}
+                </p>
+                <nav>
+                  {(() => {
+                    const save = saves[menuMode];
+                    const canContinue = !!save && save.phase !== 'ending';
+                    return (
+                      <>
+                        {canContinue && (
+                          <button data-sn-first onClick={() => loadSaved(menuMode)}>
+                            {padBadge('A')}
+                            继续{stageLabel(save)}
+                          </button>
+                        )}
+                        <button data-sn-first={canContinue ? undefined : true} disabled={!ready} onClick={() => tryLaunch(1, menuMode)}>
+                          {!canContinue && padBadge('A')}
+                          1P 单人（姐姐）
+                        </button>
+                        <button disabled={!ready} onClick={() => tryLaunch(2, menuMode)}>
+                          2P 双人同屏（姐妹合作）
+                        </button>
+                      </>
+                    );
+                  })()}
+                  {back(() => show('title'), '回标题页')}
+                </nav>
+              </>
             ) : page === 'manual' ? (
               <SnowManual
                 isGamepad={isPadUi}
@@ -886,7 +994,7 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
               <>
                 <h2>塔楼与声音设置</h2>
                 <button data-sn-first aria-pressed={timeMode} onClick={() => setTimeMode((v) => !v)}>
-                  挑战模式　{timeMode ? 'Time 2分钟极限' : '标准 50 层闯关'}
+                  故事冒险挑战　{timeMode ? 'Time 2分钟极限' : '标准 50 层闯关'}
                 </button>
                 <label>
                   原声与音效测试
@@ -903,13 +1011,11 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
                         {t.name}
                       </option>
                     ))}
-                    {['音效：喷雪', '音效：成球', '音效：踢飞', '音效：双色连锁', '音效：药水', '音效：奖命 1UP'].map(
-                      (label, j) => (
-                        <option key={label} value={SNOW_TRACKS.length + j}>
-                          {String(SNOW_TRACKS.length + j + 1).padStart(2, '0')} {label}
-                        </option>
-                      ),
-                    )}
+                    {SNOW_PREVIEW_EFFECTS.map((id, j) => (
+                      <option key={id} value={SNOW_TRACKS.length + j}>
+                        {String(SNOW_TRACKS.length + j + 1).padStart(2, '0')} 音效：{SFX_LABELS[id] || id}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <button onClick={swapSound}>
@@ -920,22 +1026,22 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
               </>
             ) : page === 'replace' ? (
               <>
-                <h2>开始新的登塔冒险？</h2>
-                <p>当前停在第 {s?.floor || 1} 层，新开局将替换此次续玩进度。</p>
-                <button data-sn-first data-gamepad-back onClick={() => show('title')}>
+                <h2>开始新的{MODE_INFO[pendingMode.gameMode].title}？</h2>
+                <p>当前停在{pendingMode.label}，新开局将替换这一局的续玩进度。</p>
+                <button data-sn-first data-gamepad-back onClick={() => show('mode')}>
                   {padBadge('B')}
                   保留现有进度
                 </button>
-                <button onClick={() => startRun(pendingMode)}>
+                <button onClick={() => startRun(pendingMode.players, pendingMode.gameMode)}>
                   {padBadge('A')}
-                  开始 {pendingMode}P 新冒险
+                  开始 {pendingMode.players}P 新冒险
                 </button>
               </>
             ) : page === 'pause' ? (
               <>
                 <h2>冒险暂停</h2>
                 <p>
-                  第 {s.floor} 层　{getFloor(s.floor).world.name}
+                  {stageLabel(s)}　{getFloor(s.floor).world.name}
                 </p>
                 <p className="sn-playtime">本局已玩 {formatPlaytime(frameSeconds(s.frame))}</p>
                 <button data-sn-first data-gamepad-resume data-gamepad-back onClick={resume}>
@@ -963,23 +1069,24 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
               <>
                 <h2>{s.timeMode && s.timeLeft <= 0 ? 'TIME UP！时间到' : '雪人融化啦'}</h2>
                 <p>
-                  第 {s.floor} 层　1P {s.players[0].score} 分
+                  {stageLabel(s)}　1P {s.players[0].score} 分
                   {s.players[1].active ? ` · 2P ${s.players[1].score} 分` : ''}
                 </p>
                 <button data-sn-first onClick={handleContinue}>
                   {padBadge('A')}
-                  从第 {s.floor} 层继续
+                  {continueLabel(s)}
                 </button>
-                <button onClick={() => startRun(s.mode)}>从第 1 层重新开始</button>
+                <button onClick={() => startRun(s.mode, s.gameMode)}>{restartLabel(s)}</button>
                 {back(leave, '回世界地图')}
               </>
             ) : (
               <>
-                <h2>救出双胞胎公主！</h2>
+                <h2>{s.gameMode === 'bossRush' ? '五位大守卫全部打倒！' : '救出双胞胎公主！'}</h2>
                 <p>
-                  50 层大高塔通关！　1P {s?.players[0]?.score || 0} 分
+                  {s.gameMode === 'bossRush' ? '首领连战通关！' : '50 层大高塔通关！'}　1P {s?.players[0]?.score || 0} 分
                   {s?.players[1]?.active ? ` · 2P ${s.players[1].score} 分` : ''}
                 </p>
+                {s.gameMode !== 'bossRush' && (
                 <div className="sn-credits" role="region" aria-label="制作人员表" tabIndex={0}>
                   <div className="sn-credits-roll">
                     <h3>制作人员表</h3>
@@ -989,7 +1096,7 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
                       <dt>主角与彩笔画风</dt>
                       <dd>小画家的姐姐与妹妹</dd>
                       <dt>关卡与怪物</dt>
-                      <dd>50 层高塔、五位大守卫、九类小怪</dd>
+                      <dd>50 层高塔、五位大守卫、十四类小怪</dd>
                       <dt>芯片原声与音效</dt>
                       <dd>12 首网页合成曲目与全套音效</dd>
                       <dt>特别感谢</dt>
@@ -997,6 +1104,7 @@ export default function SnowSisters({ onExit, isSound, onSound, isResuming = fal
                     </dl>
                   </div>
                 </div>
+                )}
                 <button data-sn-first onClick={() => show('title')}>
                   {padBadge('A')}
                   回标题页

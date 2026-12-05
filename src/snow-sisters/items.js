@@ -32,7 +32,7 @@ export function nextRng(s) {
   return (s.seed >>> 0) / 4294967296;
 }
 
-export function spawnPopup(s, x, y, text, color = '#ffdf7b') {
+export function spawnPopup(s, x, y, text, color = '#ffdf7b', extra = {}) {
   s.popups.push({
     id: ++s.serial,
     x,
@@ -40,6 +40,7 @@ export function spawnPopup(s, x, y, text, color = '#ffdf7b') {
     text: String(text),
     color,
     life: 48,
+    ...extra,
   });
 }
 

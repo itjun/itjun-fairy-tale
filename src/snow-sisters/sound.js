@@ -286,6 +286,18 @@ export const SNOW_TRACKS = [
   },
 ];
 
+// 全部动作与打击音效的 id：测试用它核对游戏里每一处 sounds.push 都有对应音色。
+export const SNOW_EFFECT_IDS = [
+  'shot', 'freeze', 'wrap', 'kick', 'bounce', 'chain', 'squash', 'jump', 'potion', 'giant', 'sushi', 'letter', 'snowHead',
+  'oneUp', 'pumpkin', 'melt', 'bossHit', 'bossDown', 'slotSpin', 'slotStop', 'stageStart', 'gameOver', 'ending',
+  'crumble', 'jet', 'spring', 'sizzle', 'revive', 'block',
+];
+
+// 设置页「原声与音效测试」里列出的音效（顺序与设置页下拉框一致）。
+export const SNOW_PREVIEW_EFFECTS = [
+  'shot', 'wrap', 'kick', 'chain', 'potion', 'oneUp', 'crumble', 'jet', 'spring', 'sizzle', 'revive', 'block',
+];
+
 function holdSpan(seq, idx) {
   let n = 1;
   while (idx + n < seq.length && seq[idx + n] === H) n++;
@@ -459,6 +471,31 @@ export class SnowSound {
       case 'ending':
         [523, 659, 784, 1046, 1318].forEach((n, i) => this.tone(n, n, 0.2, 'sine', 0.09, i * 0.11));
         break;
+      // 机关：碎冰裂开、喷火口喷发、弹簧云弹起、雪球掉进岩浆的嘶嘶声
+      case 'crumble':
+        this.noise(2400, 0.8, 0.16, 0.07, 'highpass');
+        this.tone(520, 180, 0.16, 'triangle', 0.07);
+        break;
+      case 'jet':
+        this.noise(700, 0.6, 0.3, 0.085, 'bandpass');
+        this.tone(160, 320, 0.26, 'sawtooth', 0.05);
+        break;
+      case 'spring':
+        this.tone(260, 880, 0.16, 'triangle', 0.1);
+        this.tone(390, 1180, 0.12, 'sine', 0.05, 0.03);
+        break;
+      case 'sizzle':
+        this.noise(5200, 0.7, 0.22, 0.06, 'highpass');
+        this.tone(300, 120, 0.18, 'sawtooth', 0.035);
+        break;
+      // 双人配合：救起倒地的姐妹；冰盾兵正面挡下雪片
+      case 'revive':
+        [392, 523, 659, 784, 1046].forEach((n, i) => this.tone(n, n * 1.03, 0.1, 'triangle', 0.08, i * 0.05));
+        break;
+      case 'block':
+        this.tone(980, 620, 0.06, 'square', 0.06);
+        this.noise(3200, 1.5, 0.05, 0.05, 'highpass');
+        break;
       default:
         break;
     }
@@ -542,8 +579,7 @@ export class SnowSound {
       };
       run();
     } else {
-      const sfxList = ['shot', 'wrap', 'kick', 'chain', 'potion', 'oneUp'];
-      this.effect(sfxList[(code - SNOW_TRACKS.length) % sfxList.length]);
+      this.effect(SNOW_PREVIEW_EFFECTS[(code - SNOW_TRACKS.length) % SNOW_PREVIEW_EFFECTS.length]);
     }
   }
 

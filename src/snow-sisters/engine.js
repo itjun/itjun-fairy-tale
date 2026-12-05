@@ -1,7 +1,8 @@
 // 《小雪人姐妹》60fps 核心逻辑引擎：双人移动跳跃、雪球推顶踢与连锁、50 层推进与状态序列化。
+// 2026-12-04：加入主题机关、四种新小怪、双人配合（彩虹雪球 / 合击冰冻 / 救起姐妹）与三种模式（故事 / 无尽塔 / 首领连战）。
 
-import { WALL_LEFT, WALL_RIGHT, findSupportY, getFloor, resolveWallX, slopeAt } from './floors.js';
-import { addScore, collectItem, dropItemForKill, spawnPopup } from './items.js';
+import { WALL_LEFT, WALL_RIGHT, findSupport, findSupportY, getFloor, resolveWallX, slopeAt } from './floors.js';
+import { addScore, collectItem, dropItemForKill, nextRng, spawnPopup } from './items.js';
 import { startSlotBonus, stepSlotBonus } from './bonus.js';
 import {
   bounceSnowballUp,
@@ -13,11 +14,30 @@ import {
 } from './snowball.js';
 import { makeEnemy, spawnPumpkinIfTimedOut, updateEnemies } from './enemies.js';
 import { createBossForFloor, hitBossWithBall, hitBossWithShot, isBossDefeated, updateBoss } from './bosses.js';
+import { buildLiveFloor, carryByPlatform, landOnPlatform, lavaAt, updateGimmicks, windAt } from './gimmicks.js';
 
 export const SAVE_KEY = 'garden-snow-sisters-v1';
 export const RECORD_KEY = 'garden-snow-sisters-record-v1';
 export const FIXED_DT = 1000 / 60;
 export const INITIAL_LIVES = 30;
+
+export const GAME_MODES = ['story', 'endless', 'bossRush'];
+export const SAVE_KEYS = {
+  story: SAVE_KEY,
+  endless: 'garden-snow-sisters-endless-v1',
+  bossRush: 'garden-snow-sisters-bossrush-v1',
+};
+export const BOSS_FLOORS = [10, 20, 30, 40, 50];
+export const ENDLESS_LOOP_LENGTH = 54; // 45 个普通层 + 9 场首领
+
+const ENDLESS_EXTRA_KINDS = {
+  1: ['goblin', 'fireSpitter', 'yellowMonkey'],
+  2: ['goblin', 'tornado', 'yellowMonkey'],
+  3: ['cloud', 'springer', 'yellowMonkey'],
+  4: ['fireYeti', 'slime', 'shield'],
+  5: ['ogre', 'shield', 'blueBat'],
+};
+const POTION_KEYS = ['speed', 'power', 'range'];
 
 function makePlayer(id, active, x = 104, y = 224) {
   return {
@@ -40,6 +60,7 @@ function makePlayer(id, active, x = 104, y = 224) {
     cooldown: 0,
     throwPose: 0,
     onGround: true,
+    groundIdx: null,
     ridingBallId: null,
     jumpHeld: false,
     shotHeld: false,
@@ -47,10 +68,68 @@ function makePlayer(id, active, x = 104, y = 224) {
   };
 }
 
+function shuffle(list, s) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRng(s) * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function endlessLoop(s) {
+  const normals = shuffle(
+    Array.from({ length: 50 }, (_, i) => i + 1).filter((n) => n % 10 !== 0),
+    s,
+  );
+  const order = [];
+  normals.forEach((n, i) => {
+    order.push(n);
+    if ((i + 1) % 5 === 0) order.push(BOSS_FLOORS[((i + 1) / 5 - 1) % BOSS_FLOORS.length]);
+  });
+  return order;
+}
+
+/** 当前模式、当前第几关对应的地图层号（1～50）。无尽塔每一轮重新洗牌。 */
+export function stageFloor(s) {
+  if (s.gameMode === 'endless') {
+    const loop = Math.floor((s.stageIndex - 1) / ENDLESS_LOOP_LENGTH) + 1;
+    if (loop !== s.loop || !Array.isArray(s.stageOrder) || s.stageOrder.length !== ENDLESS_LOOP_LENGTH) {
+      s.loop = loop;
+      s.stageOrder = endlessLoop(s);
+    }
+    return s.stageOrder[(s.stageIndex - 1) % ENDLESS_LOOP_LENGTH];
+  }
+  if (s.gameMode === 'bossRush') return BOSS_FLOORS[Math.min(BOSS_FLOORS.length, s.stageIndex) - 1];
+  return s.stageIndex;
+}
+
+export function stageLabel(s) {
+  if (s.gameMode === 'endless') return `无尽塔 第 ${s.stageIndex} 层`;
+  if (s.gameMode === 'bossRush') return `首领连战 第 ${s.stageIndex} 战`;
+  return `第 ${s.floor} 层`;
+}
+
+function addEndlessExtras(s, f) {
+  if (f.isBoss) return;
+  const spots = f.platforms.filter((p) => p.oneWay && p.y <= 188);
+  if (!spots.length) return;
+  const pool = ENDLESS_EXTRA_KINDS[f.theme] || ENDLESS_EXTRA_KINDS[1];
+  const count = Math.min(2, s.loop); // 第二轮起每层多两只（与说明书一致）
+  for (let i = 0; i < count; i++) {
+    const plat = spots[Math.floor(nextRng(s) * spots.length)];
+    const x = Math.round(plat.x1 + 8 + nextRng(s) * Math.max(0, plat.x2 - plat.x1 - 16));
+    const kind = pool[Math.floor(nextRng(s) * pool.length)];
+    s.enemies.push(makeEnemy(s, kind, x, plat.y, nextRng(s) < 0.5 ? -1 : 1));
+  }
+}
+
 export function loadFloor(s, floorNum) {
   const num = Math.max(1, Math.min(50, floorNum | 0));
   const f = getFloor(num);
   s.floor = num;
+  if (s.gameMode === 'story') s.stageIndex = num;
+  s.live = buildLiveFloor(f);
   s.clearDelay = 0;
   s.stageTimer = 0;
   s.pumpkinElapsed = 0;
@@ -67,6 +146,10 @@ export function loadFloor(s, floorNum) {
 
   s.enemies = f.spawns.map((sp) => makeEnemy(s, sp.kind, sp.x, sp.y, sp.dir || 1));
   s.stageEnemyTotal = s.enemies.filter((e) => e.kind !== 'sumo').length;
+  if (s.gameMode === 'endless' && s.loop > 1) {
+    addEndlessExtras(s, f);
+    s.stageEnemyTotal = s.enemies.filter((e) => e.kind !== 'sumo').length;
+  }
   s.snowballs = [];
   s.shots = [];
   s.items = [];
@@ -86,6 +169,7 @@ export function loadFloor(s, floorNum) {
     p1.invuln = 90;
     p1.ridingBallId = null;
     p1.giantTimer = 0;
+    p1.groundIdx = null;
     p1.state = 'alive';
   }
   if (p2.active && p2.state !== 'dead') {
@@ -97,8 +181,23 @@ export function loadFloor(s, floorNum) {
     p2.invuln = 90;
     p2.ridingBallId = null;
     p2.giantTimer = 0;
+    p2.groundIdx = null;
     p2.state = 'alive';
   }
+
+  // 首领连战：每场开打前送一瓶药水。
+  if (s.gameMode === 'bossRush' && s.stageIndex > 1) {
+    for (const p of s.players) {
+      if (!p.active || p.state !== 'alive') continue;
+      const key = POTION_KEYS[Math.floor(nextRng(s) * POTION_KEYS.length)];
+      p.potions[key] = true;
+      spawnPopup(s, p.x, p.y - 18, `补给：${key === 'speed' ? '红速' : key === 'power' ? '蓝强' : '黄远'}`, '#9fe8ff');
+    }
+  }
+
+  // 开场横幅：层名和本层新机关的一句话提示。
+  if (!f.isBoss) spawnPopup(s, 128, 26, `${stageLabel(s)} · ${f.name}`, '#ffe67b', { fixed: true, life: 150 });
+  if (f.hint) spawnPopup(s, 128, 44, f.hint, '#9fe8ff', { fixed: true, life: 220 });
   s.sounds.push('stageStart');
 }
 
@@ -109,16 +208,23 @@ export function newSnowGame({
   skipIntro = false,
   seed = 0x534e4f57,
   hiScore = 0,
+  gameMode = 'story',
 } = {}) {
   const numPlayers = players === 2 ? 2 : 1;
+  const mode = GAME_MODES.includes(gameMode) ? gameMode : 'story';
+  const first = Math.max(1, Math.min(50, startFloor | 0));
   const s = {
     version: 1,
     mode: numPlayers,
-    floor: Math.max(1, Math.min(50, startFloor | 0)),
-    phase: skipIntro || startFloor > 1 ? 'play' : 'intro',
-    introTimer: skipIntro || startFloor > 1 ? 0 : 150,
-    timeMode: !!timeMode,
-    timeLeft: timeMode ? 120 * 60 : 0,
+    gameMode: mode,
+    floor: mode === 'story' ? first : 1,
+    stageIndex: mode === 'story' ? first : 1,
+    loop: 1,
+    stageOrder: null,
+    phase: skipIntro || (mode === 'story' && first > 1) ? 'play' : 'intro',
+    introTimer: skipIntro || (mode === 'story' && first > 1) ? 0 : 150,
+    timeMode: mode === 'story' && !!timeMode,
+    timeLeft: mode === 'story' && timeMode ? 120 * 60 : 0,
     seed: seed >>> 0,
     serial: 0,
     sweepSerial: 0,
@@ -150,7 +256,7 @@ export function newSnowGame({
     warpCollectorId: null,
     joinHeld: false,
   };
-  loadFloor(s, s.floor);
+  loadFloor(s, mode === 'story' ? first : stageFloor(s));
   return s;
 }
 
@@ -181,6 +287,7 @@ export function continueSnowGame(s) {
       p.state = 'alive';
       p.deathTimer = 0;
       p.ridingBallId = null;
+      p.groundIdx = null;
       p.x = sp.x;
       p.y = sp.y;
       p.vx = 0;
@@ -201,6 +308,7 @@ function hurtPlayer(s, p) {
   p.giantTimer = 0;
   p.potions = { speed: false, power: false, range: false };
   p.ridingBallId = null;
+  p.groundIdx = null;
   s.sounds.push('melt');
 }
 
@@ -246,8 +354,35 @@ function stepPlayer(s, p, inp, floorDef) {
         p.invuln = 150;
         p.state = 'alive';
       } else {
-        p.state = 'dead';
+        // 命用完：双人时先倒地等姐妹来救，单人（或姐妹也倒了）才算彻底出局。
+        const mate = s.players.find((o) => o.active && o.id !== p.id && (o.state === 'alive' || (o.state === 'dying' && o.lives > 0)));
+        p.state = mate ? 'downed' : 'dead';
+        p.vy = 0;
+        // 提示放在救援雪人上方，别把雪人盖住。
+        if (mate) spawnPopup(s, p.x, Math.max(16, p.y - 46), '姐妹来救我!', '#ffb3d6');
       }
+    }
+    return;
+  }
+
+  if (p.state === 'downed') {
+    // 倒地等待救援：只会往下落到最近的落脚面。
+    const wasY = p.y;
+    p.vy = Math.min(4.4, p.vy + 0.23);
+    p.y += p.vy;
+    const hit = findSupport(floorDef, p.x, wasY, p.y, true);
+    if (hit && p.vy >= 0) {
+      p.y = hit.y;
+      p.vy = 0;
+      p.onGround = true;
+    }
+    if (floorDef.pit && p.y > 238) {
+      p.y = 18;
+      p.vy = 0.5;
+    } else if (!floorDef.pit && p.y > 224) {
+      p.y = 224;
+      p.vy = 0;
+      p.onGround = true;
     }
     return;
   }
@@ -265,6 +400,10 @@ function stepPlayer(s, p, inp, floorDef) {
     }
     return;
   }
+
+  // 站在机关平台上：被升降台带着走、被传送带推着走。
+  if (p.onGround && p.groundIdx != null) carryByPlatform(p, floorDef);
+  else p.groundIdx = null;
 
   const moveDir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
   if (moveDir !== 0) p.dir = moveDir;
@@ -313,6 +452,13 @@ function stepPlayer(s, p, inp, floorDef) {
   // 垂直重力、向上顶雪球、落台踩雪球
   const prevY = p.y;
   p.vy = Math.min(4.4, p.vy + 0.23);
+  // 风口：只在空中起作用，上升气流会把人托起来。
+  const wind = windAt(floorDef, p.x, p.y - 8);
+  // 风口只在上升或慢速下落时托人：被托到顶后会正常落下来，落到风口里的平台上。
+  if (wind && !p.onGround && p.vy < 1) {
+    p.vy = Math.max(-2.6, p.vy + wind.ay);
+    p.x += wind.ax;
+  }
   p.y += p.vy;
   p.onGround = false;
 
@@ -333,20 +479,23 @@ function stepPlayer(s, p, inp, floorDef) {
     p.y = sl.y;
     p.vy = 0;
     p.onGround = true;
+    p.groundIdx = null;
   } else if (p.vy >= 0) {
-    let landedY = findSupportY(floorDef, p.x, prevY, p.y, true);
+    let hit = findSupport(floorDef, p.x, prevY, p.y, true);
     // 可踩在静止雪球顶部垫高跳向高台
     for (const ball of s.snowballs) {
       if (ball.state !== 'still') continue;
       const topY = ball.y - 14;
       if (Math.abs(p.x - ball.x) < 13 && prevY <= topY + 3 && p.y >= topY) {
-        if (landedY == null || topY < landedY) landedY = topY;
+        if (!hit || topY < hit.y) hit = { y: topY, plat: null };
       }
     }
-    if (landedY != null) {
-      p.y = landedY;
+    if (hit) {
+      p.y = hit.y;
       p.vy = 0;
       p.onGround = true;
+      p.groundIdx = hit.plat ? floorDef.platforms.indexOf(hit.plat) : null;
+      if (hit.plat) landOnPlatform(s, p, hit.plat);
     }
   }
 
@@ -358,6 +507,19 @@ function stepPlayer(s, p, inp, floorDef) {
     p.y = 224;
     p.vy = 0;
     p.onGround = true;
+  }
+
+  // 岩浆：无敌或刚复活时会被烫得弹起来，否则融化一条命。
+  if (lavaAt(floorDef, p.x, p.y)) {
+    if (p.giantTimer > 0 || p.invuln > 0 || p.ridingBallId != null) {
+      p.vy = -5.4;
+      p.onGround = false;
+      p.groundIdx = null;
+    } else {
+      spawnPopup(s, p.x, p.y - 14, '好烫!', '#ff8a4a');
+      hurtPlayer(s, p);
+      return;
+    }
   }
 
   // 触碰滚动中的雪球 -> 卷入无敌同滚
@@ -413,6 +575,7 @@ function updateItems(s, floorDef) {
         it.vy = 0;
       }
     }
+    if (lavaAt(floorDef, it.x, it.y)) continue; // 掉进岩浆的宝物直接烧掉
 
     let picked = false;
     for (const p of s.players) {
@@ -439,7 +602,7 @@ function updateItems(s, floorDef) {
 function updatePopups(s) {
   const keep = [];
   for (const pop of s.popups) {
-    pop.y -= 0.28;
+    if (!pop.fixed) pop.y -= 0.28;
     pop.life--;
     if (pop.life > 0) keep.push(pop);
   }
@@ -454,6 +617,46 @@ function normalizeInput(rawInput = {}) {
     };
   }
   return { p1: rawInput, p2: {} };
+}
+
+function advanceStage(s, skip = 0) {
+  if (s.gameMode === 'endless') {
+    s.stageIndex += 1 + skip;
+    loadFloor(s, stageFloor(s));
+    return;
+  }
+  if (s.gameMode === 'bossRush') {
+    if (s.stageIndex >= BOSS_FLOORS.length) {
+      s.phase = 'ending';
+      s.sounds.push('ending');
+      return;
+    }
+    s.stageIndex += 1;
+    loadFloor(s, stageFloor(s));
+    return;
+  }
+  loadFloor(s, Math.min(50, s.floor + 1 + skip));
+}
+
+/** 双人配合：倒地的姐妹被还活着的姐妹碰一下就救起来（3 条命）。 */
+function updateRevives(s) {
+  for (const p of s.players) {
+    if (!p.active || p.state !== 'downed') continue;
+    const mate = s.players.find((o) => o.active && o.id !== p.id && o.state === 'alive');
+    if (!mate) {
+      p.state = 'dead';
+      continue;
+    }
+    if (Math.abs(mate.x - p.x) < 15 && Math.abs(mate.y - p.y) < 18) {
+      p.lives = 3;
+      p.state = 'alive';
+      p.invuln = 150;
+      p.vy = -3.2;
+      p.onGround = false;
+      s.sounds.push('revive');
+      spawnPopup(s, p.x, p.y - 18, '救起姐妹!', '#ff9ecb');
+    }
+  }
 }
 
 export function tickSnow(s, rawInput = {}) {
@@ -486,10 +689,8 @@ export function tickSnow(s, rawInput = {}) {
     p2.shotHeld = !!in2.shoot;
     const done = stepSlotBonus(s, stopIds);
     if (done) {
-      const targetFloor =
-        done.kind === 'warp' ? Math.min(50, s.floor + 1 + (done.skip || 0)) : Math.min(50, s.floor + 1);
       s.phase = 'play';
-      loadFloor(s, targetFloor);
+      advanceStage(s, done.kind === 'warp' ? done.skip || 0 : 0);
     }
     return;
   }
@@ -518,10 +719,12 @@ export function tickSnow(s, rawInput = {}) {
     }
   }
 
-  const floorDef = getFloor(s.floor);
+  const floorDef = s.live || (s.live = buildLiveFloor(getFloor(s.floor)));
+  updateGimmicks(s, floorDef);
 
   stepPlayer(s, s.players[0], in1, floorDef);
   stepPlayer(s, s.players[1], in2, floorDef);
+  updateRevives(s);
 
   updateShots(s, floorDef, (shot) => hitBossWithShot(s, shot));
   updateSnowballs(s, floorDef, (ball) => hitBossWithBall(s, ball));
@@ -565,17 +768,29 @@ export function tickSnow(s, rawInput = {}) {
     } else {
       s.clearDelay--;
       if (s.clearDelay <= 0) {
-        if (s.floor >= 50) {
-          s.phase = 'ending';
-          s.sounds.push('ending');
-        } else if (s.floor % 10 === 0) {
-          startSlotBonus(s, 'boss');
+        if (s.gameMode === 'story') {
+          if (s.floor >= 50) {
+            s.phase = 'ending';
+            s.sounds.push('ending');
+          } else if (s.floor % 10 === 0) {
+            startSlotBonus(s, 'boss');
+          } else {
+            advanceStage(s);
+          }
+        } else if (s.gameMode === 'endless') {
+          if (s.floor % 10 === 0) startSlotBonus(s, 'boss');
+          else advanceStage(s);
         } else {
-          loadFloor(s, s.floor + 1);
+          advanceStage(s);
         }
       }
     }
   }
+}
+
+/** 存档序列化：活地图（机关状态）不写进存档，读档后按层重建。 */
+export function encodeSnowGame(s) {
+  return JSON.stringify({ ...s, live: undefined });
 }
 
 export function decodeSnowGame(raw) {
@@ -610,6 +825,7 @@ export function decodeSnowGame(raw) {
       ) {
         return null;
       }
+      if (p.groundIdx == null) p.groundIdx = null;
     }
     for (const k of ['enemies', 'snowballs', 'shots', 'items', 'hazards', 'popups']) {
       if (!Array.isArray(s[k])) return null;
@@ -619,7 +835,24 @@ export function decodeSnowGame(raw) {
     for (const ball of s.snowballs) {
       if (ball.color === 'blue') ball.color = 'p1';
       else if (ball.color === 'red') ball.color = 'p2';
+      if (ball.groundIdx == null) ball.groundIdx = null;
     }
+    // 旧存档没有模式字段：按故事模式读取。
+    if (!GAME_MODES.includes(s.gameMode)) s.gameMode = 'story';
+    if (!Number.isInteger(s.stageIndex) || s.stageIndex < 1) s.stageIndex = s.floor;
+    if (!Number.isInteger(s.loop) || s.loop < 1) s.loop = 1;
+    if (!Array.isArray(s.stageOrder)) s.stageOrder = null;
+    // 活地图只在完整时保留（逐帧回放测试会带着它），否则删掉由引擎按层重建。
+    const live = s.live;
+    const liveOk =
+      live &&
+      Array.isArray(live.platforms) &&
+      live.platforms.every((pl) => okNum(pl.x1) && okNum(pl.x2) && okNum(pl.y)) &&
+      Array.isArray(live.winds) &&
+      Array.isArray(live.lavas) &&
+      Array.isArray(live.jets) &&
+      okNum(live.tick);
+    if (!liveOk) delete s.live;
     s.sounds = [];
     return s;
   } catch {

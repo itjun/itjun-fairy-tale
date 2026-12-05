@@ -1,8 +1,16 @@
 // 9 类小怪 + 南瓜头 + 幽灵 + Boss 召唤怪 AI 与敌人弹幕逻辑。
+// 2026-12-05：加入四种新小怪（冰盾兵、弹簧怪、云朵怪、分身史莱姆），并让小怪和机关平台互动：
+// 升降台会带着它们走、传送带会推着它们走、它们会把碎冰踩塌、踩到弹簧云会被弹起来；岩浆对小怪只是普通地面。
 
-import { WALL_LEFT, WALL_RIGHT, findSupportY, resolveWallX, slopeAt } from './floors.js';
+import { WALL_LEFT, WALL_RIGHT, findSupport, findSupportY, resolveWallX, slopeAt } from './floors.js';
+import { carryByPlatform, landOnPlatform, lavaAt } from './gimmicks.js';
 import { nextRng, spawnPopup } from './items.js';
 import { clashRemainingShotsWithHazards } from './snowball.js';
+
+/** 一只小怪要挨多少雪片才会冻成雪球。 */
+export function freezeNeedOf(kind) {
+  return kind === 'slimeSmall' ? 5 : 9;
+}
 
 export function makeEnemy(s, kind, x, y, dir = 1, extra = {}) {
   return {
@@ -10,6 +18,7 @@ export function makeEnemy(s, kind, x, y, dir = 1, extra = {}) {
     kind,
     x,
     y,
+    baseY: y,
     vx: 0,
     vy: 0,
     dir: dir || 1,
@@ -21,6 +30,12 @@ export function makeEnemy(s, kind, x, y, dir = 1, extra = {}) {
     rollTimer: 0,
     fuseTimer: kind === 'bombJoe' ? 300 : 0,
     onGround: false,
+    onLava: false,
+    groundIdx: null,
+    freezeNeed: freezeNeedOf(kind),
+    hopTimer: 0,
+    lastHitOwner: 0,
+    lastHitFrame: 0,
     ...extra,
   };
 }
@@ -48,7 +63,9 @@ function enemyBlocks(s, x, y, selfId) {
 }
 
 export function updateEnemies(s, floorDef, onPlayerHit) {
-  const speedScale = s.timeMode ? 1.15 : 1 + Math.min(0.32, s.floor * 0.005);
+  let speedScale = s.timeMode ? 1.15 : 1 + Math.min(0.32, s.floor * 0.005);
+  // 无尽塔每多一轮，小怪整体再快一点（最多四成）。
+  if (s.gameMode === 'endless') speedScale += Math.min(0.4, ((s.loop || 1) - 1) * 0.08);
 
   for (let i = s.enemies.length - 1; i >= 0; i--) {
     const e = s.enemies[i];
@@ -67,12 +84,24 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
 
     const target = nearestPlayer(s, e.x, e.y);
 
-    // 蓝蝙蝠、旋风状态、幽灵、南瓜头使用空中移动
+    // 蓝蝙蝠、云朵怪、旋风状态、幽灵、南瓜头使用空中移动
     if (e.kind === 'blueBat') {
       e.x += e.dir * 0.5 * speedScale;
       e.y += Math.sin(e.aiTimer * 0.08) * 0.4;
       if (e.x <= WALL_LEFT + 8 || e.x >= WALL_RIGHT - 8) e.dir = -e.dir;
       e.y = Math.max(36, Math.min(212, e.y));
+    } else if (e.kind === 'cloud') {
+      // 云朵怪：慢慢飘到姐妹的正上方，隔一会儿往正下方吐一滴雨（雪片可以挡掉）。
+      const dx = target.x - e.x;
+      e.dir = dx >= 0 ? 1 : -1;
+      e.x += Math.sign(dx) * Math.min(Math.abs(dx), 0.36 * speedScale);
+      e.x = Math.max(WALL_LEFT + 12, Math.min(WALL_RIGHT - 12, e.x));
+      const hover = Math.max(44, Math.min(70, e.baseY ?? e.y));
+      e.y = hover + Math.sin(e.aiTimer * 0.06) * 3;
+      e.onGround = false;
+      if (e.aiTimer % 110 === 0 && target.y > e.y + 16) {
+        s.hazards.push({ id: ++s.serial, kind: 'rain', x: e.x, y: e.y + 4, vx: 0, vy: 1.7, life: 150, r: 5 });
+      }
     } else if (e.kind === 'ghost') {
       const dx = target.x - e.x;
       const dy = target.y - e.y;
@@ -118,6 +147,9 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
       // 地面平台寻路与动作
       let moveSpd = 0.42 * speedScale;
       if (e.kind === 'ogre') moveSpd = e.chargeTimer > 0 ? 1.1 : 0.55;
+      else if (e.kind === 'shield') moveSpd = 0.34 * speedScale;
+      else if (e.kind === 'slime') moveSpd = 0.3 * speedScale;
+      else if (e.kind === 'slimeSmall') moveSpd = 0.56 * speedScale;
       if (e.kind === 'goblin' && e.rollTimer > 0) {
         e.rollTimer--;
         moveSpd = 1.0;
@@ -130,6 +162,9 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
           continue;
         }
       }
+
+      // 站在机关平台上：被升降台带着走、被传送带推着走。
+      if (e.onGround && e.groundIdx != null) carryByPlatform(e, floorDef);
 
       const sl = slopeAt(floorDef, e.x, e.y);
       if (e.kind === 'goblin' && sl && e.onGround) {
@@ -150,19 +185,34 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
       e.vy = Math.min(4.0, e.vy + 0.24);
       e.y += e.vy;
       e.onGround = false;
+      e.onLava = false;
 
       if (sl && e.vy >= 0) {
         e.y = sl.y;
         e.vy = 0;
         e.onGround = true;
+        e.groundIdx = null;
       } else if (e.vy >= 0) {
-        const sy = findSupportY(floorDef, e.x, prevY, e.y, true);
-        if (sy != null) {
-          e.y = sy;
+        const hit = findSupport(floorDef, e.x, prevY, e.y, true);
+        if (hit) {
+          e.y = hit.y;
           e.vy = 0;
           e.onGround = true;
+          e.groundIdx = hit.plat ? floorDef.platforms.indexOf(hit.plat) : null;
+          // 弹簧云把踩上来的小怪也弹起来；碎冰开始倒计时。
+          if (hit.plat) landOnPlatform(s, e, hit.plat);
+        } else {
+          const lava = lavaAt(floorDef, e.x, e.y);
+          if (lava) {
+            // 小怪不怕岩浆：对它们来说岩浆只是普通地面，会直接走过去。
+            e.y = lava.y;
+            e.vy = 0;
+            e.onGround = true;
+            e.onLava = true;
+          }
         }
       }
+      if (!e.onGround) e.groundIdx = null;
 
       // 41-49 层底部循环坑：掉入后从顶部落回
       if (floorDef.pit && e.y > 238) {
@@ -174,8 +224,14 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
         e.onGround = true;
       }
 
-      // 跳跃决策（黄猴积极往上追、21 层起保持高位；普通怪随机上跳）
-      if (e.onGround && e.kind !== 'bonusKun' && e.kind !== 'bombJoe') {
+      // 跳跃决策：弹簧怪落地就再弹一次；黄猴积极往上追；冰盾兵只走不跳（方便跳过去绕到背后）
+      if (e.onGround && e.kind === 'springer') {
+        e.vy = target.y < e.y - 18 ? -4.2 : -3.1;
+        e.onGround = false;
+        e.groundIdx = null;
+        e.dir = target.x >= e.x ? 1 : -1;
+        e.hopTimer = (e.hopTimer || 0) + 1;
+      } else if (e.onGround && e.kind !== 'bonusKun' && e.kind !== 'bombJoe' && e.kind !== 'shield') {
         const wantUp =
           e.kind === 'yellowMonkey'
             ? s.floor >= 21
@@ -263,6 +319,12 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
       for (const b of s.snowballs) {
         if (b.state === 'still' && Math.hypot(b.x - h.x, b.y - h.y) < 16) b.thaw = Math.max(1, b.thaw - 3);
       }
+    } else if (h.kind === 'rain') {
+      // 云朵怪的雨滴：一直往下掉，落到台面或岩浆就溅掉。
+      const prevY = h.y;
+      h.y += h.vy;
+      const sy = findSupportY(floorDef, h.x, prevY, h.y, true);
+      if (sy != null || h.y > 236 || lavaAt(floorDef, h.x, h.y)) continue;
     } else {
       h.x += h.vx;
       h.y += h.vy;

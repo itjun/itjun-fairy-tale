@@ -2,6 +2,8 @@
 
 import * as THREE from 'three';
 import { WALL_LEFT, WALL_RIGHT, WORLD_THEMES, getFloor } from './floors.js';
+import { BOUNCE_SQUASH, buildLiveFloor } from './gimmicks.js';
+import { INK_WIDTH, SNOW_PEAK_ROW, TEXTURE_LAST_ROW, platformTiles, slopeClips, slopeInk, slopeStrip } from './slopes.js';
 
 const BASE = './snow-sisters/';
 
@@ -47,6 +49,7 @@ export async function createSnowView(host, onResize) {
     powerPreference: 'high-performance',
     preserveDrawingBuffer: false,
   });
+  renderer.localClippingEnabled = true; // 坡道两端按平台裁齐要用裁剪面
   const pixelRatio = () => Math.min(window.devicePixelRatio || 1, quality === 'high' ? 3 : 1.5);
   renderer.setPixelRatio(pixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -150,19 +153,6 @@ export async function createSnowView(host, onResize) {
     return mesh;
   }
 
-  function drawLine(key, x1, y1, x2, y2, thickness) {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    draw(
-      key,
-      (x1 + x2) / 2,
-      (y1 + y2) / 2,
-      Math.hypot(dx, dy) + thickness * 0.4,
-      thickness,
-      Math.atan2(dy, dx),
-    );
-  }
-
   function popupMaterial(text, color) {
     const key = `pop:${text}:${color}`;
     if (!materials.has(key)) {
@@ -202,7 +192,7 @@ export async function createSnowView(host, onResize) {
   let bankBase = null;
   const BANK_TILE_WIDTH = 36; // 9 格高时贴图的原始宽度（4∶1）
   function bankKeyOf(width) {
-    const repeat = Math.max(1, Math.round((width / BANK_TILE_WIDTH) * 4) / 4);
+    const repeat = platformTiles(width);
     const key = 'bank' + repeat;
     if (!materials.has(key)) {
       const tex = bankBase.clone();
@@ -212,6 +202,128 @@ export async function createSnowView(host, onResize) {
       material(key, own(tex), true);
     }
     return key;
+  }
+
+  // 斜坡：和平台同一张冰台贴图，但每条坡道有自己的裁剪面（按两端接到的平台裁齐）。
+  function slopeKeyOf(length, clips) {
+    const key = 'slope' + length.toFixed(2) + ':' + clips.map((c) => c.nx + ',' + c.ny + ',' + c.c).join(';');
+    if (!materials.has(key)) {
+      const tex = bankBase.clone();
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.repeat.set(Math.max(1, length / BANK_TILE_WIDTH), 1);
+      tex.needsUpdate = true;
+      // 裁剪面用世界坐标：游戏坐标 y 向下，世界坐标 y = 240 - y。
+      const planes = clips.map((c) => new THREE.Plane(new THREE.Vector3(c.nx, -c.ny, 0), c.c + 240 * c.ny));
+      material(key, own(tex), true, { clippingPlanes: planes });
+    }
+    return key;
+  }
+
+  // 雪顶轮廓：贴图每一列最上面一行不透明像素。补墨线时顶端跟着端面那一列的雪顶走，不会戳出雪面。
+  const SNOW_SCAN_ROWS = 420; // 雪顶扇贝都在贴图最上面这一段里
+  let snowRows = null;
+  function snowRowAt(u) {
+    if (!snowRows) {
+      const img = bankBase?.image;
+      const width = img?.width || 0;
+      // 贴图还没加载好：先按雪顶最高的一行算，下次再算，不能把兜底值存下来。
+      if (!width) return SNOW_PEAK_ROW;
+      snowRows = new Uint16Array(width).fill(SNOW_PEAK_ROW);
+      try {
+        const c = document.createElement('canvas');
+        c.width = width;
+        c.height = Math.min(SNOW_SCAN_ROWS, img.height);
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        for (let x = 0; x < width; x++) {
+          let y = 0;
+          while (y < c.height && d[(y * width + x) * 4 + 3] < 128) y++;
+          snowRows[x] = y;
+        }
+      } catch {
+        // 读不到贴图像素就按雪顶最高的一行算。
+      }
+    }
+    const n = snowRows.length;
+    return snowRows[Math.min(n - 1, Math.floor((((u % 1) + 1) % 1) * n))];
+  }
+
+  // 冰块底边：贴图每一列最下面一行不透明像素。补墨线时底端跟着端面那一列的底边走，不会画进空白里。
+  let lastRows = null;
+  function lastRowAt(u) {
+    if (!lastRows) {
+      const img = bankBase?.image;
+      const width = img?.width || 0;
+      // 贴图还没加载好：先按冰块底边最下面的一行算，下次再算，不能把兜底值存下来。
+      if (!width) return TEXTURE_LAST_ROW;
+      lastRows = new Uint16Array(width).fill(TEXTURE_LAST_ROW);
+      try {
+        const c = document.createElement('canvas');
+        c.width = width;
+        c.height = img.height;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        for (let x = 0; x < width; x++) {
+          let y = c.height - 1;
+          while (y >= 0 && d[(y * width + x) * 4 + 3] < 128) y--;
+          lastRows[x] = y;
+        }
+      } catch {
+        // 读不到贴图像素就按冰块底边最下面的一行算。
+      }
+    }
+    const n = lastRows.length;
+    return lastRows[Math.min(n - 1, Math.floor((((u % 1) + 1) % 1) * n))];
+  }
+
+  // 墨线：和平台贴图的描边同色的细线，补在被裁开的边上（裁剪面切过贴图的地方没有描边）。
+  const INK_COLOR = '#151d31';
+  function inkLine(x1, y1, x2, y2) {
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    if (len < 0.5) return;
+    if (!materials.has('ink')) {
+      material(
+        'ink',
+        makeCanvasTex(4, 4, (g) => {
+          g.fillStyle = INK_COLOR;
+          g.fillRect(0, 0, 4, 4);
+        }),
+        false,
+      );
+    }
+    draw('ink', (x1 + x2) / 2, (y1 + y2) / 2, len + INK_WIDTH, INK_WIDTH, Math.atan2(y2 - y1, x2 - x1));
+  }
+
+  // 机关平台长条：1 列 × 5 行，每行一种机关（碎冰、升降台、传送带、弹簧云、岩浆），横向重复平铺。
+  let gimmickTilesBase = null;
+  const GIMMICK_ROW = { crumble: 0, move: 1, conveyor: 2, bounce: 3, lava: 4 };
+  // vFrom / vTo：只取这一格从上往下的一段（占整格高度的比例），默认取整格。
+  // uFrom / uTo：只取这一格从左往右的一段（占整格宽度的比例），默认取整格。
+  function gimmickKeyOf(row, width, vFrom = CELL_INSET, vTo = 1 - CELL_INSET, uFrom = 0, uTo = 1) {
+    const repeat = Math.max(1, Math.round((width / BANK_TILE_WIDTH) * 4) / 4);
+    const key = 'gt' + row + ':' + repeat + ':' + vFrom + ':' + vTo + ':' + uFrom + ':' + uTo;
+    if (!materials.has(key)) {
+      const tex = gimmickTilesBase.clone();
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.repeat.set(repeat * (uTo - uFrom), (vTo - vFrom) / 5);
+      tex.offset.set(uFrom, (4 - row) / 5 + (1 - vTo) / 5);
+      tex.needsUpdate = true;
+      material(key, own(tex), true);
+    }
+    return key;
+  }
+
+  // 取某一格里的左半格（小史莱姆一格画了两只，单独一只时只用左半）。
+  function subTile(key, tex, cols, rows, index, uFrac) {
+    const u = 1 / cols;
+    const v = 1 / rows;
+    const tile = own(tex.clone());
+    tile.repeat.set(u * uFrac * (1 - 2 * CELL_INSET), v * (1 - 2 * CELL_INSET));
+    tile.offset.set((index % cols) * u + u * CELL_INSET, (rows - 1 - Math.floor(index / cols)) * v + v * CELL_INSET);
+    tile.needsUpdate = true;
+    material(key, tile, true);
   }
 
   // 墙：16 × 16 世界单位一块，宽高按半块取整，同一尺寸共用一份材质。
@@ -243,7 +355,7 @@ export async function createSnowView(host, onResize) {
   }
 
   try {
-    const [chars, enemies, bosses, items, titleImg, endingImg, bankImg, ...fields] = await Promise.all([
+    const [chars, enemies, bosses, items, titleImg, endingImg, bankImg, enemiesExtra, gimmickSpritesImg, gimmickTilesImg, ...fields] = await Promise.all([
       loader.loadAsync(BASE + 'characters.webp').then(withAlpha).then(own),
       loader.loadAsync(BASE + 'enemies.webp').then(withAlpha).then(own),
       loader.loadAsync(BASE + 'bosses.webp').then(withAlpha).then(own),
@@ -251,6 +363,9 @@ export async function createSnowView(host, onResize) {
       loader.loadAsync(BASE + 'title.webp').then(own),
       loader.loadAsync(BASE + 'ending.webp').then(own),
       loader.loadAsync(BASE + 'platform-bank.webp').then(withAlpha).then(own),
+      loader.loadAsync(BASE + 'enemies-extra.webp').then(withAlpha).then(own),
+      loader.loadAsync(BASE + 'gimmick-sprites.webp').then(withAlpha).then(own),
+      loader.loadAsync(BASE + 'gimmick-tiles.webp').then(withAlpha).then(own),
       ...Array.from({ length: 5 }, (_, i) => loader.loadAsync(BASE + 'field-' + (i + 1) + '.webp').then(own)),
     ]);
 
@@ -258,6 +373,10 @@ export async function createSnowView(host, onResize) {
     tileAtlas('e', enemies, 5, 4);
     tileAtlas('b', bosses, 4, 4);
     tileAtlas('i', items, 5, 4);
+    tileAtlas('x', enemiesExtra, 3, 4);
+    tileAtlas('g', gimmickSpritesImg, 3, 2);
+    gimmickTilesBase = gimmickTilesImg;
+    subTile('x11a', enemiesExtra, 3, 4, 11, 0.5);
 
     material('titleBg', titleImg, false);
     material('endingBg', endingImg, false);
@@ -330,6 +449,26 @@ export async function createSnowView(host, onResize) {
           g.lineWidth = 4;
           g.beginPath();
           g.arc(24, 24, 15, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+        }),
+      ),
+      true,
+    );
+    // 云朵怪的雨滴：蓝水滴加深色描边
+    material(
+      'drop',
+      own(
+        makeCanvasTex(24, 32, (g) => {
+          g.beginPath();
+          g.moveTo(12, 3);
+          g.bezierCurveTo(19, 12, 21, 17, 21, 21);
+          g.arc(12, 21, 9, 0, Math.PI, false);
+          g.bezierCurveTo(3, 17, 5, 12, 12, 3);
+          g.closePath();
+          g.fillStyle = '#5ec4ff';
+          g.strokeStyle = '#152038';
+          g.lineWidth = 3;
           g.fill();
           g.stroke();
         }),
@@ -470,11 +609,24 @@ export async function createSnowView(host, onResize) {
   observer.observe(host);
   resize();
 
+  // 冰盾兵刚挡掉雪片后的十几帧用举盾姿势
+  const blockUntil = new Map();
   function enemySpriteIndex(e, frame) {
     const tick = Math.floor(frame / 8) % 2;
     switch (e.kind) {
       case 'goblin':
         return e.rollTimer > 0 ? 2 : tick;
+      // 新小怪用新图集（x0～x11）：冰盾兵、弹簧怪、云朵怪、分身史莱姆
+      case 'shield':
+        return (blockUntil.get(e.id) || 0) > frame ? 'x2' : 'x' + tick;
+      case 'springer':
+        return e.onGround ? 'x5' : e.vy < 0 ? 'x4' : 'x3';
+      case 'cloud':
+        return e.aiTimer % 110 > 100 ? 'x8' : 'x' + (6 + tick);
+      case 'slime':
+        return 'x' + (9 + tick);
+      case 'slimeSmall':
+        return 'x11a';
       case 'yellowMonkey':
         return 3 + tick;
       case 'fireSpitter':
@@ -672,6 +824,17 @@ export async function createSnowView(host, onResize) {
     }
   }
 
+  // 读档后到第一次逻辑步之前还没有活地图：按层临时建一份，只用于画。
+  const fallbackLives = new Map();
+  function fallbackLive(fDef) {
+    let live = fallbackLives.get(fDef.floor);
+    if (!live) {
+      live = buildLiveFloor(fDef);
+      fallbackLives.set(fDef.floor, live);
+    }
+    return live;
+  }
+
   function frame(s) {
     used = 0;
 
@@ -717,27 +880,91 @@ export async function createSnowView(host, onResize) {
       draw(wallKeyOf(tId, w.x2 - w.x1, w.y2 - w.y1), (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2, w.x2 - w.x1, w.y2 - w.y1);
     }
 
-    // 平台砖块
-    for (const pl of fDef.platforms) {
-      // 只画厚一点（雪顶略高出落脚线），碰撞仍以 pl.y 为准。
-      draw(bankKeyOf(pl.x2 - pl.x1), (pl.x1 + pl.x2) / 2, pl.y + 3.5, pl.x2 - pl.x1, 11);
+    // 平台砖块：只画活地图（它已经包含普通平台和机关平台），和物理读的是同一份。
+    const liveMap = s.live || fallbackLive(fDef);
+    for (const pl of liveMap.platforms) {
+      const w = pl.x2 - pl.x1;
+      const cx = (pl.x1 + pl.x2) / 2;
+      if (pl.gimmick === 'crumble') {
+        // 碎冰：塌掉后不画；快塌时左右抖。
+        if (pl.state === 'gone') continue;
+        const shake = pl.state === 'shaking' && motionOn() ? Math.sin(s.frame * 1.7) * 0.7 : 0;
+        draw(gimmickKeyOf(GIMMICK_ROW.crumble, w), cx + shake, pl.y + 3.5, w, 11);
+      } else if (pl.gimmick === 'move') {
+        draw(gimmickKeyOf(GIMMICK_ROW.move, w), cx, pl.y + 3.5, w, 11);
+      } else if (pl.gimmick === 'conveyor') {
+        // 传送带：箭头朝推动方向，dir 为负时整条左右翻过来；箭头顺着推的方向滚动。
+        const key = gimmickKeyOf(GIMMICK_ROW.conveyor, w);
+        const mat = materials.get(key);
+        // 贴图往左移还是往右移由绘制时的翻转决定：两种朝向都让偏移递减，箭头就都顺着推力走。
+        if (mat && motionOn()) mat.map.offset.x = 1 - ((s.frame * 0.012) % 1);
+        draw(key, cx, pl.y + 3.5, pl.conveyor < 0 ? -w : w, 11);
+      } else if (pl.gimmick === 'bounce') {
+        // 弹簧云：贴图这一格从上到下是云朵、弹簧波浪线、底边线，云朵左右也只占中间一段。
+        // 只取云朵这一段（0.25～0.55 高、0.113～0.895 宽）铺满整条平台，三朵云正好对齐平台两端，
+        // 不会出现悬空的半朵。画面横向比纵向多拉伸 1.25 倍，云高按这个比例补回来才和设计稿一样；
+        // 云底压在雪顶下沿，云顶高出落脚线；被踩下去先压扁、再弹高一点、最后回正。
+        const full = Math.min(8, Math.max(4.5, w * 0.13));
+        const k = pl.squash > 0 && motionOn() ? pl.squash / BOUNCE_SQUASH : 0;
+        const amt = k * Math.cos(k * Math.PI * 2);
+        const h = full * (1 - 0.42 * amt);
+        const top = pl.y + 2.1 - full + (full - h) * 0.6;
+        draw(gimmickKeyOf(GIMMICK_ROW.bounce, BANK_TILE_WIDTH, 0.25, 0.55, 0.113, 0.895), cx, top + h / 2, w * (1 + 0.06 * amt), h);
+      } else {
+        // 只画厚一点（雪顶略高出落脚线），碰撞仍以 pl.y 为准。
+        draw(bankKeyOf(w), cx, pl.y + 3.5, w, 11);
+      }
     }
 
-    // 斜坡：厚冰坡贴在落脚线下方，雪沿留在可踩的那一侧。
+    // 斜坡：厚冰坡贴在落脚线下方，雪沿在可踩的一侧；两端按接到的平台裁齐，不压在平台上。
     for (const sl of fDef.slopes) {
-      const dx = sl.x2 - sl.x1;
-      const dy = sl.y2 - sl.y1;
-      const len = Math.hypot(dx, dy) || 1;
-      let px = -dy;
-      let py = dx;
-      if (py < 0) {
-        px = -px;
-        py = -py;
+      const strip = slopeStrip(sl);
+      draw(slopeKeyOf(strip.length, slopeClips(fDef, sl)), strip.cx, strip.cy, strip.length, strip.thickness, strip.angle);
+      for (const ln of slopeInk(fDef, sl, snowRowAt, lastRowAt)) inkLine(ln.x1, ln.y1, ln.x2, ln.y2);
+    }
+
+    // 岩浆：冒泡的橙红表面，贴着落脚线往下画。
+    for (const lv of liveMap.lavas) {
+      const w = lv.x2 - lv.x1;
+      const key = gimmickKeyOf(GIMMICK_ROW.lava, w);
+      const mat = materials.get(key);
+      if (mat && motionOn()) mat.map.offset.x = (s.frame * 0.006) % 1; // 慢慢流动
+      draw(key, (lv.x1 + lv.x2) / 2, lv.y + 1, w, 14);
+    }
+
+    // 风口：漏斗口朝气流方向；雪花被气流吹着从漏斗口一直飞到气流尽头，铺满整个风口宽度，
+    // 每片雪花身后拖一小段白气，看得出风往哪边吹、有多快；减少动态效果时只留静止的雪花。
+    for (const wd of liveMap.winds) {
+      const vertical = Math.abs(wd.ay) >= Math.abs(wd.ax);
+      const dx = vertical ? 0 : Math.sign(wd.ax) || 1;
+      const dy = vertical ? Math.sign(wd.ay) || -1 : 0;
+      const cx = (wd.x1 + wd.x2) / 2;
+      const cy = (wd.y1 + wd.y2) / 2;
+      const bx = vertical ? cx : dx > 0 ? wd.x1 + 6 : wd.x2 - 6;
+      const by = vertical ? (dy < 0 ? wd.y2 - 6 : wd.y1 + 6) : cy;
+      const rot = Math.atan2(dy, dx) + Math.PI / 2;
+      draw('g0', bx, by, 26, 26, rot);
+      const span = Math.max(10, (vertical ? wd.y2 - wd.y1 : wd.x2 - wd.x1) - 19);
+      const n = 12;
+      for (let i = 0; i < n; i++) {
+        const u = motionOn() ? (s.frame * 0.012 + i / n) % 1 : (i + 0.5) / n;
+        const along = 13 + u * span;
+        const side = ((i % 4) - 1.5) * 10 + (motionOn() ? Math.sin(s.frame * 0.09 + i * 1.7) * 2 : 0);
+        const px = bx + dx * along + (vertical ? side : 0);
+        const py = by + dy * along + (vertical ? 0 : side);
+        const alpha = Math.min(1, Math.sin(Math.PI * u) * 1.6);
+        if (motionOn()) draw(fadedKey('puff', 0.5 * alpha), px - dx * 7, py - dy * 7, vertical ? 5 : 16, vertical ? 16 : 5, 0);
+        draw(fadedKey('flake', alpha), px, py, i % 2 ? 6 : 5, i % 2 ? 6 : 5, s.frame * 0.02 + i);
       }
-      const n = Math.hypot(px, py) || 1;
-      const ox = (px / n) * 5;
-      const oy = (py / n) * 5;
-      drawLine(bankKeyOf(len), sl.x1 + ox, sl.y1 + oy, sl.x2 + ox, sl.y2 + oy, 13);
+    }
+
+    // 喷火口：小火山坐在落脚点上；预警时发红光并冒出感叹号，喷火时换成喷发造型。
+    for (const j of liveMap.jets) {
+      draw(j.state === 'on' ? 'g5' : 'g1', j.x, j.y - 9, 30, 30);
+      if (j.state === 'warn') {
+        draw(fadedKey('glowRed', 0.5 + 0.4 * Math.sin(s.frame * 0.5)), j.x, j.y - 14, 32, 32);
+        draw(popupMaterial('!', '#ff5a4e'), j.x, j.y - 30, 18, 18);
+      }
     }
 
     // 开场过场：阿奇奇大魔王掠走双胞胎公主；1P 只出场姐姐，2P 姐妹同屏。
@@ -802,6 +1029,8 @@ export async function createSnowView(host, onResize) {
       }
       else if (h.kind === 'trapBubble') draw('i15', h.x, h.y - 6, 18, 18);
       else if (h.kind === 'blast') draw('hurtRing', h.x, h.y - 6, 28, 28);
+      else if (h.kind === 'jet') draw('g2', h.x, h.y - 1, s.frame % 4 < 2 ? 18 : 16, 17);
+      else if (h.kind === 'rain') draw('drop', h.x, h.y - 2, 8, 11);
       else draw('orb', h.x, h.y - 5, 11, 11);
     }
 
@@ -836,16 +1065,25 @@ export async function createSnowView(host, onResize) {
       }
     }
 
+    // 冰盾兵举盾：刚挡掉一发雪片（引擎弹出「当!」）后的十几帧用举盾姿势。
+    for (const pop of s.popups) {
+      if (pop.text !== '当!') continue;
+      for (const e of s.enemies) {
+        if (e.kind === 'shield' && Math.abs(e.x - pop.x) < 14 && Math.abs(e.y - 18 - pop.y) < 22) blockUntil.set(e.id, s.frame + 14);
+      }
+    }
+
     // 敌怪（含半结冰雪堆罩与 Bonus Kun 字母标识）
     for (const e of s.enemies) {
       const raw = enemySpriteIndex(e, s.frame);
       const key = typeof raw === 'string' ? raw : 'e' + raw;
-      const sx = e.dir >= 0 ? 18 : -18;
-      if (e.kind !== 'blueBat' && e.kind !== 'ghost' && e.onGround !== false) draw('shadow', e.x, e.y + 0.5, 15, 4.5);
-      draw(key, e.x, e.y - 9, sx, 18);
+      const size = e.kind === 'cloud' ? 24 : e.kind === 'slime' ? 22 : e.kind === 'slimeSmall' ? 15 : e.kind === 'shield' ? 20 : 18;
+      const sx = e.dir >= 0 ? size : -size;
+      if (e.kind !== 'blueBat' && e.kind !== 'ghost' && e.kind !== 'cloud' && e.onGround !== false) draw('shadow', e.x, e.y + 0.5, 15, 4.5);
+      draw(key, e.x, e.y - size / 2, sx, size);
       if (e.snow > 0) {
-        const sc = 8 + (e.snow / 9) * 11;
-        draw('frost', e.x, e.y - 9, sc, sc);
+        const sc = (8 + (e.snow / 9) * 11) * (size / 18);
+        draw('frost', e.x, e.y - size / 2, sc, sc);
       }
       if (e.kind === 'bonusKun' && e.letter) {
         draw(popupMaterial(e.letter, '#ffffff'), e.x, e.y - 22, 34, 14);
@@ -855,10 +1093,12 @@ export async function createSnowView(host, onResize) {
     // 雪球（白 / 1P 蓝连锁 / 2P 红连锁）
     for (const ball of s.snowballs) {
       if (ball.state === 'still' && ball.thaw < 90 && Math.floor(ball.thaw / 5) % 2 === 1) continue;
-      const key = ball.color === 'p1' ? 'i12' : ball.color === 'p2' ? 'i13' : 'p19';
+      // 彩虹雪球：姐妹合击踢飞的那颗
+      const size = ball.rainbow ? 21 : 19;
+      const key = ball.rainbow ? 'g3' : ball.color === 'p1' ? 'i12' : ball.color === 'p2' ? 'i13' : 'p19';
       const rot = ball.state === 'rolling' ? (s.frame * (ball.vx >= 0 ? 0.25 : -0.25)) : 0;
       draw('shadow', ball.x, ball.y + 0.5, 17, 5);
-      draw(key, ball.x, ball.y - 9, 19, 19, rot);
+      draw(key, ball.x, ball.y - 9, size, size, rot);
     }
 
     // 雪片弹丸
@@ -881,6 +1121,8 @@ export async function createSnowView(host, onResize) {
       let bob = 0; // 走路时身体轻微起伏
       if (p.state === 'dying') {
         cell = p.id === 1 ? (p.deathTimer > 28 ? 7 : 8) : 7;
+      } else if (p.state === 'downed') {
+        cell = 7; // 躺着等姐妹来救
       } else if (p.giantTimer > 0) {
         cell = Math.floor(s.frame / 8) % 2 === 0 ? 5 : 6;
       } else if (p.throwPose > 0) {
@@ -927,8 +1169,24 @@ export async function createSnowView(host, onResize) {
 
     // 加分/奖命/提示飘字（按字数加宽，避免中文被挤扁裁切）
     for (const pop of s.popups) {
-      const popW = Math.max(76, 20 + String(pop.text).length * 12);
-      draw(popupMaterial(pop.text, pop.color), pop.x, pop.y, popW, 18);
+      const key = popupMaterial(pop.text, pop.color);
+      if (pop.fixed) {
+        // 开场横幅（层名、机关提示）：按文字实际宽度画，长句子不被挤扁
+        const img = materials.get(key)?.map?.image;
+        const aspect = img && img.width ? img.width / img.height : 4;
+        draw(key, pop.x, pop.y, Math.min(244, 15 * aspect), 15);
+      } else {
+        const popW = Math.max(76, 20 + String(pop.text).length * 12);
+        draw(key, pop.x, pop.y, popW, 18);
+      }
+    }
+
+    // 救援雪人飘在倒地的姐妹上方，招呼另一位姐妹过来碰一下。
+    // 画在飘字之后：头顶有「姐妹来救我!」时，雪人不会被字盖住。
+    for (const p of s.players) {
+      if (!p.active || p.state !== 'downed') continue;
+      const bobY = motionOn() ? Math.sin(s.frame * 0.12) * 2 : 0;
+      draw('g4', p.x + 13, p.y - 24 + bobY, 20, 20);
     }
 
     for (let i = used; i < meshes.length; i++) meshes[i].visible = false;

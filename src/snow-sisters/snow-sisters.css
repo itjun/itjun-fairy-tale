@@ -483,6 +483,21 @@
   opacity: 0.45;
   cursor: default;
 }
+#root .sn-panel nav button {
+  flex-wrap: wrap;
+}
+#root .sn-panel nav button small {
+  flex-basis: 100%;
+  font-size: 0.7em;
+  opacity: 0.88;
+}
+.sn-mode nav {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 0.9cqw, 11px);
+  align-items: stretch;
+  min-width: 30%;
+}
 .sn-title {
   align-items: flex-start;
   text-align: left;

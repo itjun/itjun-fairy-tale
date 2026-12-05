@@ -5,8 +5,22 @@ const TABS = [
   { id: 'basics', label: '雪球与连招' },
   { id: 'potions', label: '药水与道具' },
   { id: 'monsters', label: '怪物与首领' },
+  { id: 'gimmicks', label: '机关' },
+  { id: 'coop', label: '配合与模式' },
   { id: 'secrets', label: '隐藏与规则' },
 ];
+
+// 图集规格：列数与每格尺寸。新图集（enemies-extra / gimmick-*）在素材确认切图后才会出现，
+// 没加载到时预览留空，不显示破图。
+const ATLASES = {
+  characters: { file: 'characters.webp', cols: 5, w: 256, h: 256 },
+  enemies: { file: 'enemies.webp', cols: 5, w: 256, h: 256 },
+  items: { file: 'items.webp', cols: 5, w: 256, h: 256 },
+  bosses: { file: 'bosses.webp', cols: 4, w: 256, h: 256 },
+  enemiesExtra: { file: 'enemies-extra.webp', cols: 3, w: 1024, h: 1024 },
+  gimmickSprites: { file: 'gimmick-sprites.webp', cols: 3, w: 1024, h: 1024 },
+  gimmickTiles: { file: 'gimmick-tiles.webp', cols: 1, w: 2048, h: 512 },
+};
 
 const BASICS_GUIDE = [
   {
@@ -104,6 +118,38 @@ const MONSTERS_GUIDE = [
     detail: '旋风状态时雪片打不进去，记得躲开等它停下来变成蓝忍者再裹雪球！',
   },
   {
+    atlas: 'enemiesExtra',
+    cell: 0,
+    name: '冰盾兵',
+    blurb: '正面挡雪片',
+    tip: '举着冰盾慢慢走，正面飞来的雪片会被挡掉（当！）。绕到它背后喷雪，或者用滚动的雪球把它撞飞。',
+    detail: '它只走不跳，可以从它头顶跳过去再转身。',
+  },
+  {
+    atlas: 'enemiesExtra',
+    cell: 3,
+    name: '弹簧怪',
+    blurb: '落地就再弹',
+    tip: '落地就再弹起来，姐妹站在高处时它会跳得更高。',
+    detail: '它一直跳，正好趁它落地的瞬间喷雪。',
+  },
+  {
+    atlas: 'enemiesExtra',
+    cell: 6,
+    name: '云朵怪',
+    blurb: '在头顶吐雨滴',
+    tip: '慢慢飘到姐妹的正上方，隔一会儿往正下方吐一滴雨。雨滴可以用雪片挡掉。',
+    detail: '雨滴落到台面或岩浆里就溅掉了。',
+  },
+  {
+    atlas: 'enemiesExtra',
+    cell: 9,
+    name: '分身史莱姆',
+    blurb: '被撞会分裂',
+    tip: '被滚动的雪球撞到不会消失，而是分裂成两只小史莱姆。',
+    detail: '小史莱姆只要 5 发雪片就能冻成雪球，比大史莱姆好对付。',
+  },
+  {
     atlas: 'enemies',
     cell: 18,
     name: '南瓜头与幽灵',
@@ -118,6 +164,108 @@ const MONSTERS_GUIDE = [
     blurb: '10 / 20 / 30 / 40 / 50 层',
     tip: '每 10 层都会遇见一座大 Boss：10F 巨蜥、20F 炮弹蛙、30F 双怪鸟、40F 大鼻绿魔、50F 双泡泡石像+下降尖刺！',
     detail: 'Boss 会吐出小恐龙、炸弹兵或火怪，把这些小怪裹成雪球踢过去砸 Boss 伤害最高，也能直接用雪片远程攻击！',
+  },
+];
+
+const GIMMICK_GUIDE = [
+  {
+    atlas: 'gimmickTiles',
+    cell: 0,
+    name: '碎冰',
+    blurb: '踩上去会塌',
+    tip: '踩上去会抖，不到一秒就塌掉；过三秒半又会长出来。',
+    detail: '塌着的时候小怪、雪球和姐妹都会掉下去，别在上面站着不动。',
+  },
+  {
+    atlas: 'gimmickTiles',
+    cell: 1,
+    name: '升降台',
+    blurb: '带着你走',
+    tip: '沿着固定路线来回移动，站上去就会被带着走，小怪和雪球也会跟着走。',
+    detail: '等它升到高处再跳向旁边的平台。',
+  },
+  {
+    atlas: 'gimmickTiles',
+    cell: 2,
+    name: '传送带',
+    blurb: '把人往前送',
+    tip: '站上去会被往箭头方向推，小怪和雪球也会被送走。',
+    detail: '顺着的传送带可以借力，逆着的要顶住慢慢走。',
+  },
+  {
+    atlas: 'gimmickTiles',
+    cell: 3,
+    name: '弹簧云',
+    blurb: '弹得很高',
+    tip: '踩上去就会被弹起来，比普通跳跃高两倍多。小怪踩到也会被弹起来，滚动的雪球会被弹飞。',
+    detail: '想上最高的那几层，就找弹簧云。',
+  },
+  {
+    atlas: 'gimmickTiles',
+    cell: 4,
+    name: '岩浆',
+    blurb: '掉进去融化一条命',
+    tip: '掉进去会融化一条命；刚复活或无敌时会被烫得弹起来。',
+    detail: '小怪不怕岩浆，会当平地走过去；雪球掉进去会连里面的小怪一起融化。',
+  },
+  {
+    atlas: 'gimmickSprites',
+    cell: 0,
+    name: '风口',
+    blurb: '上升气流',
+    tip: '跳进风口就会被气流托起来，飞到高台上。滚动的雪球也会被托起飞过缺口。',
+    detail: '被托到顶以后会慢慢落下来，落到风口里的平台上。',
+  },
+  {
+    atlas: 'gimmickSprites',
+    cell: 1,
+    name: '喷火口',
+    blurb: '先发红再喷火',
+    tip: '先发红预警，再喷出一根火柱。火柱可以用雪片浇灭，浇灭后这一轮就不再喷。',
+    detail: '看到发红就躲开，或者赶紧喷雪。',
+  },
+];
+
+const COOP_GUIDE = [
+  {
+    atlas: 'gimmickSprites',
+    cell: 3,
+    name: '彩虹雪球',
+    blurb: '姐妹合踢',
+    tip: '一位姐妹踢飞另一位姐妹冻住的雪球，雪球会变成彩虹雪球：撞墙 10 次才碎（普通雪球 6 次），撞到怪物每只 8,000 分。',
+    detail: '一个人冻球、另一个人踢球，配合起来清屏最快。',
+  },
+  {
+    atlas: 'characters',
+    cell: 4,
+    cell2: 14,
+    name: '合击冰冻',
+    blurb: '两个人打同一只怪',
+    tip: '两位姐妹在不到一秒的时间里先后用雪片打中同一只怪，第二发会多冻三成（合击！），更容易冻成雪球。',
+    detail: '打 Boss 时合击也有效。',
+  },
+  {
+    atlas: 'gimmickSprites',
+    cell: 4,
+    name: '救起倒地的姐妹',
+    blurb: '碰一下就起来',
+    tip: '命用完的姐妹不会立刻出局，而是倒地等另一位姐妹；走过去碰一下就能把她救起来，给她 3 条命。',
+    detail: '两位姐妹都倒下才算彻底出局；每轮 30 条命用完可以从这一层继续。',
+  },
+  {
+    atlas: null,
+    name: '无尽塔',
+    blurb: '每轮重新洗牌',
+    tip: '每一轮 54 层（45 个普通层加 9 场首领）重新洗牌。第二轮起每层多两只小怪，整体也更快，最多快四成。',
+    detail: '无尽塔的存档和最高分单独保存，和故事冒险互不影响。',
+  },
+  {
+    atlas: 'bosses',
+    cell: 0,
+    name: '首领连战',
+    blurb: '连打五位大守卫',
+    tip: '直接连打 10、20、30、40、50 层的五位大守卫，每场开打前送一瓶随机药水。',
+    detail: '首领连战的存档和最高分也单独保存。',
   },
 ];
 
@@ -160,31 +308,47 @@ function guideFor(tab) {
   if (tab === 'basics') return BASICS_GUIDE;
   if (tab === 'potions') return POTIONS_GUIDE;
   if (tab === 'monsters') return MONSTERS_GUIDE;
+  if (tab === 'gimmicks') return GIMMICK_GUIDE;
+  if (tab === 'coop') return COOP_GUIDE;
   return SECRETS_GUIDE;
 }
 
-function SpritePreview({ atlas, cell }) {
+function SpritePreview({ atlas, cell, cell2 }) {
   const ref = useRef(null);
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || !atlas) return;
     const ctx = canvas.getContext('2d');
-    const cols = atlas === 'bosses' ? 4 : 5;
+    const info = ATLASES[atlas];
     const img = new Image();
     let dead = false;
-    img.src = `./snow-sisters/${atlas}.webp`;
+    canvas.style.visibility = 'hidden';
     img.onload = () => {
       if (dead) return;
       ctx.clearRect(0, 0, 128, 128);
-      const sx = (cell % cols) * 256;
-      const sy = Math.floor(cell / cols) * 256;
-      ctx.drawImage(img, sx, sy, 256, 256, 8, 8, 112, 112);
+      const cells = cell2 == null ? [cell] : [cell, cell2];
+      const wide = info.w / info.h > 2;
+      const box = wide ? 112 : cells.length === 2 ? 58 : 112;
+      const boxH = wide ? 28 : box;
+      const gap = cells.length === 2 ? 4 : 0;
+      const totalW = box * cells.length + gap * (cells.length - 1);
+      cells.forEach((idx, n) => {
+        const sx = (idx % info.cols) * info.w;
+        const sy = Math.floor(idx / info.cols) * info.h;
+        ctx.drawImage(img, sx, sy, info.w, info.h, (128 - totalW) / 2 + n * (box + gap), (128 - boxH) / 2, box, boxH);
+      });
+      canvas.style.visibility = 'visible';
     };
+    img.onerror = () => {
+      if (!dead) canvas.style.visibility = 'hidden';
+    };
+    img.src = './snow-sisters/' + info.file;
     return () => {
       dead = true;
     };
-  }, [atlas, cell]);
+  }, [atlas, cell, cell2]);
 
+  if (!atlas) return null;
   return <canvas ref={ref} width={128} height={128} className="sn-manual-preview" aria-hidden="true" />;
 }
 
@@ -254,7 +418,7 @@ export function SnowManual({ isGamepad, backLabel, onBack }) {
         </aside>
 
         <section className="sn-manual-detail" aria-live="polite">
-          <SpritePreview atlas={item.atlas} cell={item.cell} />
+          <SpritePreview atlas={item.atlas} cell={item.cell} cell2={item.cell2} />
           <div className="sn-manual-copy">
             <h3>{item.name}</h3>
             <p className="sn-manual-blurb">{item.blurb}</p>

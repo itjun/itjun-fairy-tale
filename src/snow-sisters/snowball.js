@@ -1,6 +1,7 @@
 // 雪片投射、结冰/融化、雪球推顶踢、双色连锁、卷入同行与一球全灭清屏奖励。
 
-import { WALL_LEFT, WALL_RIGHT, findSupportY, resolveWallX, slopeAt } from './floors.js';
+import { WALL_LEFT, WALL_RIGHT, findSupport, resolveWallX, slopeAt, surfacesAt } from './floors.js';
+import { CONVEYOR_SPEED, carryByPlatform, lavaAt, touchPlatform, windAt } from './gimmicks.js';
 import {
   CHAIN_SCORES,
   addScore,
@@ -53,6 +54,9 @@ export function createSnowballFromEnemy(s, enemy, owner = 1) {
     isBossMinion: !!enemy.isBossMinion,
     riders: [],
     sweepGroup: 0,
+    groundIdx: null,
+    rainbow: false,
+    freezeNeed: enemy.freezeNeed || 9,
   };
   s.snowballs.push(ball);
   s.sounds.push('wrap');
@@ -130,21 +134,6 @@ function triggerSweepRain(s) {
 }
 
 const SHOT_FOOT = 9;
-
-function surfacesAt(floorDef, x) {
-  const found = [];
-  for (const plat of floorDef.platforms) {
-    if (x >= plat.x1 && x <= plat.x2) found.push(plat.y);
-  }
-  for (const sl of floorDef.slopes) {
-    const minX = Math.min(sl.x1, sl.x2);
-    const maxX = Math.max(sl.x1, sl.x2);
-    if (x < minX || x > maxX) continue;
-    const t = Math.max(0, Math.min(1, (x - sl.x1) / (sl.x2 - sl.x1 || 1)));
-    found.push(sl.y1 + (sl.y2 - sl.y1) * t);
-  }
-  return found;
-}
 
 function surfaceUnderShot(floorDef, x, footY) {
   let best = null;
@@ -232,7 +221,7 @@ function shouldDropForBelowTarget(floorDef, shot, target, supportY, prevFoot) {
 }
 
 /** 雪片可抵消的怪物弹丸 / 残火（地面残火也能浇灭）。 */
-export const CLASHABLE_HAZARDS = new Set(['flame', 'shuriken', 'fireBomb', 'orb', 'trapBubble', 'firePatch', 'blast']);
+export const CLASHABLE_HAZARDS = new Set(['flame', 'shuriken', 'fireBomb', 'orb', 'trapBubble', 'firePatch', 'blast', 'jet', 'rain']);
 
 export function clashShotAgainstHazards(s, shot) {
   for (let i = s.hazards.length - 1; i >= 0; i--) {
@@ -242,7 +231,13 @@ export function clashShotAgainstHazards(s, shot) {
     if (Math.abs(shot.x - h.x) < shot.r + hr && Math.abs(shot.y - (h.y - (h.kind === 'firePatch' ? 0 : 2))) < shot.r + hr + 2) {
       s.hazards.splice(i, 1);
       s.sounds.push('freeze');
-      spawnPopup(s, (shot.x + h.x) * 0.5, Math.min(shot.y, h.y) - 10, '❄️挡掉!', '#9ad8ff');
+      if (h.kind === 'jet') {
+        // 雪片浇灭整根火柱：这一轮喷火到此为止。
+        s.hazards = s.hazards.filter((other) => other.jetId !== h.jetId);
+        spawnPopup(s, h.x, h.y - 12, '浇灭!', '#9ad8ff');
+      } else {
+        spawnPopup(s, (shot.x + h.x) * 0.5, Math.min(shot.y, h.y) - 10, '❄️挡掉!', '#9ad8ff');
+      }
       return true;
     }
   }
@@ -337,6 +332,13 @@ export function updateShots(s, floorDef, onHitBoss) {
           consumed = true;
           break;
         }
+        // 冰盾兵：正面来的雪片被冰盾挡住，要绕到背后，或用滚动的雪球撞。
+        if (e.kind === 'shield' && e.snow === 0 && shot.vx * e.dir < 0) {
+          s.sounds.push('block');
+          spawnPopup(s, e.x + e.dir * 8, e.y - 18, '当!', '#bfe9ff');
+          consumed = true;
+          break;
+        }
         if (e.kind === 'pumpkin') {
           addScore(s, shot.owner, 10);
           e.teleportCooldown = 1;
@@ -353,11 +355,21 @@ export function updateShots(s, floorDef, onHitBoss) {
           consumed = true;
           break;
         }
-        e.snow = Math.min(9, e.snow + shot.power);
+        const need = e.freezeNeed || 9;
+        // 合击：另一位姐妹刚打过同一只怪，这一发额外多冻三成。
+        let gain = shot.power;
+        if (e.lastHitOwner && e.lastHitOwner !== shot.owner && s.frame - e.lastHitFrame <= 40) {
+          gain += 3;
+          spawnPopup(s, e.x, e.y - 22, '合击!', '#ff9ecb');
+          s.sounds.push('chain');
+        }
+        e.lastHitOwner = shot.owner;
+        e.lastHitFrame = s.frame;
+        e.snow = Math.min(need, e.snow + gain);
         e.thawTimer = 165;
         addScore(s, shot.owner, 10);
         s.sounds.push('freeze');
-        if (e.snow >= 9) {
+        if (e.snow >= need) {
           createSnowballFromEnemy(s, e, shot.owner);
           s.enemies.splice(i, 1);
         }
@@ -388,6 +400,7 @@ export function updateSnowballs(s, floorDef, onBallHitBoss) {
           kind: ball.enemyKind,
           x: ball.x,
           y: ball.y,
+          baseY: ball.y,
           vx: 0.75,
           vy: 0,
           dir: 1,
@@ -398,19 +411,38 @@ export function updateSnowballs(s, floorDef, onBallHitBoss) {
           letter: ball.letter,
           isBossMinion: ball.isBossMinion,
           onGround: false,
+          onLava: false,
+          groundIdx: null,
+          freezeNeed: ball.freezeNeed || (ball.enemyKind === 'slimeSmall' ? 5 : 9),
+          hopTimer: 0,
+          lastHitOwner: 0,
+          lastHitFrame: 0,
         });
         continue;
       }
 
+      if (ball.groundIdx != null) carryByPlatform(ball, floorDef, CONVEYOR_SPEED * 0.8);
       const prevY = ball.y;
       ball.vy = Math.min(4.2, ball.vy + 0.24);
       ball.y += ball.vy;
+      let rested = false;
       if (ball.vy >= 0) {
-        const sy = findSupportY(floorDef, ball.x, prevY, ball.y, true);
-        if (sy != null) {
-          ball.y = sy;
+        const hit = findSupport(floorDef, ball.x, prevY, ball.y, true);
+        if (hit) {
+          ball.y = hit.y;
           ball.vy = 0;
+          ball.groundIdx = hit.plat ? floorDef.platforms.indexOf(hit.plat) : null;
+          if (hit.plat) touchPlatform(s, hit.plat);
+          rested = true;
         }
+      }
+      if (!rested) ball.groundIdx = null;
+      if (lavaAt(floorDef, ball.x, ball.y)) {
+        // 雪球掉进岩浆：连同里面的小怪一起融化。
+        releaseRiders(s, ball, false);
+        spawnPopup(s, ball.x, ball.y - 12, '融化!', '#ff8a4a');
+        s.sounds.push('sizzle');
+        continue;
       }
       const wallRes = resolveWallX(floorDef, ball.x, ball.y, 8);
       ball.x = wallRes.x;
@@ -431,7 +463,7 @@ export function updateSnowballs(s, floorDef, onBallHitBoss) {
       ball.bounces++;
       addScore(s, ball.owner, 10);
       s.sounds.push('bounce');
-      if (ball.bounces >= 6) {
+      if (ball.bounces >= (ball.rainbow ? 10 : 6)) {
         if (!ball.isBossMinion) noteClearingGroup(s, ball.sweepGroup);
         releaseRiders(s, ball, true);
         s.sounds.push('squash');
@@ -445,14 +477,34 @@ export function updateSnowballs(s, floorDef, onBallHitBoss) {
       ball.vy = 0;
     } else {
       ball.vy = Math.min(4.6, ball.vy + 0.26);
+      // 风口会把滚动中的雪球托起来，飞过缺口。
+      const wind = windAt(floorDef, ball.x, ball.y - 8);
+      if (wind && ball.vy < 1) {
+        ball.vy = Math.max(-2.2, ball.vy + wind.ay);
+        ball.x += wind.ax;
+      }
       ball.y += ball.vy;
       if (ball.vy >= 0) {
-        const sy = findSupportY(floorDef, ball.x, prevY, ball.y, true);
-        if (sy != null && sy >= prevY - 1) {
-          ball.y = sy;
+        const hit = findSupport(floorDef, ball.x, prevY, ball.y, true);
+        if (hit && hit.y >= prevY - 1) {
+          ball.y = hit.y;
           ball.vy = 0;
+          if (hit.plat?.gimmick === 'bounce') {
+            ball.vy = -hit.plat.power * 0.8;
+            ball.y -= 1;
+            s.sounds.push('spring');
+          } else if (hit.plat) {
+            touchPlatform(s, hit.plat);
+          }
         }
       }
+    }
+
+    if (lavaAt(floorDef, ball.x, ball.y)) {
+      releaseRiders(s, ball, true);
+      spawnPopup(s, ball.x, ball.y - 12, '融化!', '#ff8a4a');
+      s.sounds.push('sizzle');
+      continue;
     }
 
     if (ball.y > 238) {
@@ -482,6 +534,41 @@ export function updateSnowballs(s, floorDef, onBallHitBoss) {
           continue;
         }
 
+        const ex = e.x;
+        const ey = e.y;
+        if (e.kind === 'slime') {
+          // 分身史莱姆：被雪球撞到不会死，而是分裂成两只小的。
+          s.enemies.splice(i, 1);
+          for (const dx of [-9, 9]) {
+            s.enemies.push({
+              id: ++s.serial,
+              kind: 'slimeSmall',
+              x: ex + dx,
+              y: ey,
+              vx: 0,
+              vy: -2.6,
+              dir: dx < 0 ? -1 : 1,
+              snow: 0,
+              thawTimer: 0,
+              aiTimer: 0,
+              spinTimer: 0,
+              chargeTimer: 0,
+              rollTimer: 0,
+              fuseTimer: 0,
+              onGround: false,
+              onLava: false,
+              groundIdx: null,
+              freezeNeed: 5,
+              hopTimer: 0,
+              lastHitOwner: 0,
+              lastHitFrame: 0,
+            });
+          }
+          spawnPopup(s, ex, ey - 14, '分裂!', '#ffb26b');
+          s.sounds.push('squash');
+          continue;
+        }
+
         ball.chain++;
         const pts = ball.color !== 'white' ? 8000 : CHAIN_SCORES[Math.min(5, ball.chain - 1)];
         addScore(s, ball.owner, pts);
@@ -489,8 +576,6 @@ export function updateSnowballs(s, floorDef, onBallHitBoss) {
         s.sounds.push(ball.chain > 1 ? 'chain' : 'squash');
 
         const isStageMob = !e.isBossMinion;
-        const ex = e.x;
-        const ey = e.y;
         s.enemies.splice(i, 1);
         dropItemForKill(s, ex, ey, {
           chainCount: ball.chain,
@@ -511,9 +596,12 @@ export function updateSnowballs(s, floorDef, onBallHitBoss) {
       if (other === ball || other.state !== 'still') continue;
       if (Math.abs(ball.x - other.x) < 15 && Math.abs(ball.y - other.y) < 15) {
         other.state = 'rolling';
-        other.owner = ball.owner;
         // 连锁球跟随推球者的衣服颜色：1P 姐姐红、2P 妹妹紫。
-        other.color = ball.owner === 2 ? 'p2' : 'p1';
+        // 双人配合：一位姐妹踢飞另一位姐妹冻住的雪球，变成彩虹雪球（撞墙更久、得分更高）。
+        const coop = s.players[1].active && other.owner !== ball.owner;
+        other.rainbow = coop;
+        other.color = coop ? 'rainbow' : ball.owner === 2 ? 'p2' : 'p1';
+        other.owner = ball.owner;
         other.vx = (Math.sign(other.x - ball.x) || Math.sign(ball.vx) || 1) * 4.3;
         other.vy = 0;
         other.bounces = 0;
