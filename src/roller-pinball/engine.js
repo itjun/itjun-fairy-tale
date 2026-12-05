@@ -1,7 +1,11 @@
 // 《滚滚弹珠城》纯逻辑 60Hz 物理与状态机引擎
-// 支持 1P 单人 / 2P 双人同屏合作、双人合击、子步进连续防穿墙碰撞、弹珠保险杠、传送门、8 种道具、巡逻小怪、4 大 BOSS 与完整存档。
+// 支持 1P 单人 / 2P 双人同屏合作、双人合击、子步进连续防穿墙碰撞、弹珠保险杠、传送门、8 种道具、巡逻小怪、
+// 4 大 BOSS 与完整存档；并新增 11 种彩笔机关：横移砖 / 竖移砖 / 锁砖与钥匙砖 / 护盾砖与开关砖 /
+// 彩冰砖 / 再生砖 / 弹簧砖 / 传送带砖 / 翻转砖 / 磁铁井 / 风车挡板。
 
 import {
+  BRICK_CATALOG,
+  BRICK_SPRITES,
   BRICK_STEP_X,
   BRICK_STEP_Y,
   STAGES,
@@ -53,7 +57,10 @@ const POWERUP_WEIGHTS = [
   ['1UP', 5],
 ];
 
-const EMPTY_INPUT = Object.freeze({ left: false, right: false, axis: 0, action: false, actionPressed: false });
+export const EMPTY_INPUT = Object.freeze({ left: false, right: false, axis: 0, action: false, actionPressed: false });
+
+const MAX_SPARKS = 90;
+const MAX_POPUPS = 24;
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -129,6 +136,8 @@ function buildStageState(state, stageNumber) {
   state.stage = spec.number;
   state.theme = spec.theme;
   state.stageName = spec.name;
+  state.stageShape = spec.shape || '';
+  state.stageTip = spec.tip || '';
   state.bricks = buildStageBricks(spec);
   state.bumpers = spec.bumpers.map((b, i) => ({ id: i + 1, x: b.x, y: b.y, r: b.r, flash: 0 }));
   state.portals = spec.portals.map((p, i) => ({
@@ -150,6 +159,25 @@ function buildStageState(state, stageNumber) {
     r: 8.5,
     alive: true,
     respawnTimer: 0,
+  }));
+  state.wells = (spec.wells || []).map((w, i) => ({
+    id: i + 1,
+    x: w.x,
+    y: w.y,
+    r: w.r,
+    strength: w.strength ?? 0.05,
+    pulse: 0,
+  }));
+  state.spinners = (spec.spinners || []).map((s, i) => ({
+    id: i + 1,
+    x: s.x,
+    y: s.y,
+    len: s.len,
+    speed: s.speed ?? 0.03,
+    push: s.push ?? 1.5,
+    angle: 0,
+    prevAngle: 0,
+    flash: 0,
   }));
   state.boss = spec.boss
     ? {
@@ -194,6 +222,7 @@ function buildStageState(state, stageNumber) {
 export function newPinballGame({ twoPlayer = false, stage = 1, seed = 20261203, highScore = 0 } = {}) {
   const state = {
     version: 1,
+    formatVersion: 2, // 2 = 带机关的新存档；旧存档缺这个字段，读入时按砖块字母补齐
     phase: 'stageIntro',
     phaseTimer: 66,
     frame: 0,
@@ -202,6 +231,8 @@ export function newPinballGame({ twoPlayer = false, stage = 1, seed = 20261203, 
     stage: 1,
     theme: 0,
     stageName: '',
+    stageShape: '',
+    stageTip: '',
     lives: STARTING_LIVES,
     highScore: Math.max(0, Number(highScore) || 0),
     bottomShield: 1, // 每局开始贴心赠送 1 层底线橡皮筋护盾，帮助小朋友轻松上手
@@ -213,6 +244,8 @@ export function newPinballGame({ twoPlayer = false, stage = 1, seed = 20261203, 
     bumpers: [],
     portals: [],
     patrols: [],
+    wells: [],
+    spinners: [],
     boss: null,
     balls: [],
     powerups: [],
@@ -235,7 +268,8 @@ export function continuePinballGame(state) {
   next.phaseTimer = 54;
   next.enemyShots = [];
   next.balls = [createHeldBall(next, 0, 0)];
-  next.events = [{ type: 'continue' }];
+  next.events.length = 0;
+  next.events.push({ type: 'continue' });
   return next;
 }
 
@@ -273,13 +307,13 @@ function addScore(state, playerIndex, points, x, y, label = null) {
 }
 
 function addPopup(state, x, y, text, color = '#fff5b8') {
-  if (state.popups.length > 24) state.popups.shift();
+  if (state.popups.length > MAX_POPUPS) state.popups.shift();
   state.popups.push({ id: state.nextId++, x, y, text, color, life: 42, maxLife: 42 });
 }
 
 function addSparks(state, x, y, color, count = 6) {
   for (let i = 0; i < count; i++) {
-    if (state.sparks.length > 90) state.sparks.shift();
+    if (state.sparks.length > MAX_SPARKS) state.sparks.shift();
     const a = nextRand(state) * Math.PI * 2;
     const sp = 0.7 + nextRand(state) * 2.1;
     state.sparks.push({
@@ -348,6 +382,45 @@ function maybeDropPowerup(state, x, y, chance = 0.24) {
   });
 }
 
+// 锁砖与护盾砖：先被钥匙/开关解开，之后才可破坏
+function unlockLocks(state, x, y) {
+  let opened = 0;
+  for (const brick of state.bricks) {
+    if (brick.kind === 'lock' && brick.locked) {
+      brick.locked = false;
+      brick.indestructible = false;
+      brick.hp = 1;
+      brick.maxHp = 1;
+      brick.sprite = BRICK_SPRITES.lockOpen;
+      opened++;
+    }
+  }
+  if (opened > 0) {
+    addPopup(state, x, y - 10, '锁打开啦！', '#ffe478');
+    state.events.push({ type: 'unlock', x, y });
+  }
+  return opened;
+}
+
+function dropShields(state, x, y) {
+  let dropped = 0;
+  for (const brick of state.bricks) {
+    if (brick.kind === 'shield' && brick.shielded) {
+      brick.shielded = false;
+      brick.indestructible = false;
+      brick.hp = 1;
+      brick.maxHp = 1;
+      brick.sprite = BRICK_SPRITES.shieldOff;
+      dropped++;
+    }
+  }
+  if (dropped > 0) {
+    addPopup(state, x, y - 10, '护盾熄灭！', '#8fd6ff');
+    state.events.push({ type: 'unshield', x, y });
+  }
+  return dropped;
+}
+
 function destroyBrick(state, brick, ownerIndex, fromExplosion = false) {
   if (brick.destroyed || brick.indestructible) return;
   brick.destroyed = true;
@@ -357,11 +430,21 @@ function destroyBrick(state, brick, ownerIndex, fromExplosion = false) {
   p.combo = Math.min(12, p.combo + 1);
   const mult = 1 + Math.floor((p.combo - 1) / 3) * 0.5;
   const pts = Math.round(brick.score * mult);
-  addScore(state, ownerIndex, pts, brick.x, brick.y);
+  addScore(state, ownerIndex, pts, brick.x, brick.y, mult > 1 ? `+${pts} ×${mult}` : null);
   addSparks(state, brick.x, brick.y, brick.explosive ? '#ff9944' : '#ffe478', brick.explosive ? 14 : 7);
   state.events.push({ type: brick.explosive ? 'explode' : 'brickBreak', combo: p.combo, x: brick.x, y: brick.y });
 
   maybeDropPowerup(state, brick.x, brick.y, brick.explosive ? 0.48 : 0.21);
+
+  if (brick.kind === 'key') unlockLocks(state, brick.x, brick.y);
+  else if (brick.kind === 'switch') dropShields(state, brick.x, brick.y);
+  else if (brick.kind === 'regen') {
+    brick.regenCount += 1;
+    brick.regenTimer = brick.regenCount < 3 ? 150 : 0;
+    if (brick.regenTimer > 0) {
+      addPopup(state, brick.x, brick.y - 10, '会长回来！', '#a6e8ff');
+    }
+  }
 
   if (brick.explosive && !fromExplosion) {
     state.shake = Math.max(state.shake, 7);
@@ -387,6 +470,13 @@ function damageBrick(state, brick, dmg, ownerIndex) {
   }
   brick.hp -= dmg;
   brick.hitFlash = 10;
+  if (brick.kind === 'ice') {
+    // 彩冰砖三段裂纹，越碎越清楚
+    brick.sprite = brick.hp >= 3 ? BRICK_SPRITES.ice : brick.hp === 2 ? BRICK_SPRITES.iceCrack1 : BRICK_SPRITES.iceCrack2;
+  } else if (brick.hp < brick.maxHp && brick.crackedSprite != null) {
+    // 裂纹砖、滑动砖、弹簧砖都有“受伤后”的样子
+    brick.sprite = brick.crackedSprite;
+  }
   if (brick.hp <= 0) {
     destroyBrick(state, brick, ownerIndex, false);
   } else {
@@ -499,10 +589,26 @@ function circleRectCollision(cx, cy, r, rx, ry, rw, rh) {
   return { dx, dy, overlapX, overlapY };
 }
 
-function updatePlayers(state, inputs) {
-  const activePlayers = state.players.filter((p) => p.active);
+// 线段（风车挡板）与圆的碰撞，返回法线与重叠量
+function segmentCircleCollision(cx, cy, r, ax, ay, bx, by, halfWidth) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const lenSq = abx * abx + aby * aby;
+  let t = lenSq > 0 ? ((cx - ax) * abx + (cy - ay) * aby) / lenSq : 0;
+  t = clamp(t, 0, 1);
+  const px = ax + abx * t;
+  const py = ay + aby * t;
+  const dx = cx - px;
+  const dy = cy - py;
+  const d = Math.hypot(dx, dy);
+  const minD = r + halfWidth;
+  if (d > minD || d < 0.0001) return null;
+  return { nx: dx / d, ny: dy / d, overlap: minD - d, t };
+}
 
-  for (const p of activePlayers) {
+function updatePlayers(state, inputs) {
+  for (const p of state.players) {
+    if (!p.active) continue;
     p.prevX = p.x;
     const inp = inputs[p.id] || EMPTY_INPUT;
 
@@ -565,8 +671,9 @@ function updatePlayers(state, inputs) {
   }
 
   // 2P 柔和防重叠：两块弹簧板紧挨时优雅错开
-  if (activePlayers.length === 2) {
-    const [p1, p2] = activePlayers;
+  if (state.players[0].active && state.players[1].active) {
+    const p1 = state.players[0];
+    const p2 = state.players[1];
     const minDist = (p1.w + p2.w) / 2 + 1.5;
     const diff = p2.x - p1.x;
     if (Math.abs(diff) < minDist) {
@@ -629,6 +736,21 @@ function stepSingleBall(state, ball) {
   for (let s = 0; s < substeps; s++) {
     ball.x += stepVx;
     ball.y += stepVy;
+
+    // 0. 磁铁井：外圈把弹珠往井心轻轻吸，井心再把它放出来，不会把小球困住
+    for (const well of state.wells) {
+      const dx = well.x - ball.x;
+      const dy = well.y - ball.y;
+      const d = Math.hypot(dx, dy);
+      if (d < well.r && d > 0.001) {
+        const core = well.r * 0.45;
+        const factor = d < core ? -0.55 : 1 - d / well.r;
+        const pull = well.strength * factor;
+        ball.vx += (dx / d) * pull;
+        ball.vy += (dy / d) * pull;
+        normalizeBallSpeed(state, ball, 1);
+      }
+    }
 
     // 1. 墙体反弹
     if (ball.x - ball.r < WALL_LEFT) {
@@ -747,14 +869,44 @@ function stepSingleBall(state, ball) {
     }
     if (hitBumper) break;
 
-    // 5. 彩色传送门
+    // 5. 旋转风车挡板：把弹珠拍开
+    let hitSpinner = false;
+    for (const spinner of state.spinners) {
+      const half = spinner.len / 2;
+      const cos = Math.cos(spinner.angle);
+      const sin = Math.sin(spinner.angle);
+      const hit = segmentCircleCollision(
+        ball.x, ball.y, ball.r,
+        spinner.x - cos * half, spinner.y - sin * half,
+        spinner.x + cos * half, spinner.y + sin * half,
+        2.6,
+      );
+      if (!hit) continue;
+      ball.x += hit.nx * (hit.overlap + 0.4);
+      ball.y += hit.ny * (hit.overlap + 0.4);
+      const dot = ball.vx * hit.nx + ball.vy * hit.ny;
+      ball.vx -= 2 * dot * hit.nx;
+      ball.vy -= 2 * dot * hit.ny;
+      ball.vx += -hit.ny * spinner.push;
+      ball.vy += hit.nx * spinner.push;
+      normalizeBallSpeed(state, ball, 1);
+      spinner.flash = 14;
+      ball.staleFrames = 0;
+      addScore(state, ownerIndex, 120, ball.x, ball.y, '风车 +120');
+      addSparks(state, ball.x, ball.y, '#a8f0d0', 8);
+      state.events.push({ type: 'spinner', x: ball.x, y: ball.y });
+      hitSpinner = true;
+      break;
+    }
+    if (hitSpinner) break;
+
+    // 6. 彩色传送门
     if (ball.portalCooldown <= 0) {
       let teleported = false;
       for (const portal of state.portals) {
-        for (const [entry, exit] of [
-          [portal.a, portal.b],
-          [portal.b, portal.a],
-        ]) {
+        for (let side = 0; side < 2 && !teleported; side++) {
+          const entry = side === 0 ? portal.a : portal.b;
+          const exit = side === 0 ? portal.b : portal.a;
           const d = Math.hypot(ball.x - entry.x, ball.y - entry.y);
           if (d < portal.r + ball.r * 0.4) {
             const sp = Math.hypot(ball.vx, ball.vy) || BALL_BASE_SPEED;
@@ -768,7 +920,6 @@ function stepSingleBall(state, ball) {
             addSparks(state, exit.x, exit.y, '#ff8fc0', 8);
             state.events.push({ type: 'portal', x: exit.x, y: exit.y });
             teleported = true;
-            break;
           }
         }
         if (teleported) break;
@@ -776,16 +927,42 @@ function stepSingleBall(state, ball) {
       if (teleported) break;
     }
 
-    // 6. 砖块碰撞
+    // 7. 砖块碰撞
     let hitBrick = false;
     for (const brick of state.bricks) {
       if (brick.hp <= 0) continue;
+      if (brick.kind === 'flip' && brick.flipOpen) continue; // 翻开的砖让弹珠直接穿过去
       const hit = circleRectCollision(ball.x, ball.y, ball.r, brick.x, brick.y, brick.w, brick.h);
       if (!hit) continue;
       const dmg = ball.fireTimer > 0 || ball.goldTimer > 0 ? 2 : 1;
       const pierce = ball.fireTimer > 0 && !brick.indestructible;
       damageBrick(state, brick, dmg, ownerIndex);
       ball.staleFrames = 0;
+
+      // 传送带砖：贴顶滑行，把弹珠推向一边
+      if (brick.kind === 'conveyor' && hit.overlapY < hit.overlapX && ball.y < brick.y) {
+        ball.y = brick.y - brick.h / 2 - ball.r - 0.2;
+        ball.vy = Math.min(ball.vy, 0);
+        ball.vx += brick.conveyorDir * 0.24;
+        normalizeBallSpeed(state, ball, 1);
+        state.events.push({ type: 'conveyor', x: ball.x, y: ball.y });
+        hitBrick = true;
+        break;
+      }
+
+      // 弹簧砖：把弹珠高高弹起
+      if (brick.kind === 'bounce' && hit.overlapY < hit.overlapX && ball.y < brick.y) {
+        ball.y = brick.y - brick.h / 2 - ball.r - 0.3;
+        ball.vy = -4.5;
+        ball.vx *= 0.6;
+        normalizeBallSpeed(state, ball, 1.05);
+        addSparks(state, ball.x, ball.y, '#ffe45e', 10);
+        addPopup(state, ball.x, ball.y - 10, '弹得好高！', '#ffe45e');
+        state.events.push({ type: 'spring', x: ball.x, y: ball.y });
+        hitBrick = true;
+        break;
+      }
+
       if (!pierce) {
         if (hit.overlapX < hit.overlapY) {
           ball.x += ball.x < brick.x ? -hit.overlapX : hit.overlapX;
@@ -801,7 +978,7 @@ function stepSingleBall(state, ball) {
     }
     if (hitBrick) break;
 
-    // 7. 巡逻涂鸦小怪
+    // 8. 巡逻涂鸦小怪
     for (const m of state.patrols) {
       if (!m.alive) continue;
       const d = Math.hypot(ball.x - m.x, ball.y - m.y);
@@ -819,7 +996,7 @@ function stepSingleBall(state, ball) {
       }
     }
 
-    // 8. BOSS 碰撞
+    // 9. BOSS 碰撞
     if (state.boss && state.boss.hp > 0) {
       const boss = state.boss;
       const hit = circleRectCollision(ball.x, ball.y, ball.r, boss.x, boss.y, boss.w, boss.h);
@@ -839,7 +1016,7 @@ function stepSingleBall(state, ball) {
       }
     }
 
-    // 9. 弹珠抵消 BOSS 涂鸦弹
+    // 10. 弹珠抵消 BOSS 涂鸦弹
     for (let i = state.enemyShots.length - 1; i >= 0; i--) {
       const shot = state.enemyShots[i];
       if (!shot.reflected && Math.hypot(ball.x - shot.x, ball.y - shot.y) <= ball.r + shot.r + 1) {
@@ -927,11 +1104,12 @@ function updateProjectiles(state) {
     let consumed = false;
     for (const brick of state.bricks) {
       if (brick.hp <= 0) continue;
-      if (circleRectCollision(shot.x, shot.y, shot.r, brick.x, brick.y, brick.w, brick.h)) {
-        damageBrick(state, brick, 1, shot.owner);
-        consumed = true;
-        break;
-      }
+      if (!circleRectCollision(shot.x, shot.y, shot.r, brick.x, brick.y, brick.w, brick.h)) continue;
+      // 追踪泡泡是残局救兵：穿过金块砖和还没解锁的锁/护盾砖，去敲碎它瞄准的那块残砖，一次敲碎。
+      if (shot.homing && brick.indestructible) continue;
+      damageBrick(state, brick, shot.homing ? brick.hp : 1, shot.owner);
+      consumed = true;
+      break;
     }
     if (!consumed && state.boss && state.boss.hp > 0) {
       if (circleRectCollision(shot.x, shot.y, shot.r, state.boss.x, state.boss.y, state.boss.w, state.boss.h)) {
@@ -989,15 +1167,65 @@ function updateProjectiles(state) {
   }
 }
 
+// 砖块机关每帧更新：滑动砖、再生砖、翻转砖
+function updateBricks(state) {
+  for (const brick of state.bricks) {
+    if (brick.hitFlash > 0) brick.hitFlash--;
+
+    if (brick.kind === 'moverH' || brick.kind === 'moverV') {
+      brick.prevX = brick.x;
+      brick.prevY = brick.y;
+      brick.moveT += brick.moveSpeed;
+      if (brick.moveT >= 1) brick.moveT -= 1;
+      const tri = brick.moveT < 0.5 ? brick.moveT * 2 : 2 - brick.moveT * 2;
+      const value = brick.moveMin + (brick.moveMax - brick.moveMin) * tri;
+      if (brick.kind === 'moverH') brick.x = value;
+      else brick.y = value;
+      continue;
+    }
+
+    if (brick.kind === 'regen' && brick.regenTimer > 0) {
+      brick.regenTimer--;
+      if (brick.regenTimer === 0 && brick.regenCount < 3) {
+        brick.hp = 1;
+        brick.maxHp = 1;
+        brick.destroyed = false;
+        brick.sprite = BRICK_SPRITES.regen;
+        state.events.push({ type: 'regrow', x: brick.x, y: brick.y });
+      }
+      continue;
+    }
+
+    if (brick.kind === 'flip') {
+      brick.flipTimer++;
+      const period = 240;
+      const t = brick.flipTimer % period;
+      const open = t < 120;
+      if (open !== brick.flipOpen) {
+        brick.flipOpen = open;
+        brick.sprite = open ? BRICK_SPRITES.flipOpen : BRICK_SPRITES.flip;
+        state.events.push({ type: 'flip', x: brick.x, y: brick.y, open });
+      }
+      brick.blink = t > 96 && t < 120;
+    }
+  }
+}
+
 function isStageCleared(state) {
-  const hasBreakable = state.bricks.some((b) => b.hp > 0 && !b.indestructible);
+  let hasBreakable = false;
+  for (const brick of state.bricks) {
+    if (brick.hp > 0 && !brick.indestructible) {
+      hasBreakable = true;
+      break;
+    }
+  }
   const bossAlive = state.boss && state.boss.hp > 0;
   return !hasBreakable && !bossAlive;
 }
 
 export function tickPinball(state, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
-  state.events = [];
-  const inputs = [rawInputs[0] || EMPTY_INPUT, rawInputs[1] || EMPTY_INPUT];
+  state.events.length = 0;
+  const inputs = rawInputs;
 
   if (state.shake > 0) state.shake = Math.max(0, state.shake - 0.65);
 
@@ -1051,9 +1279,9 @@ export function tickPinball(state, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
   if (state.slowTimer > 0) state.slowTimer--;
 
   // 衰减砖块/保险杠/传送门闪光
-  for (const b of state.bricks) if (b.hitFlash > 0) b.hitFlash--;
   for (const b of state.bumpers) if (b.flash > 0) b.flash--;
   for (const p of state.portals) if (p.pulse > 0) p.pulse--;
+  for (const w of state.wells) if (w.pulse > 0) w.pulse--;
 
   // 巡逻涂鸦小怪移动
   for (const m of state.patrols) {
@@ -1076,6 +1304,14 @@ export function tickPinball(state, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
     }
   }
 
+  // 风车挡板旋转
+  for (const spinner of state.spinners) {
+    spinner.prevAngle = spinner.angle;
+    spinner.angle += spinner.speed;
+    if (spinner.flash > 0) spinner.flash--;
+  }
+
+  updateBricks(state);
   updatePlayers(state, inputs);
   updateBoss(state);
 
@@ -1107,9 +1343,12 @@ export function tickPinball(state, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
 
   updateProjectiles(state);
 
-  // 残局辅助防卡关：仅剩 1~2 块普通砖且连续 7 秒未消砖，自动送出一颗追踪小泡泡帮小朋友收尾
-  const remainBreakable = state.bricks.filter((b) => b.hp > 0 && !b.indestructible);
-  if (remainBreakable.length > 0 && remainBreakable.length <= 2 && !state.boss && state.noClearFrames >= 420) {
+  // 残局辅助防卡关：仅剩 1~6 块普通砖且连续 7 秒没碰到砖，自动送出一颗追踪小泡泡直接敲碎一块
+  let remainBreakable = 0;
+  for (const b of state.bricks) {
+    if (b.hp > 0 && !b.indestructible) remainBreakable++;
+  }
+  if (remainBreakable > 0 && remainBreakable <= 6 && !state.boss && state.noClearFrames >= 420) {
     state.noClearFrames = 240;
     const helper = state.players[0];
     state.bubbles.push({
@@ -1179,6 +1418,34 @@ export function decodePinballGame(raw) {
     data.sparks = [];
     data.popups = [];
     data.events = [];
+    // 旧存档没有机关字段，补齐默认值后旧档依旧可以接着玩
+    data.wells = Array.isArray(data.wells) ? data.wells : [];
+    data.spinners = Array.isArray(data.spinners) ? data.spinners : [];
+    data.stageTip = data.stageTip || '';
+    data.stageShape = data.stageShape || '';
+    if (Array.isArray(data.bricks)) {
+      for (const brick of data.bricks) {
+        if (!brick.kind) {
+          // 旧存档没有机关字段：按砖块字母补齐种类，并把旧图集序号换成新图集序号
+          const spec = BRICK_CATALOG[brick.code];
+          brick.kind = spec ? spec.kind : 'plain';
+          if (spec) {
+            brick.sprite = spec.sprite;
+            brick.crackedSprite = spec.crackedSprite ?? spec.sprite;
+          }
+          brick.indestructible = brick.kind === 'gold' || brick.kind === 'lock' || brick.kind === 'shield';
+        }
+        if (brick.prevX == null) brick.prevX = brick.x;
+        if (brick.prevY == null) brick.prevY = brick.y;
+        if (brick.moveT == null) brick.moveT = 0;
+        if (brick.regenCount == null) brick.regenCount = 0;
+        if (brick.regenTimer == null) brick.regenTimer = 0;
+        if (brick.flipOpen == null) brick.flipOpen = false;
+        if (brick.locked == null) brick.locked = brick.kind === 'lock';
+        if (brick.shielded == null) brick.shielded = brick.kind === 'shield';
+        if (brick.conveyorDir == null) brick.conveyorDir = 1;
+      }
+    }
     return data;
   } catch {
     return null;

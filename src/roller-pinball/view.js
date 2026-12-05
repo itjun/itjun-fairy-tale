@@ -1,5 +1,7 @@
 // Three.js 4:3 正交高清彩笔弹珠舞台渲染器
-// 像素比最高 3、mipmap 与各向异性过滤、帧间位置插值、彩笔弹簧板＋角色动画、粒子、瞄准虚线与飘字。
+// 像素比最高 3、mipmap 与各向异性过滤、帧间位置插值、彩笔弹簧板＋角色动画、粒子合批、瞄准虚线与飘字。
+// 机关贴图：横移/竖移砖、锁与钥匙、护盾与开关、彩冰、再生、弹簧、传送带、翻转砖在砖块图集里；
+// 磁铁井与风车挡板在 mechanics.webp 里。
 
 import * as THREE from 'three';
 import {
@@ -132,11 +134,13 @@ export async function createPinballView(host) {
     );
   });
 
-  const [charsTex, itemsTex, bossesTex, bricksTex, f1, f2, f3, f4] = await Promise.all([
+  const [charsTex, itemsTex, bossesTex, bricksTex, wellTex, spinnerTex, f1, f2, f3, f4] = await Promise.all([
     loadTex('characters.webp'),
     loadTex('items.webp'),
     loadTex('bosses.webp'),
     loadTex('bricks.webp'),
+    loadTex('well.webp'),
+    loadTex('spinner.webp'),
     loadTex('field-1.webp'),
     loadTex('field-2.webp'),
     loadTex('field-3.webp'),
@@ -146,7 +150,9 @@ export async function createPinballView(host) {
   tileAtlas('char_', charsTex, 4, 2);
   tileAtlas('item_', itemsTex, 4, 3);
   tileAtlas('boss_', bossesTex, 4, 2);
-  tileAtlas('brick_', bricksTex, 4, 3);
+  tileAtlas('brick_', bricksTex, 6, 5);
+  material('well_tex', wellTex);
+  material('spinner_tex', spinnerTex);
   material('bg_0', f1, false);
   material('bg_1', f2, false);
   material('bg_2', f3, false);
@@ -270,7 +276,7 @@ export async function createPinballView(host) {
   function getPopupMat(text, color) {
     const key = `${text}|${color}`;
     if (popupMaterials.has(key)) return popupMaterials.get(key);
-    if (popupMaterials.size > 48) {
+    if (popupMaterials.size > 32) {
       const oldest = popupMaterials.keys().next().value;
       const oldMat = popupMaterials.get(oldest);
       oldMat.map?.dispose();
@@ -299,7 +305,7 @@ export async function createPinballView(host) {
   }
 
   let used = 0;
-  function drawMat(mat, x, y, width, height = width, rotation = 0, tint = null) {
+  function drawMat(mat, x, y, width, height = width, rotation = 0) {
     if (!mat) return null;
     let mesh = meshes[used];
     if (!mesh) {
@@ -310,12 +316,10 @@ export async function createPinballView(host) {
       mesh.material = mat;
     }
     mesh.visible = true;
-    mesh.position.set(x, WORLD_H - y, used * 0.0005);
+    mesh.position.set(x, WORLD_H - y, 0);
     mesh.scale.set(width, height, 1);
     mesh.rotation.z = -rotation;
-    if (tint != null && mesh.material.color) {
-      mesh.material.color.set(tint);
-    }
+    mesh.renderOrder = used + 1;
     used++;
     return mesh;
   }
@@ -324,12 +328,35 @@ export async function createPinballView(host) {
     return drawMat(materials.get(key), x, y, width, height, rotation);
   }
 
+  // 粒子与瞄准点合批：几十个精灵只占两次绘制
+  const MAX_SPARKS = 96;
+  const MAX_AIM = 40;
+  const dummy = new THREE.Object3D();
+  const sparkMesh = new THREE.InstancedMesh(plane, materials.get('spark'), MAX_SPARKS);
+  sparkMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  sparkMesh.frustumCulled = false;
+  sparkMesh.renderOrder = 600;
+  sparkMesh.count = 0;
+  scene.add(sparkMesh);
+
+  const aimMesh = new THREE.InstancedMesh(plane, materials.get('aim_dot'), MAX_AIM);
+  aimMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  aimMesh.frustumCulled = false;
+  aimMesh.renderOrder = 500;
+  aimMesh.count = 0;
+  scene.add(aimMesh);
+
+  let lastState = null;
+  let lastAlpha = 1;
+
   function resize() {
     const rect = host.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width));
     const h = Math.max(1, Math.round(rect.height));
     renderer.setPixelRatio(pixelRatio());
     renderer.setSize(w, h, false);
+    // 暂停/标题页不空转渲染，但窗口变化时要把上一帧重新画一次，避免画面被拉伸
+    if (lastState) render(lastState, lastAlpha);
   }
 
   const ro = new ResizeObserver(resize);
@@ -337,6 +364,8 @@ export async function createPinballView(host) {
   resize();
 
   function render(state, alpha = 1) {
+    lastState = state;
+    lastAlpha = alpha;
     used = 0;
     const reduceMotion = Boolean(reduceMotionQuery?.matches);
     const shakeMag = reduceMotion ? 0 : (state.shake || 0) * 0.45;
@@ -365,16 +394,24 @@ export async function createPinballView(host) {
       const spin = reduceMotion ? 0 : state.frame * 0.06;
       const scaleBoost = portal.pulse > 0 ? 1 + portal.pulse * 0.018 : 1;
       const sz = portal.r * 2.35 * scaleBoost;
-      draw('brick_10', portal.a.x, portal.a.y, sz, sz, spin);
-      draw('brick_11', portal.b.x, portal.b.y, sz, sz, -spin);
+      draw('brick_28', portal.a.x, portal.a.y, sz, sz, spin);
+      draw('brick_29', portal.b.x, portal.b.y, sz, sz, -spin);
     }
 
-    // 5. 砖块
+    // 5. 砖块（含滑动砖、锁砖、护盾砖、翻转砖等机关）
     for (const brick of state.bricks) {
-      if (brick.hp <= 0) continue;
-      const spriteIdx = brick.hp < brick.maxHp ? brick.crackedSprite : brick.sprite;
+      if (brick.hp <= 0) {
+        // 正在长回来的再生砖：先画一圈绿色虚线影子，告诉孩子它还会回来
+        if (brick.kind === 'regen' && brick.regenTimer > 0) {
+          draw('brick_20', brick.x, brick.y, brick.w * 1.12, brick.h * 2.02);
+        }
+        continue;
+      }
+      const bx = lerp(brick.prevX ?? brick.x, brick.x, alpha);
+      const by = lerp(brick.prevY ?? brick.y, brick.y, alpha);
       const flashScale = brick.hitFlash > 0 ? 1.08 : 1;
-      draw(`brick_${spriteIdx}`, brick.x, brick.y, brick.w * 1.12 * flashScale, brick.h * 2.02 * flashScale);
+      const blink = brick.blink && !reduceMotion ? 1.06 + Math.sin(state.frame * 0.6) * 0.05 : 1;
+      draw(`brick_${brick.sprite}`, bx, by, brick.w * 1.12 * flashScale * blink, brick.h * 2.02 * flashScale * blink);
     }
 
     // 6. 圆形弹珠保险杠
@@ -384,7 +421,20 @@ export async function createPinballView(host) {
       draw(lit ? 'item_9' : 'item_8', bumper.x, bumper.y, bumper.r * 2.25 * scale, bumper.r * 2.25 * scale);
     }
 
-    // 7. 巡逻涂鸦小怪
+    // 7. 磁铁井：吸住弹珠的漩涡
+    for (const well of state.wells) {
+      const pulse = reduceMotion ? 1 : 1 + Math.sin(state.frame * 0.09) * 0.06;
+      draw('well_tex', well.x, well.y, well.r * 2 * pulse, well.r * 2 * pulse, reduceMotion ? 0 : state.frame * 0.03);
+    }
+
+    // 8. 旋转风车挡板
+    for (const spinner of state.spinners) {
+      const angle = lerp(spinner.prevAngle ?? spinner.angle, spinner.angle, alpha);
+      const flash = spinner.flash > 0 ? 1.12 : 1;
+      draw('spinner_tex', spinner.x, spinner.y, spinner.len * flash, 13 * flash, angle);
+    }
+
+    // 9. 巡逻涂鸦小怪
     for (const m of state.patrols) {
       if (!m.alive) continue;
       const mx = lerp(m.prevX, m.x, alpha);
@@ -392,7 +442,7 @@ export async function createPinballView(host) {
       draw('item_10', mx, my, m.r * 2.4, m.r * 2.4);
     }
 
-    // 8. 关底 BOSS
+    // 10. 关底 BOSS
     if (state.boss && state.boss.hp > 0) {
       const b = state.boss;
       const bx = lerp(b.prevX, b.x, alpha);
@@ -407,14 +457,14 @@ export async function createPinballView(host) {
       draw(`boss_${bossSprite}`, bx, by, b.w * 1.25 * scale, b.h * 1.48 * scale);
     }
 
-    // 9. 掉落道具胶囊
+    // 11. 掉落道具胶囊
     for (const item of state.powerups) {
       const ix = lerp(item.prevX, item.x, alpha);
       const iy = lerp(item.prevY, item.y, alpha);
       draw(`item_${item.sprite}`, ix, iy, item.w * 1.25, item.w * 1.25);
     }
 
-    // 10. 弹簧板与圆球小怪兽托板角色
+    // 12. 弹簧板与圆球小怪兽托板角色
     for (const p of state.players) {
       if (!p.active) continue;
       const px = lerp(p.prevX, p.x, alpha);
@@ -430,7 +480,7 @@ export async function createPinballView(host) {
       draw(`char_${charIdx}`, px, py + 12.5 + bob, 22, 22);
     }
 
-    // 11. 蓝格泡泡炮弹 & BOSS 涂鸦弹
+    // 13. 蓝格泡泡炮弹 & BOSS 涂鸦弹
     for (const shot of state.bubbles) {
       const sxp = lerp(shot.prevX, shot.x, alpha);
       const syp = lerp(shot.prevY, shot.y, alpha);
@@ -442,19 +492,10 @@ export async function createPinballView(host) {
       draw(shot.reflected ? 'reflected_shot' : 'enemy_shot', sxp, syp, shot.r * 2.5, shot.r * 2.5);
     }
 
-    // 12. 弹珠（笑脸滚滚 / 蓝格轮轮 / 火焰 / 金色合击）与发球瞄准虚线
+    // 14. 弹珠（笑脸滚滚 / 蓝格轮轮 / 火焰 / 金色合击）
     for (const ball of state.balls) {
       const bx = lerp(ball.prevX, ball.x, alpha);
       const by = lerp(ball.prevY, ball.y, alpha);
-
-      if (ball.heldBy >= 0) {
-        for (let k = 1; k <= 5; k++) {
-          const dist = k * 8.5;
-          const dx = bx + Math.cos(ball.aimAngle) * dist;
-          const dy = by + Math.sin(ball.aimAngle) * dist;
-          draw('aim_dot', dx, dy, 3.8 - k * 0.35, 3.8 - k * 0.35);
-        }
-      }
 
       const spriteIdx = ball.goldTimer > 0
         ? 7
@@ -467,19 +508,51 @@ export async function createPinballView(host) {
       draw(`char_${spriteIdx}`, bx, by, size, size, reduceMotion ? 0 : ball.spin);
     }
 
-    // 13. 彩笔碰撞粒子
-    if (!reduceMotion && quality === 'high') {
-      const sparkMat = materials.get('spark');
-      for (const sp of state.sparks) {
-        const s = sp.r * (sp.life / sp.maxLife) * 2.2;
-        if (s > 0.4) drawMat(sparkMat, sp.x, sp.y, s, s);
+    // 15. 瞄准虚线（合批）
+    let aimCount = 0;
+    for (const ball of state.balls) {
+      if (ball.heldBy < 0) continue;
+      const bx = lerp(ball.prevX, ball.x, alpha);
+      const by = lerp(ball.prevY, ball.y, alpha);
+      for (let k = 1; k <= 5; k++) {
+        if (aimCount >= MAX_AIM) break;
+        const dist = k * 8.5;
+        const size = 3.8 - k * 0.35;
+        dummy.position.set(bx + Math.cos(ball.aimAngle) * dist, WORLD_H - (by + Math.sin(ball.aimAngle) * dist), 0);
+        dummy.scale.set(size, size, 1);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        aimMesh.setMatrixAt(aimCount++, dummy.matrix);
       }
     }
+    aimMesh.count = aimCount;
+    if (aimCount > 0) aimMesh.instanceMatrix.needsUpdate = true;
+    aimMesh.visible = aimCount > 0;
 
-    // 14. 漂浮加分与提示字
+    // 16. 彩笔碰撞粒子（合批）
+    let sparkCount = 0;
+    if (!reduceMotion && quality === 'high') {
+      for (const sp of state.sparks) {
+        if (sparkCount >= MAX_SPARKS) break;
+        const s = sp.r * (sp.life / sp.maxLife) * 2.2;
+        if (s <= 0.4) continue;
+        dummy.position.set(sp.x, WORLD_H - sp.y, 0);
+        dummy.scale.set(s, s, 1);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        sparkMesh.setMatrixAt(sparkCount++, dummy.matrix);
+      }
+    }
+    sparkMesh.count = sparkCount;
+    if (sparkCount > 0) sparkMesh.instanceMatrix.needsUpdate = true;
+    sparkMesh.visible = sparkCount > 0;
+
+    // 17. 漂浮加分与提示字（画在所有机关之上，文字始终清楚）
+    let popupOrder = 700;
     for (const pop of state.popups) {
       const mat = getPopupMat(pop.text, pop.color);
-      drawMat(mat, pop.x, pop.y, 44, 11);
+      const mesh = drawMat(mat, pop.x, pop.y, 44, 11);
+      if (mesh) mesh.renderOrder = popupOrder++;
     }
 
     for (let i = used; i < meshes.length; i++) {
@@ -497,6 +570,10 @@ export async function createPinballView(host) {
   function dispose() {
     ro.disconnect();
     for (const mesh of meshes) scene.remove(mesh);
+    scene.remove(sparkMesh);
+    scene.remove(aimMesh);
+    sparkMesh.dispose();
+    aimMesh.dispose();
     plane.dispose();
     for (const m of materials.values()) m.dispose();
     for (const m of popupMaterials.values()) {

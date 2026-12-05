@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Pause, SpeakerHigh, SpeakerSlash, UsersThree } from '@phosphor-icons/react';
 import { navigate, registerGamepadPlayer, vibrateGamepad } from '../input/gamepad.js';
 import { useGamepad } from '../input/GamepadSupport.jsx';
@@ -79,6 +79,8 @@ function makeHudSnapshot(state) {
     phase: state.phase,
     stage: state.stage,
     stageName: state.stageName,
+    stageShape: state.stageShape || '',
+    stageTip: state.stageTip || '',
     themeName: getThemeForStage(state.stage).name,
     lives: state.lives,
     highScore: Math.max(state.highScore || 0, totalScore(state)),
@@ -107,6 +109,145 @@ function makeHudSnapshot(state) {
   };
 }
 
+// 左侧彩笔 HUD 侧栏：单独记忆化，界面数字变化不会牵动战场画面
+const LeftRail = memo(function LeftRail({ hud, record, onJoin }) {
+  return (
+    <aside className="rp-rail" aria-label="玩家成绩与生命">
+      <div className="rp-rail-card best">
+        <span className="rp-rail-label">最高分</span>
+        <span className="rp-rail-num">{Math.max(record, hud?.highScore || 0)}</span>
+      </div>
+
+      <div className="rp-rail-card p1">
+        <span className="rp-rail-tag p1">1P 蓝格轮轮</span>
+        <span className="rp-rail-num">{hud?.p1.score ?? 0}</span>
+        <div className="rp-status-chips">
+          {hud?.p1.wide && <span className="rp-chip">宽板</span>}
+          {hud?.p1.magnet && <span className="rp-chip">磁力</span>}
+          {hud?.p1.cannon && <span className="rp-chip">泡泡炮</span>}
+        </div>
+      </div>
+
+      <div className="rp-rail-card p2">
+        <span className="rp-rail-tag p2">2P 笑脸滚滚</span>
+        {hud?.p2.active ? (
+          <>
+            <span className="rp-rail-num">{hud.p2.score}</span>
+            <div className="rp-status-chips">
+              {hud?.p2.wide && <span className="rp-chip">宽板</span>}
+              {hud?.p2.magnet && <span className="rp-chip">磁力</span>}
+              {hud?.p2.cannon && <span className="rp-chip">泡泡炮</span>}
+            </div>
+          </>
+        ) : (
+          <button type="button" className="rp-rail-btn secondary" onClick={onJoin}>
+            <UsersThree weight="bold" /> 加入 2P
+          </button>
+        )}
+      </div>
+
+      <div className="rp-rail-card">
+        <span className="rp-rail-label">剩余弹珠命数</span>
+        <span className="rp-rail-num">× {hud?.lives ?? 0}</span>
+        <div className="rp-status-chips">
+          {(hud?.bottomShield || 0) > 0 && <span className="rp-chip shield">护盾 ×{hud.bottomShield}</span>}
+          {hud?.fire && <span className="rp-chip">火焰穿透</span>}
+          {hud?.gold && <span className="rp-chip">金色合击</span>}
+          {hud?.slow && <span className="rp-chip">缓速</span>}
+        </div>
+      </div>
+    </aside>
+  );
+});
+
+// 右侧彩笔 HUD 侧栏
+const RightRail = memo(function RightRail({ hud, isPad, isSound, onPause, onSound }) {
+  return (
+    <aside className="rp-rail" aria-label="关卡信息与操作提示">
+      <div className="rp-stage-badge">
+        <strong>第 {hud?.stage ?? 1} / {STAGES.length} 关</strong>
+        <small>{hud?.themeName}</small>
+        <small>{hud?.stageName}</small>
+      </div>
+
+      <div className="rp-rail-card">
+        <span className="rp-rail-label">本局已玩</span>
+        <span className="rp-rail-num">{formatPlaytime(frameSeconds(hud?.frame || 0))}</span>
+      </div>
+
+      <div className="rp-controls-note">
+        {isPad ? (
+          <>
+            <div><PadKey button="LS" /> 左右接球</div>
+            <div><PadKey button="A" /> 发球 / 弹簧顶球</div>
+            <div><PadKey button="MENU" /> 暂停休息</div>
+            <div>双柄随时加入 2P</div>
+          </>
+        ) : (
+          <>
+            <div>1P：A / D 移动，空格 / J 发球顶球</div>
+            <div>2P：← / → 移动，Enter 加入与顶球</div>
+            <div>鼠标拖动也可直接接球</div>
+          </>
+        )}
+      </div>
+
+      <div className="rp-rail-actions">
+        <button type="button" className="rp-rail-btn" onClick={onPause}>
+          <Pause weight="bold" /> 暂停
+        </button>
+        <button type="button" className="rp-rail-btn secondary" onClick={onSound}>
+          {isSound ? <SpeakerHigh weight="bold" /> : <SpeakerSlash weight="bold" />}
+          {isSound ? '声音开' : '声音关'}
+        </button>
+      </div>
+    </aside>
+  );
+});
+
+// 战场上的横幅与 BOSS 血条
+const ArenaOverlays = memo(function ArenaOverlays({ hud, page }) {
+  if (page !== 'play') return null;
+  return (
+    <>
+      {hud?.boss && (
+        <div className="rp-boss-bar" role="status" aria-label={`${hud.boss.name} 血量 ${hud.boss.hp}/${hud.boss.maxHp}`}>
+          <div className="rp-boss-bar-head">
+            <span>{hud.boss.name}</span>
+            <span>{hud.boss.hp} / {hud.boss.maxHp}</span>
+          </div>
+          <div className="rp-boss-track">
+            <div
+              className="rp-boss-fill"
+              style={{ width: `${Math.max(0, Math.min(100, (hud.boss.hp / hud.boss.maxHp) * 100))}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {hud?.phase === 'stageIntro' && (
+        <div className="rp-banner" aria-live="polite">
+          <div className="rp-banner-box">
+            <h3>第 {hud.stage} 关 / {STAGES.length}</h3>
+            <p>{hud.stageName}</p>
+            {hud.stageShape && <p className="rp-banner-shape">结构：{hud.stageShape}</p>}
+            {hud.stageTip && <p className="rp-banner-tip">{hud.stageTip}</p>}
+          </div>
+        </div>
+      )}
+
+      {hud?.phase === 'stageClear' && (
+        <div className="rp-banner" aria-live="polite">
+          <div className="rp-banner-box">
+            <h3>过关啦！</h3>
+            <p>准备前往下一座弹珠机关……</p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+});
+
 export default function RollerPinball({ isResuming = false, isSound = true, onSound, onExit }) {
   const gamepad = useGamepad();
   const isPad = gamepad.mode === 'gamepad';
@@ -129,6 +270,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
   const soundRef = useRef(null);
   const pageRef = useRef(page);
   pageRef.current = page;
+  const renderDirtyRef = useRef(true);
 
   // 输入缓存
   const keysRef = useRef(new Set());
@@ -160,7 +302,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
     audio.playMusic(track);
   }
 
-  function pauseGame() {
+  const pauseGame = useCallback(() => {
     if (pageRef.current !== 'play') return;
     clearInputs();
     saveProgress(stateRef.current);
@@ -168,15 +310,15 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
     setRecord(readRecord());
     soundRef.current?.stopMusic();
     setPage('pause');
-  }
+  }, []);
 
-  function resumeGame() {
+  const resumeGame = useCallback(() => {
     clearInputs();
     setPage('play');
     syncMusic(stateRef.current, 'play');
-  }
+  }, [isSound]);
 
-  function startNewGame(twoPlayer) {
+  const startNewGame = useCallback((twoPlayer) => {
     if (stateRef.current?.frame > 0) {
       bankSession(PINBALL_PLAYTIME_KEY, frameSeconds(stateRef.current.frame));
     }
@@ -194,9 +336,9 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
     setPage('play');
     soundRef.current?.ensure();
     syncMusic(next, 'play');
-  }
+  }, [isSound]);
 
-  function continueFromSaved() {
+  const continueFromSaved = useCallback(() => {
     const saved = readSaved();
     if (!saved) {
       startNewGame(false);
@@ -208,9 +350,9 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
     setPage('play');
     soundRef.current?.ensure();
     syncMusic(saved, 'play');
-  }
+  }, [isSound, startNewGame]);
 
-  function continueAfterOver() {
+  const continueAfterOver = useCallback(() => {
     const next = continuePinballGame(stateRef.current);
     stateRef.current = next;
     saveProgress(next);
@@ -218,16 +360,22 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
     clearInputs();
     setPage('play');
     syncMusic(next, 'play');
-  }
+  }, [isSound]);
 
-  function exitToAtlas() {
+  const exitToAtlas = useCallback(() => {
     clearInputs();
     soundRef.current?.stopMusic();
     if (stateRef.current && stateRef.current.phase !== 'ending' && (pageRef.current === 'play' || pageRef.current === 'pause')) {
       saveProgress(stateRef.current);
     }
     onExit?.();
-  }
+  }, [onExit]);
+
+  const joinCoop = useCallback(() => {
+    // 加入音效要立刻播：tick 开头会清空事件队列，等到下一步就丢了。
+    if (joinSecondPlayer(stateRef.current)) soundRef.current?.playEvent({ type: 'join2p' });
+    setHud(makeHudSnapshot(stateRef.current));
+  }, []);
 
   // 初始化音效与 Three.js 渲染器
   useEffect(() => {
@@ -262,6 +410,11 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
     soundRef.current?.setEnabled(isSound);
     syncMusic(stateRef.current, page);
   }, [isSound, page]);
+
+  // 换页或数据变化后补画一帧，避免暂停时还在空转渲染
+  useEffect(() => {
+    renderDirtyRef.current = true;
+  }, [page, hud]);
 
   // 页面切换时自动将焦点放到主要按钮，方便 Xbox 手柄/键盘无缝导航
   useEffect(() => {
@@ -382,7 +535,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
       release();
       abort.abort();
     };
-  }, [manualReturn]);
+  }, [manualReturn, pauseGame, resumeGame, exitToAtlas]);
 
   // 主 60Hz 游戏循环 + 帧间插值渲染
   useEffect(() => {
@@ -391,6 +544,10 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
     let rafId = 0;
     let hudTick = 0;
     let saveTick = 0;
+    // 输入对象复用：每帧不再新建对象
+    const inputA = { left: false, right: false, axis: 0, action: false, actionPressed: false };
+    const inputB = { left: false, right: false, axis: 0, action: false, actionPressed: false };
+    const inputs = [inputA, inputB];
 
     function loop(now) {
       rafId = window.requestAnimationFrame(loop);
@@ -407,7 +564,8 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
 
           if (p2JoinQueueRef.current) {
             p2JoinQueueRef.current = false;
-            joinSecondPlayer(st);
+            // 加入音效要立刻播：tick 开头会清空事件队列，等到下一步就丢了。
+            if (joinSecondPlayer(st)) soundRef.current?.playEvent({ type: 'join2p' });
           }
 
           const keys = keysRef.current;
@@ -415,8 +573,8 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
 
           // 鼠标/触屏直接引导 1P 弹板位置
           let p1Axis = pad1Ref.current.axis;
-          let p1Left = keys.has('KeyA') || (!twoP && keys.has('ArrowLeft')) || pad1Ref.current.left;
-          let p1Right = keys.has('KeyD') || (!twoP && keys.has('ArrowRight')) || pad1Ref.current.right;
+          const p1Left = keys.has('KeyA') || (!twoP && keys.has('ArrowLeft')) || pad1Ref.current.left;
+          const p1Right = keys.has('KeyD') || (!twoP && keys.has('ArrowRight')) || pad1Ref.current.right;
           if (pointerTargetXRef.current != null) {
             const diff = pointerTargetXRef.current - st.players[0].x;
             if (Math.abs(diff) > 1.2) {
@@ -424,26 +582,24 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
             }
           }
 
-          const p1Input = {
-            left: p1Left,
-            right: p1Right,
-            axis: p1Axis,
-            action: keys.has('Space') || keys.has('KeyJ') || pad1Ref.current.action,
-            actionPressed: p1PressQueueRef.current,
-          };
-          const p2Input = {
-            left: (twoP && keys.has('ArrowLeft')) || pad2Ref.current.left,
-            right: (twoP && keys.has('ArrowRight')) || pad2Ref.current.right,
-            axis: pad2Ref.current.axis,
-            action: (twoP && (keys.has('Enter') || keys.has('KeyL'))) || pad2Ref.current.action,
-            actionPressed: p2PressQueueRef.current,
-          };
+          inputA.left = p1Left;
+          inputA.right = p1Right;
+          inputA.axis = p1Axis;
+          inputA.action = keys.has('Space') || keys.has('KeyJ') || pad1Ref.current.action;
+          inputA.actionPressed = p1PressQueueRef.current;
+
+          inputB.left = (twoP && keys.has('ArrowLeft')) || pad2Ref.current.left;
+          inputB.right = (twoP && keys.has('ArrowRight')) || pad2Ref.current.right;
+          inputB.axis = pad2Ref.current.axis;
+          inputB.action = (twoP && (keys.has('Enter') || keys.has('KeyL'))) || pad2Ref.current.action;
+          inputB.actionPressed = p2PressQueueRef.current;
+
           p1PressQueueRef.current = false;
           p2PressQueueRef.current = false;
 
           const prevPhase = st.phase;
           const prevStage = st.stage;
-          tickPinball(st, [p1Input, p2Input]);
+          tickPinball(st, inputs);
 
           for (const ev of st.events) {
             soundRef.current?.playEvent(ev);
@@ -488,8 +644,11 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
 
         const alpha = Math.max(0, Math.min(1, acc / FIXED_DT));
         viewRef.current?.render(st, alpha);
-      } else if (st) {
+        renderDirtyRef.current = false;
+      } else if (st && renderDirtyRef.current) {
+        // 暂停/标题页只补画一帧，不在后台空转
         viewRef.current?.render(st, 1);
+        renderDirtyRef.current = false;
       }
     }
 
@@ -518,73 +677,21 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
     pointerTargetXRef.current = mapPointerToWorldX(e);
   }
 
-  function toggleQuality() {
+  const toggleQuality = useCallback(() => {
     const next = quality === 'high' ? 'standard' : 'high';
     setQuality(next);
     viewRef.current?.setQuality(next);
-  }
+  }, [quality]);
 
   const activeScore = hud ? hud.p1.score + hud.p2.score : 0;
+  const stageCount = STAGES.length;
 
   return (
     <main className="rp-page" data-rp-page={page} ref={shellRef}>
       <div className="rp-screen">
         <div className="rp-stage">
-          {/* 左侧彩笔 HUD 侧栏 */}
-          <aside className="rp-rail" aria-label="玩家成绩与生命">
-            <div className="rp-rail-card best">
-              <span className="rp-rail-label">最高分</span>
-              <span className="rp-rail-num">{Math.max(record, hud?.highScore || 0)}</span>
-            </div>
+          <LeftRail hud={hud} record={record} onJoin={joinCoop} />
 
-            <div className="rp-rail-card p1">
-              <span className="rp-rail-tag p1">1P 蓝格轮轮</span>
-              <span className="rp-rail-num">{hud?.p1.score ?? 0}</span>
-              <div className="rp-status-chips">
-                {hud?.p1.wide && <span className="rp-chip">宽板</span>}
-                {hud?.p1.magnet && <span className="rp-chip">磁力</span>}
-                {hud?.p1.cannon && <span className="rp-chip">泡泡炮</span>}
-              </div>
-            </div>
-
-            <div className="rp-rail-card p2">
-              <span className="rp-rail-tag p2">2P 笑脸滚滚</span>
-              {hud?.p2.active ? (
-                <>
-                  <span className="rp-rail-num">{hud.p2.score}</span>
-                  <div className="rp-status-chips">
-                    {hud.p2.wide && <span className="rp-chip">宽板</span>}
-                    {hud.p2.magnet && <span className="rp-chip">磁力</span>}
-                    {hud.p2.cannon && <span className="rp-chip">泡泡炮</span>}
-                  </div>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="rp-rail-btn secondary"
-                  onClick={() => {
-                    joinSecondPlayer(stateRef.current);
-                    setHud(makeHudSnapshot(stateRef.current));
-                  }}
-                >
-                  <UsersThree weight="bold" /> 加入 2P
-                </button>
-              )}
-            </div>
-
-            <div className="rp-rail-card">
-              <span className="rp-rail-label">剩余弹珠命数</span>
-              <span className="rp-rail-num">× {hud?.lives ?? 0}</span>
-              <div className="rp-status-chips">
-                {(hud?.bottomShield || 0) > 0 && <span className="rp-chip shield">护盾 ×{hud.bottomShield}</span>}
-                {hud?.fire && <span className="rp-chip">火焰穿透</span>}
-                {hud?.gold && <span className="rp-chip">金色合击</span>}
-                {hud?.slow && <span className="rp-chip">缓速</span>}
-              </div>
-            </div>
-          </aside>
-
-          {/* 中央 4:3 高清彩笔弹珠战场 */}
           <section className="rp-arena">
             <div
               className="rp-field"
@@ -593,38 +700,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
               onPointerMove={handleFieldPointerMove}
             />
 
-            {page === 'play' && hud?.boss && (
-              <div className="rp-boss-bar" role="status" aria-label={`${hud.boss.name} 血量 ${hud.boss.hp}/${hud.boss.maxHp}`}>
-                <div className="rp-boss-bar-head">
-                  <span>{hud.boss.name}</span>
-                  <span>{hud.boss.hp} / {hud.boss.maxHp}</span>
-                </div>
-                <div className="rp-boss-track">
-                  <div
-                    className="rp-boss-fill"
-                    style={{ width: `${Math.max(0, Math.min(100, (hud.boss.hp / hud.boss.maxHp) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {page === 'play' && hud?.phase === 'stageIntro' && (
-              <div className="rp-banner" aria-live="polite">
-                <div className="rp-banner-box">
-                  <h3>第 {hud.stage} 关 / {STAGES.length}</h3>
-                  <p>{hud.stageName}</p>
-                </div>
-              </div>
-            )}
-
-            {page === 'play' && hud?.phase === 'stageClear' && (
-              <div className="rp-banner" aria-live="polite">
-                <div className="rp-banner-box">
-                  <h3>过关啦！</h3>
-                  <p>准备前往下一座弹珠机关……</p>
-                </div>
-              </div>
-            )}
+            <ArenaOverlays hud={hud} page={page} />
 
             {/* 标题页 */}
             {page === 'title' && (
@@ -632,7 +708,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
                 <div className="rp-title-hero">
                   <img className="rp-title-art" src="./assets/atlas-pinball.webp" alt="蓝格轮轮与笑脸滚滚" />
                   <h1>滚滚弹珠城</h1>
-                  <p>和蓝格轮轮、笑脸滚滚一起弹跳闯过 20 座彩笔机关关，支持 1P 单人或 2P 双人合作！</p>
+                  <p>和蓝格轮轮、笑脸滚滚一起弹跳闯过 {stageCount} 座彩笔机关关，支持 1P 单人或 2P 双人合作！</p>
                 </div>
 
                 <div className="rp-menu-stack">
@@ -740,7 +816,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
                 <div className="rp-title-hero">
                   <img className="rp-title-art" src="./assets/atlas-pinball.webp" alt="通关庆祝" />
                   <h1>弹珠城大胜利！</h1>
-                  <p>蓝格轮轮和笑脸滚滚一起通关了全部 20 座欢乐机关关！</p>
+                  <p>蓝格轮轮和笑脸滚滚一起通关了全部 {stageCount} 座欢乐机关关！</p>
                 </div>
                 <div className="rp-summary-stats">
                   <div className="rp-stat-pill">
@@ -773,46 +849,7 @@ export default function RollerPinball({ isResuming = false, isSound = true, onSo
             )}
           </section>
 
-          {/* 右侧彩笔 HUD 侧栏 */}
-          <aside className="rp-rail" aria-label="关卡信息与操作提示">
-            <div className="rp-stage-badge">
-              <strong>第 {hud?.stage ?? 1} / {STAGES.length} 关</strong>
-              <small>{hud?.themeName}</small>
-              <small>{hud?.stageName}</small>
-            </div>
-
-            <div className="rp-rail-card">
-              <span className="rp-rail-label">本局已玩</span>
-              <span className="rp-rail-num">{formatPlaytime(frameSeconds(hud?.frame || 0))}</span>
-            </div>
-
-            <div className="rp-controls-note">
-              {isPad ? (
-                <>
-                  <div><PadKey button="LS" /> 左右接球</div>
-                  <div><PadKey button="A" /> 发球 / 弹簧顶球</div>
-                  <div><PadKey button="MENU" /> 暂停休息</div>
-                  <div>双柄随时加入 2P</div>
-                </>
-              ) : (
-                <>
-                  <div>1P：A / D 移动，空格 / J 发球顶球</div>
-                  <div>2P：← / → 移动，Enter 加入与顶球</div>
-                  <div>鼠标拖动也可直接接球</div>
-                </>
-              )}
-            </div>
-
-            <div className="rp-rail-actions">
-              <button type="button" className="rp-rail-btn" onClick={pauseGame}>
-                <Pause weight="bold" /> 暂停
-              </button>
-              <button type="button" className="rp-rail-btn secondary" onClick={onSound}>
-                {isSound ? <SpeakerHigh weight="bold" /> : <SpeakerSlash weight="bold" />}
-                {isSound ? '声音开' : '声音关'}
-              </button>
-            </div>
-          </aside>
+          <RightRail hud={hud} isPad={isPad} isSound={isSound} onPause={pauseGame} onSound={onSound} />
         </div>
       </div>
     </main>

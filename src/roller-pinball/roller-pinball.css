@@ -301,6 +301,23 @@
   color: #e6f2ff;
 }
 
+.rp-banner-box .rp-banner-shape {
+  font-size: clamp(12px, 1.25vw, 15px);
+  color: #b9d4ff;
+}
+
+.rp-banner-box .rp-banner-tip {
+  margin-top: 0.45em;
+  padding: 0.3em 0.7em;
+  display: inline-block;
+  border-radius: 999px;
+  font-size: clamp(13px, 1.4vw, 17px);
+  font-weight: 800;
+  color: #2b2038;
+  background: #ffe066;
+  border: 2.5px solid #2b2038;
+}
+
 /* 整页标题 / 暂停 / 结算 / 说明书 */
 .rp-overlay {
   position: absolute;

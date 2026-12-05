@@ -228,6 +228,28 @@ export class PinballSound {
       case 'join2p':
         this.tone(440, 0.08, 'triangle', 0.07, 880);
         break;
+      case 'unlock':
+        this.tone(659, 0.1, 'square', 0.06, 988);
+        window.setTimeout(() => this.tone(988, 0.12, 'square', 0.06, 1318), 70);
+        break;
+      case 'unshield':
+        this.tone(880, 0.12, 'sine', 0.06, 420);
+        break;
+      case 'spring':
+        this.tone(300, 0.14, 'square', 0.07, 1200);
+        break;
+      case 'conveyor':
+        this.tone(220, 0.05, 'triangle', 0.035, 260);
+        break;
+      case 'spinner':
+        this.tone(520, 0.09, 'triangle', 0.06, 880);
+        break;
+      case 'regrow':
+        this.tone(520, 0.08, 'sine', 0.05, 780);
+        break;
+      case 'flip':
+        this.tone(700, 0.05, 'square', 0.04, 480);
+        break;
       default:
         break;
     }

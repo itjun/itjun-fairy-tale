@@ -433,3 +433,4 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - 按女儿磁力画板双圆球小怪兽涂鸦（原图归档在 `docs/design/roller-pinball/daughter-original-2026-12-03.jpg`），在世界地图东南角新增第 11 个独立地标 `pinball`（名称「滚滚弹珠城」，区域「弹珠乐园」，贴图 `public/assets/atlas-pinball.png`），保留原有 10 个地标。
 - 玩法为高清彩笔弹珠打砖块闯关（`src/roller-pinball/`），支持 1P 单人（蓝格轮轮托板、笑脸滚滚变弹珠）与 2P 双人同屏合作（随时加入、柔和防重叠、交替接球触发金色双人合击弹珠）；含 4 大主题 20 关、4 位关底 BOSS、圆形保险杠、成对传送门、8 种道具与每轮 10 命无限续关。
 - 高清素材由 `scripts/build-roller-pinball-art.mjs` 生成到 `public/roller-pinball/` 与 `public/assets/atlas-pinball.png`；Three.js 4∶3 正交渲染（像素比最高 3，默认最高画质，帧间插值）与本地 Web Audio 离线音效/配乐；独立存档键 `garden-roller-pinball-v1`、最高分键 `garden-roller-pinball-record-v1`、游玩时长键 `garden-roller-pinball-playtime-v1`，并接入首页「继续弹珠城」与成绩本游玩时长统计。
+- 2026-12-05 机关化改版（用户确认）：20 关每关一套独立砖阵轮廓，13 种带预告的机关，4 位首领招式不变；结构不重复、机关组合不重复、每关可达由 `tests/roller-pinball.test.mjs` 守住。不新增道具、商店或强化，保留 1P/2P、8 种道具、每轮 10 命续关和旧存档。说明见 `docs/design/roller-pinball/README.md`。

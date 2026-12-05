@@ -67,15 +67,28 @@ const POWERUPS = [
 
 const GIMMICKS = [
   { sheet: 'items', cols: 4, rows: 3, index: 8, name: '弹珠保险杠', desc: '圆滚滚的彩笔铃铛，撞上去会叮咚高弹并立刻 +150 分！' },
-  { sheet: 'bricks', cols: 4, rows: 3, index: 10, name: '成对传送门', desc: '弹珠钻进蓝门就会从粉门飞出，轻松绕到高处砖块背面！' },
-  { sheet: 'bricks', cols: 4, rows: 3, index: 8, name: '爆炸彩笔砖', desc: '打中立刻炸开周围一整片砖块，连锁引爆超痛快！' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 28, name: '成对传送门', desc: '弹珠钻进蓝门就会从粉门飞出，轻松绕到高处砖块背面！' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 11, name: '爆炸彩笔砖', desc: '打中立刻炸开周围一整片砖块，连锁引爆超痛快！' },
   { sheet: 'items', cols: 4, rows: 3, index: 10, name: '巡逻涂鸦小怪', desc: '在场中晃来晃去的小捣蛋，用弹珠撞飞它可拿 +300 分并高概率掉道具！' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 26, name: '横移砖', desc: '会左右滑动的彩笔砖，像小火车一样来回跑，撞上会被推开。' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 27, name: '竖移砖', desc: '会上下浮动的砖，飘上去又落下来，挡路时要趁它让开。' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 13, name: '锁砖', desc: '金灿灿的锁砖打不动，先在同一关找到钥匙砖，锁才会打开。' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 15, name: '钥匙砖', desc: '敲碎钥匙砖，本关所有锁砖都会「咔哒」一声打开！' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 16, name: '护盾砖', desc: '罩着泡泡罩子的砖打不动，先敲碎同一关的开关砖，护盾就会熄灭。' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 18, name: '开关砖', desc: '一按就「啪」地拉下电闸，把本关所有护盾砖的泡泡罩关掉。' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 8, name: '彩冰砖', desc: '冰凉的彩笔冰砖有三条裂纹，敲三次才会碎，敲的时候裂纹越来越明显。' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 19, name: '再生砖', desc: '敲碎后会重新长出小芽，要连敲三次才真的消失，绿色虚线就是它要回来的预告。' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 21, name: '弹簧砖', desc: '踩上去会被「嗖」地高高弹起，是躲开首领子弹的好办法！' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 23, name: '传送带砖', desc: '贴着砖顶会被箭头一直推着走，小心别被推到墙角。' },
+  { sheet: 'bricks', cols: 6, rows: 5, index: 24, name: '翻转砖', desc: '会一会儿立着一会儿躺下，翻开时弹珠可以直接穿过去，切换前会闪一下。' },
+  { sheet: 'well', cols: 1, rows: 1, index: 0, name: '磁铁井', desc: '蓝色的漩涡井会把附近的弹珠轻轻吸过去，弹珠拐弯的路线由它说了算。' },
+  { sheet: 'spinner', cols: 1, rows: 1, index: 0, name: '风车挡板', desc: '一直在转的大风车，被它拍到会把弹珠甩飞并加分 +120。' },
 ];
 
 const BOSSES = [
   { index: 0, stage: '第 5 关', name: '大磁铁章鱼', desc: '挥舞触手丢出慢速涂鸦弹；在弹板接弹瞬间按「弹簧一顶」能直接把涂鸦弹打回它脸上！' },
   { index: 1, stage: '第 10 关', name: '方块叠叠怪', desc: '积木拼成的厚实大家伙，会放出三发扇形涂鸦弹，看准蓄力光环左右躲开或反击！' },
-  { index: 2, stage: '第 15 关', name: '旋转风车王', desc: '配合传送门与保险杠快速移动，利用多球分身和传送门偷袭最有效！' },
+  { index: 2, stage: '第 15 关', name: '旋转风车王', desc: '配合传送门与风车挡板快速移动，利用多球分身和传送门偷袭最有效！' },
   { index: 3, stage: '第 20 关', name: '巨型涂鸦陀螺', desc: '彩虹弹珠塔终章首领！蓄力后放出三连涂鸦弹，把握火焰球、合击与反击一举击破！' },
 ];
 

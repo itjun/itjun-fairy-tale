@@ -4,7 +4,8 @@
 //   public/roller-pinball/characters.webp (4x2, 4096x2048, 每格 1024)
 //   public/roller-pinball/items.webp      (4x3, 4096x3072, 每格 1024)
 //   public/roller-pinball/bosses.webp     (4x2, 4096x2048, 每格 1024)
-//   public/roller-pinball/bricks.webp     (4x3, 2048x1536, 每格 512)
+//   public/roller-pinball/bricks.webp     (6x5, 3072x2560, 每格 512)
+//   public/roller-pinball/mechanics.webp  (2x1, 2048x1024, 每格 1024)
 //   public/roller-pinball/field-1..4.webp (2560x1920)
 //   public/assets/atlas-pinball.webp       (512x512 世界地图地标贴图)
 
@@ -68,8 +69,8 @@ function drawBlueGridBody(cx, cy, r, { pose = 'idle', ballOnly = false } = {}) {
     <g transform="translate(${cx + r * 1.26}, ${cy - r * 0.68 + armLift * 0.4})">
       <circle cx="0" cy="${r * 0.26}" r="${r * 0.13}" fill="#8fd6ff" stroke="${INK}" stroke-width="${r * 0.055}"/>
       <circle cx="-${r * 0.04}" cy="${r * 0.21}" r="${r * 0.04}" fill="${CREAM}"/>
-      <path d="M ${-r * 0.06} ${-r * 0.08} Q ${r * 0.06} ${-r * 0.16} ${r * 0.16} ${-r * 0.06}" fill="none" stroke="#4a82c4" stroke-width="${r * 0.06}" stroke-linecap="round"/>
-      <circle cx="${r * 0.12}" cy="${-r * 0.28}" r="${r * 0.09}" fill="#bfeaff" stroke="${INK}" stroke-width="${r * 0.048}"/>
+      <path d="M -${r * 0.06} -${r * 0.08} Q ${r * 0.06} -${r * 0.16} ${r * 0.16} -${r * 0.06}" fill="none" stroke="#4a82c4" stroke-width="${r * 0.06}" stroke-linecap="round"/>
+      <circle cx="${r * 0.12}" cy="-${r * 0.28}" r="${r * 0.09}" fill="#bfeaff" stroke="${INK}" stroke-width="${r * 0.048}"/>
     </g>
   `;
 
@@ -463,7 +464,10 @@ async function buildBosses() {
     .toFile(path.join(OUT, 'bosses.webp'));
 }
 
-// 砖块与传送门图集（4x3, 每格 512）
+// 砖块与传送门图集（6 列 × 5 行，每格 512）
+// 索引：0-5 普通彩笔砖 / 6-7 加固银蓝砖 / 8-10 彩冰砖 / 11 爆炸砖 / 12 金块砖
+//      13-14 锁砖 / 15 钥匙砖 / 16-17 护盾砖 / 18 开关砖 / 19-20 再生砖
+//      21-22 弹簧砖 / 23 传送带砖 / 24-25 翻转砖 / 26-27 滑动砖 / 28-29 传送门
 function drawBrickCell(x, y, fill, hi, extra = '') {
   const padX = 24;
   const padY = 128;
@@ -477,6 +481,22 @@ function drawBrickCell(x, y, fill, hi, extra = '') {
   </g>`;
 }
 
+// 砖面坐标助手：返回砖块内部的可绘制区域
+function brickBox(x, y) {
+  const padX = 24;
+  const padY = 128;
+  const bw = 512 - padX * 2;
+  const bh = 512 - padY * 2;
+  return {
+    left: x + padX,
+    top: y + padY,
+    cx: x + 256,
+    cy: y + padY + bh / 2,
+    w: bw,
+    h: bh,
+  };
+}
+
 function drawPortalCell(cx, cy, outer, mid, inner) {
   return `<g filter="url(#crayonSoft)">
     <circle cx="${cx}" cy="${cy}" r="220" fill="${outer}" opacity="0.35" filter="url(#glow)"/>
@@ -488,9 +508,11 @@ function drawPortalCell(cx, cy, outer, mid, inner) {
 
 async function buildBricks() {
   const cell = 512;
-  const W = cell * 4;
-  const H = cell * 3;
-  const xy = (i) => [(i % 4) * cell, Math.floor(i / 4) * cell];
+  const cols = 6;
+  const rows = 5;
+  const W = cell * cols;
+  const H = cell * rows;
+  const xy = (i) => [(i % cols) * cell, Math.floor(i / cols) * cell];
   const palette = [
     ['#f26a7e', '#ffc9d2'], // 0 珊瑚红
     ['#54aee6', '#c9ecff'], // 1 天青蓝
@@ -516,33 +538,244 @@ async function buildBricks() {
     <path d="M ${x7 + 340} ${y7 + 150} L ${x7 + 275} ${y7 + 245}" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
   `));
 
-  // 8 爆炸彩笔砖
-  const [x8, y8] = xy(8);
-  cells.push(drawBrickCell(x8, y8, '#ff5e4d', '#ffd685', `
-    <polygon points="${x8 + 256},${y8 + 166} ${x8 + 282},${y8 + 226} ${x8 + 346},${y8 + 226} ${x8 + 296},${y8 + 266} ${x8 + 316},${y8 + 328} ${x8 + 256},${y8 + 290} ${x8 + 196},${y8 + 328} ${x8 + 216},${y8 + 266} ${x8 + 166},${y8 + 226} ${x8 + 230},${y8 + 226}"
+  // 8~10 彩冰砖：越敲裂纹越多
+  const iceLevels = [
+    { fill: '#9fe4f5', hi: '#e8fbff', cracks: [] },
+    { fill: '#8ed6ec', hi: '#d8f6ff', cracks: [[160, 140, 235, 230, 205, 275, 300, 360]] },
+    { fill: '#79c4de', hi: '#c6efff', cracks: [[160, 140, 235, 230, 205, 275, 300, 360], [330, 150, 285, 240]] },
+  ];
+  iceLevels.forEach((level, i) => {
+    const [xi, yi] = xy(8 + i);
+    const cracks = level.cracks.map((pts) => `
+      <path d="M ${xi + pts[0]} ${yi + pts[1]} L ${xi + pts[2]} ${yi + pts[3]} L ${xi + pts[4]} ${yi + pts[5]} L ${xi + pts[6]} ${yi + pts[7]}"
+        fill="none" stroke="${INK}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+    `).join('');
+    const clipId = `iceClip_${xi}_${yi}`;
+    cells.push(`<g filter="url(#crayonSoft)">
+      <defs><clipPath id="${clipId}"><rect x="${xi + 24}" y="${yi + 128}" width="464" height="256" rx="42"/></clipPath></defs>
+      <rect x="${xi + 24}" y="${yi + 128}" width="464" height="256" rx="42" fill="${level.fill}" stroke="${INK}" stroke-width="26"/>
+      <path d="M ${xi + 68} ${yi + 174} L ${xi + 436} ${yi + 174}" stroke="${level.hi}" stroke-width="28" stroke-linecap="round" opacity="0.72"/>
+      <g clip-path="url(#${clipId})">
+        <path d="M ${xi + 90} ${yi + 196} L ${xi + 180} ${yi + 168}" stroke="#ffffff" stroke-width="26" stroke-linecap="round" opacity="0.75"/>
+        ${cracks}
+      </g>
+    </g>`);
+  });
+
+  // 11 爆炸彩笔砖
+  const [x11, y11] = xy(11);
+  cells.push(drawBrickCell(x11, y11, '#ff5e4d', '#ffd685', `
+    <polygon points="${x11 + 256},${y11 + 166} ${x11 + 282},${y11 + 226} ${x11 + 346},${y11 + 226} ${x11 + 296},${y11 + 266} ${x11 + 316},${y11 + 328} ${x11 + 256},${y11 + 290} ${x11 + 196},${y11 + 328} ${x11 + 216},${y11 + 266} ${x11 + 166},${y11 + 226} ${x11 + 230},${y11 + 226}"
       fill="#ffe45e" stroke="${INK}" stroke-width="16" stroke-linejoin="round"/>
   `));
 
-  // 9 不可破坏金块砖
-  const [x9, y9] = xy(9);
-  cells.push(drawBrickCell(x9, y9, '#d6a23e', '#fff0a8', `
-    <rect x="${x9 + 82}" y="${y9 + 180}" width="348" height="152" rx="22" fill="none" stroke="#7d5310" stroke-width="16"/>
-    <circle cx="${x9 + 114}" cy="${y9 + 212}" r="14" fill="#fff2b0" stroke="${INK}" stroke-width="8"/>
-    <circle cx="${x9 + 398}" cy="${y9 + 212}" r="14" fill="#fff2b0" stroke="${INK}" stroke-width="8"/>
-    <circle cx="${x9 + 114}" cy="${y9 + 300}" r="14" fill="#fff2b0" stroke="${INK}" stroke-width="8"/>
-    <circle cx="${x9 + 398}" cy="${y9 + 300}" r="14" fill="#fff2b0" stroke="${INK}" stroke-width="8"/>
+  // 12 不可破坏金块砖
+  const [x12, y12] = xy(12);
+  cells.push(drawBrickCell(x12, y12, '#d6a23e', '#fff0a8', `
+    <rect x="${x12 + 82}" y="${y12 + 180}" width="348" height="152" rx="22" fill="none" stroke="#7d5310" stroke-width="16"/>
+    <circle cx="${x12 + 114}" cy="${y12 + 212}" r="14" fill="#fff2b0" stroke="${INK}" stroke-width="8"/>
+    <circle cx="${x12 + 398}" cy="${y12 + 212}" r="14" fill="#fff2b0" stroke="${INK}" stroke-width="8"/>
+    <circle cx="${x12 + 114}" cy="${y12 + 300}" r="14" fill="#fff2b0" stroke="${INK}" stroke-width="8"/>
+    <circle cx="${x12 + 398}" cy="${y12 + 300}" r="14" fill="#fff2b0" stroke="${INK}" stroke-width="8"/>
   `));
 
-  // 10 蓝色传送门, 11 粉色传送门
-  const [x10, y10] = xy(10);
-  const [x11, y11] = xy(11);
-  cells.push(drawPortalCell(x10 + 256, y10 + 256, '#3897f0', '#96dcff', '#e8f9ff'));
-  cells.push(drawPortalCell(x11 + 256, y11 + 256, '#eb5c9e', '#ffadd2', '#fff0f7'));
+  // 13 锁砖（锁住）/ 14 锁砖（打开）
+  const lockArt = (x, y, open) => {
+    const box = brickBox(x, y);
+    const shackle = open
+      ? `<path d="M ${box.cx - 52} ${box.cy - 18} L ${box.cx - 52} ${box.cy - 62} A 52 52 0 0 1 ${box.cx + 34} ${box.cy - 50}" fill="none" stroke="#9aa7bd" stroke-width="22" stroke-linecap="round"/>`
+      : `<path d="M ${box.cx - 46} ${box.cy - 16} L ${box.cx - 46} ${box.cy - 62} A 46 46 0 0 1 ${box.cx + 46} ${box.cy - 62} L ${box.cx + 46} ${box.cy - 16}" fill="none" stroke="#e8eef8" stroke-width="22" stroke-linecap="round"/>`;
+    return drawBrickCell(x, y, '#6f7fa6', '#c7d5f0', `
+      ${shackle}
+      <rect x="${box.cx - 74}" y="${box.cy - 26}" width="148" height="118" rx="26" fill="#ffd95a" stroke="${INK}" stroke-width="18"/>
+      <circle cx="${box.cx}" cy="${box.cy + 22}" r="17" fill="${INK}"/>
+      <rect x="${box.cx - 9}" y="${box.cy + 22}" width="18" height="34" rx="8" fill="${INK}"/>
+    `);
+  };
+  const [x13, y13] = xy(13);
+  const [x14, y14] = xy(14);
+  cells.push(lockArt(x13, y13, false));
+  cells.push(lockArt(x14, y14, true));
+
+  // 15 钥匙砖
+  const [x15, y15] = xy(15);
+  {
+    const box = brickBox(x15, y15);
+    cells.push(drawBrickCell(x15, y15, '#f2c14e', '#fff2c0', `
+      <circle cx="${box.cx - 62}" cy="${box.cy}" r="44" fill="#fff6d0" stroke="${INK}" stroke-width="16"/>
+      <rect x="${box.cx - 18}" y="${box.cy - 15}" width="140" height="30" rx="12" fill="#fff6d0" stroke="${INK}" stroke-width="14"/>
+      <rect x="${box.cx + 84}" y="${box.cy + 10}" width="22" height="42" rx="8" fill="#fff6d0" stroke="${INK}" stroke-width="12"/>
+      <rect x="${box.cx + 46}" y="${box.cy + 10}" width="22" height="34" rx="8" fill="#fff6d0" stroke="${INK}" stroke-width="12"/>
+    `));
+  }
+
+  // 16 护盾砖（亮着）/ 17 护盾砖（熄灭）
+  const shieldArt = (x, y, on) => {
+    const box = brickBox(x, y);
+    const dome = on
+      ? `<path d="M ${box.cx - 104} ${box.cy + 62} Q ${box.cx - 104} ${box.cy - 96} ${box.cx} ${box.cy - 96} Q ${box.cx + 104} ${box.cy - 96} ${box.cx + 104} ${box.cy + 62} Z"
+          fill="#9fe8ff" fill-opacity="0.55" stroke="#2b2038" stroke-width="16" stroke-linejoin="round"/>
+        <path d="M ${box.cx - 66} ${box.cy + 24} Q ${box.cx - 58} ${box.cy - 56} ${box.cx - 14} ${box.cy - 66}" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" opacity="0.9"/>`
+      : `<path d="M ${box.cx - 104} ${box.cy + 62} Q ${box.cx - 104} ${box.cy - 96} ${box.cx} ${box.cy - 96} Q ${box.cx + 104} ${box.cy - 96} ${box.cx + 104} ${box.cy + 62} Z"
+          fill="#c9d6e8" fill-opacity="0.32" stroke="#6b7a94" stroke-width="14" stroke-dasharray="26 20" stroke-linejoin="round"/>
+        <path d="M ${box.cx - 40} ${box.cy - 30} L ${box.cx + 24} ${box.cy + 34}" fill="none" stroke="#6b7a94" stroke-width="14" stroke-linecap="round"/>`;
+    return drawBrickCell(x, y, on ? '#6fc4e8' : '#9fb2c8', on ? '#d9f6ff' : '#dde6f0', dome);
+  };
+  const [x16, y16] = xy(16);
+  const [x17, y17] = xy(17);
+  cells.push(shieldArt(x16, y16, true));
+  cells.push(shieldArt(x17, y17, false));
+
+  // 18 开关砖
+  const [x18, y18] = xy(18);
+  {
+    const box = brickBox(x18, y18);
+    cells.push(drawBrickCell(x18, y18, '#ef6a52', '#ffd7a8', `
+      <rect x="${box.cx - 96}" y="${box.cy + 26}" width="192" height="46" rx="18" fill="#7d5a3c" stroke="${INK}" stroke-width="14"/>
+      <path d="M ${box.cx + 52} ${box.cy + 30} L ${box.cx - 26} ${box.cy - 62}" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round"/>
+      <circle cx="${box.cx - 32}" cy="${box.cy - 70}" r="30" fill="#ffe45e" stroke="${INK}" stroke-width="16"/>
+      <path d="M ${box.cx - 92} ${box.cy - 34} L ${box.cx - 48} ${box.cy - 34}" stroke="#ffd7a8" stroke-width="16" stroke-linecap="round"/>
+    `));
+  }
+
+  // 19 再生砖 / 20 正在长回来的虚线影子
+  const regenArt = (x, y, ghost) => {
+    const box = brickBox(x, y);
+    const sprout = `
+      <path d="M ${box.cx} ${box.cy + 66} Q ${box.cx - 8} ${box.cy + 10} ${box.cx + 4} ${box.cy - 44}" fill="none" stroke="#4f9d54" stroke-width="20" stroke-linecap="round"/>
+      <path d="M ${box.cx + 2} ${box.cy - 30} Q ${box.cx - 62} ${box.cy - 44} ${box.cx - 66} ${box.cy + 4} Q ${box.cx - 16} ${box.cy + 2} ${box.cx + 2} ${box.cy - 30} Z" fill="#8ede8a" stroke="${INK}" stroke-width="14" stroke-linejoin="round"/>
+      <path d="M ${box.cx + 4} ${box.cy - 16} Q ${box.cx + 70} ${box.cy - 36} ${box.cx + 74} ${box.cy + 10} Q ${box.cx + 24} ${box.cy + 10} ${box.cx + 4} ${box.cy - 16} Z" fill="#b6efb0" stroke="${INK}" stroke-width="14" stroke-linejoin="round"/>
+    `;
+    if (ghost) {
+      return `<g filter="url(#crayonSoft)">
+        <rect x="${box.left}" y="${box.top}" width="${box.w}" height="${box.h}" rx="42" fill="none" stroke="#7fd0a8" stroke-width="18" stroke-dasharray="34 26"/>
+        ${sprout}
+      </g>`;
+    }
+    return drawBrickCell(x, y, '#8ede8a', '#e6ffe2', sprout);
+  };
+  const [x19, y19] = xy(19);
+  const [x20, y20] = xy(20);
+  cells.push(regenArt(x19, y19, false));
+  cells.push(regenArt(x20, y20, true));
+
+  // 21 弹簧砖 / 22 压扁的弹簧砖
+  const bounceArt = (x, y, flat) => {
+    const box = brickBox(x, y);
+    const coil = flat
+      ? `<path d="M ${box.cx - 96} ${box.cy + 46} L ${box.cx + 96} ${box.cy + 46}" fill="none" stroke="#e8eef8" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx - 76} ${box.cy + 18} L ${box.cx + 76} ${box.cy + 18}" fill="none" stroke="#b9c6da" stroke-width="18" stroke-linecap="round"/>`
+      : `<path d="M ${box.cx - 84} ${box.cy + 56} L ${box.cx - 56} ${box.cy + 12} L ${box.cx - 26} ${box.cy + 48} L ${box.cx + 6} ${box.cy + 12} L ${box.cx + 38} ${box.cy + 48} L ${box.cx + 66} ${box.cy + 14}"
+        fill="none" stroke="#e8eef8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M ${box.cx - 96} ${box.cy + 62} L ${box.cx + 96} ${box.cy + 62}" fill="none" stroke="#b9c6da" stroke-width="18" stroke-linecap="round"/>`;
+    return drawBrickCell(x, y, '#ff8fb1', '#ffe0ee', coil);
+  };
+  const [x21, y21] = xy(21);
+  const [x22, y22] = xy(22);
+  cells.push(bounceArt(x21, y21, false));
+  cells.push(bounceArt(x22, y22, true));
+
+  // 23 传送带砖
+  const [x23, y23] = xy(23);
+  {
+    const box = brickBox(x23, y23);
+    const chevron = (ox) => `
+      <path d="M ${box.cx + ox - 46} ${box.cy - 54} L ${box.cx + ox + 6} ${box.cy} L ${box.cx + ox - 46} ${box.cy + 54}"
+        fill="none" stroke="${CREAM}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>`;
+    cells.push(drawBrickCell(x23, y23, '#4f6f9c', '#b9d6ff', `
+      ${chevron(-78)}${chevron(6)}${chevron(90)}
+    `));
+  }
+
+  // 24 翻转砖 / 25 翻开的翻转砖
+  const flipArt = (x, y, open) => {
+    const box = brickBox(x, y);
+    const arrow = open
+      ? `<path d="M ${box.cx - 78} ${box.cy + 44} Q ${box.cx} ${box.cy - 76} ${box.cx + 78} ${box.cy + 44}" fill="none" stroke="#5f7fa8" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx + 78} ${box.cy + 44} L ${box.cx + 36} ${box.cy + 26}" fill="none" stroke="#5f7fa8" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx + 78} ${box.cy + 44} L ${box.cx + 56} ${box.cy - 2}" fill="none" stroke="#5f7fa8" stroke-width="22" stroke-linecap="round"/>`
+      : `<path d="M ${box.cx - 78} ${box.cy - 40} Q ${box.cx} ${box.cy + 76} ${box.cx + 78} ${box.cy - 40}" fill="none" stroke="#ffd95a" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx + 78} ${box.cy - 40} L ${box.cx + 34} ${box.cy - 20}" fill="none" stroke="#ffd95a" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx + 78} ${box.cy - 40} L ${box.cx + 54} ${box.cy - 84}" fill="none" stroke="#ffd95a" stroke-width="22" stroke-linecap="round"/>`;
+    const body = open
+      ? `<rect x="${box.left}" y="${box.top}" width="${box.w}" height="${box.h}" rx="42" fill="none" stroke="#8fa6c9" stroke-width="20" stroke-dasharray="30 24"/>`
+      : `<rect x="${box.left}" y="${box.top}" width="${box.w}" height="${box.h}" rx="42" fill="#8fb0d8" stroke="${INK}" stroke-width="26"/>`;
+    return `<g filter="url(#crayonSoft)">
+      ${body}
+      ${arrow}
+    </g>`;
+  };
+  const [x24, y24] = xy(24);
+  const [x25, y25] = xy(25);
+  cells.push(flipArt(x24, y24, false));
+  cells.push(flipArt(x25, y25, true));
+
+  // 26 横移砖 / 27 竖移砖
+  const moverArt = (x, y, axis) => {
+    const box = brickBox(x, y);
+    const arrow = axis === 'h'
+      ? `<path d="M ${box.cx - 96} ${box.cy} L ${box.cx + 96} ${box.cy}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx - 96} ${box.cy} L ${box.cx - 54} ${box.cy - 34}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx - 96} ${box.cy} L ${box.cx - 54} ${box.cy + 34}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx + 96} ${box.cy} L ${box.cx + 54} ${box.cy - 34}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx + 96} ${box.cy} L ${box.cx + 54} ${box.cy + 34}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>`
+      : `<path d="M ${box.cx} ${box.cy - 78} L ${box.cx} ${box.cy + 78}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx} ${box.cy - 78} L ${box.cx - 34} ${box.cy - 36}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx} ${box.cy - 78} L ${box.cx + 34} ${box.cy - 36}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx} ${box.cy + 78} L ${box.cx - 34} ${box.cy + 36}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M ${box.cx} ${box.cy + 78} L ${box.cx + 34} ${box.cy + 36}" fill="none" stroke="${CREAM}" stroke-width="22" stroke-linecap="round"/>`;
+    return drawBrickCell(x, y, axis === 'h' ? '#e2a33f' : '#7cc7a6', axis === 'h' ? '#ffe6ab' : '#d8fbec', arrow);
+  };
+  const [x26, y26] = xy(26);
+  const [x27, y27] = xy(27);
+  cells.push(moverArt(x26, y26, 'h'));
+  cells.push(moverArt(x27, y27, 'v'));
+
+  // 28 蓝色传送门, 29 粉色传送门
+  const [x28, y28] = xy(28);
+  const [x29, y29] = xy(29);
+  cells.push(drawPortalCell(x28 + 256, y28 + 256, '#3897f0', '#96dcff', '#e8f9ff'));
+  cells.push(drawPortalCell(x29 + 256, y29 + 256, '#eb5c9e', '#ffadd2', '#fff0f7'));
 
   const svg = svgWrap(W, H, cells.join('\n'));
   await sharp(Buffer.from(svg), { limitInputPixels: false })
     .webp({ quality: 92, alphaQuality: 100 })
     .toFile(path.join(OUT, 'bricks.webp'));
+}
+
+// 机关贴图：磁铁井（1024x1024）与旋转风车挡板（1024x512，挡板要占满画面高度才够粗）
+async function buildMechanics() {
+  // 磁铁井：漩涡 + 马蹄磁铁
+  const cell = 1024;
+  const well = `<g filter="url(#crayonSoft)">
+    <circle cx="${cell * 0.5}" cy="${cell * 0.5}" r="450" fill="#2f4f8f" opacity="0.34"/>
+    <circle cx="${cell * 0.5}" cy="${cell * 0.5}" r="400" fill="none" stroke="#8fd6ff" stroke-width="22" opacity="0.75"/>
+    <circle cx="${cell * 0.5}" cy="${cell * 0.5}" r="320" fill="none" stroke="#8fd6ff" stroke-width="18" stroke-dasharray="52 40" opacity="0.7"/>
+    <path d="M ${cell * 0.5 - 190} ${cell * 0.5 - 40} L ${cell * 0.5 - 190} ${cell * 0.5 + 120} A 190 190 0 0 0 ${cell * 0.5 + 190} ${cell * 0.5 + 120} L ${cell * 0.5 + 190} ${cell * 0.5 - 40}"
+      fill="none" stroke="#ff5c72" stroke-width="86" stroke-linecap="round"/>
+    <path d="M ${cell * 0.5 - 190} ${cell * 0.5 - 40} L ${cell * 0.5 - 190} ${cell * 0.5 + 120} A 190 190 0 0 0 ${cell * 0.5 + 190} ${cell * 0.5 + 120} L ${cell * 0.5 + 190} ${cell * 0.5 - 40}"
+      fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round"/>
+    <rect x="${cell * 0.5 - 232}" y="${cell * 0.5 - 96}" width="84" height="72" rx="16" fill="#ffe45e" stroke="${INK}" stroke-width="20"/>
+    <rect x="${cell * 0.5 + 148}" y="${cell * 0.5 - 96}" width="84" height="72" rx="16" fill="#ffe45e" stroke="${INK}" stroke-width="20"/>
+  </g>`;
+  await sharp(Buffer.from(svgWrap(cell, cell, well)), { limitInputPixels: false })
+    .webp({ quality: 92, alphaQuality: 100 })
+    .toFile(path.join(OUT, 'well.webp'));
+
+  // 旋转风车挡板：横臂几乎占满画布高度，卷起来时也有粗细
+  const sw = 1024;
+  const sh = 512;
+  const spinner = `<g filter="url(#crayon)">
+    <rect x="32" y="${sh * 0.5 - 88}" width="960" height="176" rx="88" fill="#8ad9a8" stroke="${INK}" stroke-width="26"/>
+    <rect x="52" y="${sh * 0.5 - 66}" width="920" height="52" rx="26" fill="#d8fbec" opacity="0.85"/>
+    <circle cx="86" cy="${sh * 0.5}" r="62" fill="#ffe45e" stroke="${INK}" stroke-width="22"/>
+    <circle cx="938" cy="${sh * 0.5}" r="62" fill="#ffe45e" stroke="${INK}" stroke-width="22"/>
+    <circle cx="${sw * 0.5}" cy="${sh * 0.5}" r="92" fill="#ff8fb1" stroke="${INK}" stroke-width="26"/>
+    <circle cx="${sw * 0.5}" cy="${sh * 0.5}" r="32" fill="${CREAM}" stroke="${INK}" stroke-width="16"/>
+  </g>`;
+  await sharp(Buffer.from(svgWrap(sw, sh, spinner)), { limitInputPixels: false })
+    .webp({ quality: 92, alphaQuality: 100 })
+    .toFile(path.join(OUT, 'spinner.webp'));
 }
 
 // 4 张 2560x1920 高清低饱和深色底背景（保证砖块、弹珠、弹板对比度极高）
@@ -600,9 +833,7 @@ async function buildBackgrounds() {
     svgWrap(W, H, `
       <rect width="${W}" height="${H}" fill="url(#bg3)"/>
       <g fill="none" stroke="#85a8f0" stroke-width="6" opacity="0.16" stroke-dasharray="28 24">
-        <circle cx="1280" cy="960" r="460"/>
-        <circle cx="1280" cy="960" r="760"/>
-        <circle cx="1280" cy="960" r="1080"/>
+        <circle cx="1280" cy="960" r="460"/><circle cx="1280" cy="960" r="760"/><circle cx="1280" cy="960" r="1080"/>
       </g>
       <circle cx="620" cy="520" r="240" fill="#52a8ff" opacity="0.1"/>
       <circle cx="1960" cy="1340" r="290" fill="#eb6ba8" opacity="0.1"/>
@@ -665,6 +896,7 @@ async function main() {
     buildItems(),
     buildBosses(),
     buildBricks(),
+    buildMechanics(),
     buildBackgrounds(),
     buildAtlasLandmark(),
   ]);
