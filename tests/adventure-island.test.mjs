@@ -397,7 +397,7 @@ test('开局与检查点复活自带石斧可随时打下空中怪，水果分�
   assert.equal(migrated.player.weapon, 'axe');
 });
 
-test('武器同屏只有一把：连按也扔不出第二把，打中怪物或飞出屏幕后才能扔下一把', () => {
+test('石斧与红火球均可连发：冷却结束后不必等上一发消失，按住会继续扔', () => {
   for (const weapon of ['axe', 'fireball']) {
     const state = newIslandGame({ hero: 'sister', startStage: 0 });
     state.stage.enemies = [];
@@ -407,29 +407,25 @@ test('武器同屏只有一把：连按也扔不出第二把，打中怪物或�
     state.player.weapon = weapon;
     let maxOnScreen = 0;
     let throws = 0;
-    let firstGoneAt = -1;
-    for (let f = 0; f < 240; f++) {
-      tickIsland(state, { attack: f % 2 === 0 });
+    for (let f = 0; f < 60; f++) {
+      tickIsland(state, { attack: true });
       throws += state.events.filter((e) => e.type === 'throw').length;
       maxOnScreen = Math.max(maxOnScreen, state.projectiles.length);
-      if (throws === 1 && firstGoneAt < 0 && state.projectiles.length === 0) firstGoneAt = f;
     }
-    assert.equal(maxOnScreen, 1, `${weapon} 同屏最多一把`);
-    assert.ok(firstGoneAt > 30, `${weapon} 第一把飞出屏幕前不能扔第二把`);
-    assert.ok(throws >= 2, `${weapon} 第一把消失后可以再扔`);
+    assert.ok(throws >= 4, `按住${weapon}应连发多发（实际 ${throws}）`);
+    assert.ok(maxOnScreen >= 2, `${weapon}同屏应能超过一把（实际 ${maxOnScreen}）`);
 
-    // 打中怪物后马上可以扔下一把
-    state.player.attackCooldown = 0;
+    // 冷却结束前不会无间隔狂扔
     state.projectiles = [];
-    state.stage.enemies.push({ id: 'test-snail', type: 'snail', x: state.player.x + 30, y: state.player.y - 12, baseX: state.player.x + 30, baseY: state.player.y - 12, vx: 0, vy: 0, dir: -1, hp: 1, alive: true, timer: 0 });
+    state.player.attackCooldown = 0;
     state.player.prevAttack = false;
     tickIsland(state, { attack: true });
-    for (let f = 0; f < 20 && state.projectiles.length; f++) tickIsland(state, {});
-    assert.equal(state.stage.enemies.at(-1).alive, false);
-    assert.equal(state.projectiles.length, 0);
-    for (let f = 0; f < 16; f++) tickIsland(state, {});
+    assert.equal(state.projectiles.length, 1);
     tickIsland(state, { attack: true });
-    assert.equal(state.projectiles.length, 1, '命中后冷却结束即可再扔');
+    assert.equal(state.projectiles.length, 1, `${weapon}冷却中不能再扔`);
+    const wait = weapon === 'fireball' ? 12 : 14;
+    for (let f = 0; f < wait; f++) tickIsland(state, { attack: true });
+    assert.ok(state.projectiles.length >= 2, `${weapon}冷却结束后按住应再扔出一发`);
   }
 });
 

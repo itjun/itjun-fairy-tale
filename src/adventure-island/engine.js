@@ -431,7 +431,6 @@ export function tickIsland(state, input = {}) {
   const jump = Boolean(input.jump);
   const attack = Boolean(input.attack);
   const jumpPressed = jump && !p.prevJump;
-  const attackPressed = attack && !p.prevAttack;
   p.prevJump = jump;
   p.prevAttack = attack;
 
@@ -481,9 +480,9 @@ export function tickIsland(state, input = {}) {
     p.vy *= 0.72;
   }
 
-  // 投掷自动跟踪武器（石斧 / 红火球）：同屏只有一把，打中、飞出屏幕或飞到尽头后才能扔下一把
-  if (attackPressed && p.weapon && p.attackCooldown === 0 && p.tripTimer === 0 && state.projectiles.length === 0) {
-    const isFire = p.weapon === 'fireball';
+  // 石斧 / 红火球均可连发：冷却结束后不必等上一发消失，按住也会继续扔
+  const isFire = p.weapon === 'fireball';
+  if (attack && p.weapon && p.attackCooldown === 0 && p.tripTimer === 0) {
     const speed = isFire ? 4.2 : 3.55;
     state.projectiles.push({
       id: `pr-${state.frame}-${state.projectiles.length}`,
