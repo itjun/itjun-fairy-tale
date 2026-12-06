@@ -38,7 +38,7 @@ import {
   slopeInk,
   slopeStrip,
 } from '../src/snow-sisters/slopes.js';
-import { bounceSnowballUp, clashShotAgainstHazards, createSnowballFromEnemy, kickSnowball } from '../src/snow-sisters/snowball.js';
+import { bounceSnowballUp, clashShotAgainstHazards, createSnowballFromEnemy, fireSnowShot, kickSnowball } from '../src/snow-sisters/snowball.js';
 import { BOSS_REWARDS, hitBossWithShot, isBossDefeated } from '../src/snow-sisters/bosses.js';
 import { SNOW_EFFECT_IDS, SNOW_PREVIEW_EFFECTS, SNOW_TRACKS } from '../src/snow-sisters/sound.js';
 import { analyzeFloor } from '../scripts/check-snow-floors.mjs';
@@ -111,7 +111,7 @@ test('50 层塔楼、五大主题、Boss、循环坑与隐藏彩蛋齐全', () =
   }
 });
 
-test('关卡体检：每层平台、小怪、隐藏宝物都够得到，没有出不来的坑，斜坡都落到平台上', () => {
+test('关卡体检：每层平台、小怪、隐藏宝物都够得到，没有出不来的坑，斜坡都落到平台上，也没有卡住人的窄缝', () => {
   for (const f of FLOORS) {
     const r = analyzeFloor(f);
     assert.deepEqual(r.unreachable.map(describeNode), [], '第 ' + f.floor + ' 层有够不到的平台');
@@ -128,6 +128,16 @@ test('关卡体检：每层平台、小怪、隐藏宝物都够得到，没有�
     );
     assert.equal(r.badHidden, null, '第 ' + f.floor + ' 层隐藏宝物够不到');
     assert.deepEqual(r.floatingSlopes, [], '第 ' + f.floor + ' 层有悬空斜坡');
+    assert.deepEqual(
+      r.tightPockets.map((p) => p.x1 + '..' + p.x2),
+      [],
+      '第 ' + f.floor + ' 层有地面窄格子',
+    );
+    assert.deepEqual(
+      r.tightGaps.map((g) => 'y' + g.y + ':' + g.gap),
+      [],
+      '第 ' + f.floor + ' 层有同高窄缝',
+    );
   }
 });
 
@@ -610,19 +620,16 @@ test('云朵怪：飘到姐妹头顶往下吐雨滴，雨滴落到台面就消�
   assert.equal(clashShotAgainstHazards(s, shot), true, '雪片应能挡掉雨滴');
 });
 
-test('云朵怪：在它下面的高台起跳、跳到最高点喷雪能打中', () => {
+test('云朵怪：地面发射的雪花会拐上去打中飞着的云', () => {
   const s = hold(newSnowGame({ players: 1, startFloor: 22, skipIntro: true }));
   const c = makeEnemy(s, 'cloud', 128, 56, 1);
   s.enemies = [c];
   const p = s.players[0];
-  put(p, 120, 82);
-  p.y = 40;
-  p.onGround = false;
-  p.vy = -0.4;
+  put(p, 100, 224);
   p.dir = 1;
   tickSnow(s, { p1: { shoot: true } });
-  for (let i = 0; i < 40 && c.snow === 0; i++) tickSnow(s, {});
-  assert.ok(c.snow > 0, '跳起来喷雪应能打中云朵怪');
+  for (let i = 0; i < 90 && c.snow === 0; i++) tickSnow(s, {});
+  assert.ok(c.snow > 0, '雪花应自动追到飞着的云朵怪');
 });
 
 test('分身史莱姆：被雪球撞到分裂成两只小的，小史莱姆 5 发雪片就冻住', () => {
@@ -974,102 +981,83 @@ test('游戏里用到的每个音效 id 都有对应音色', () => {
 });
 
 // ───────────── 原有玩法（雪片、雪球、药水、首领、南瓜头、存档）─────────────
-test('二层台面前方空地时雪片会落到地面并打到下面的怪物', () => {
+test('高台发射的雪花会拐下去打中地面上的怪物', () => {
   const s = hold(newSnowGame({ players: 1, startFloor: 2, skipIntro: true }));
   const upper = getFloor(2).platforms.find((pl) => pl.y === 196 && pl.x2 < 120);
   assert.ok(upper, '第 2 层应有左侧塔台');
-  s.enemies = [];
+  const enemy = makeEnemy(s, 'goblin', 130, 224, -1);
+  enemy.vx = 0;
+  s.enemies = [enemy];
   const p1 = s.players[0];
   put(p1, upper.x2 - 18, upper.y);
   p1.dir = 1;
-
-  let fellToGround = false;
-  for (let i = 0; i < 30; i++) {
-    tickSnow(s, { p1: { shoot: i === 0 } });
-    for (const shot of s.shots) {
-      if (shot.x > upper.x2 && shot.x < 184 && shot.y + 9 >= 220) fellToGround = true;
-    }
-  }
-  assert.equal(fellToGround, true, '雪片应穿过塔台前的空地落到地面');
-
-  s.shots = [];
-  const enemy = makeEnemy(s, 'goblin', 130, 224, -1);
-  s.enemies = [enemy];
-  put(p1, upper.x2 - 18, upper.y);
   p1.cooldown = 0;
-  for (let i = 0; i < 60 && enemy.snow === 0; i++) {
-    tickSnow(s, { p1: { shoot: i % 9 === 0 } });
+  tickSnow(s, { p1: { shoot: true } });
+  let sawDown = false;
+  for (let i = 0; i < 80 && enemy.snow === 0; i++) {
+    const sh = s.shots[0];
+    if (sh && sh.vy > 0.15) sawDown = true;
+    tickSnow(s, {});
   }
-  assert.ok(enemy.snow > 0, '从塔台落下的雪片应打中地面上的怪物');
-
-  s.shots = [];
-  s.enemies = [];
-  s.snowballs = [];
-  put(p1, 100, 224);
-  p1.dir = 1;
-  let leftGround = false;
-  for (let i = 0; i < 24; i++) {
-    tickSnow(s, { p1: { shoot: i === 0 } });
-    for (const shot of s.shots) {
-      if (Math.abs(shot.y + 9 - 224) > 4) leftGround = true;
-    }
-  }
-  assert.equal(leftGround, false, '连续地面上雪片应贴着台面飞');
+  assert.ok(sawDown, '追地面怪时应往下拐');
+  assert.ok(enemy.snow > 0, '高台上的雪花应追到地面小怪');
 });
 
-test('雪片直线或向下自动追怪并打中，不会往上飘去追', () => {
+test('雪花就近追击：离玩家最近的威胁先打，可贴脸幽灵，可追高台', () => {
   const s = hold(newSnowGame({ players: 1, skipIntro: true }));
   s.enemies = [];
   s.boss = null;
   const p1 = s.players[0];
-  put(p1, 48, 224);
+  put(p1, 80, 224);
   p1.dir = 1;
 
-  // 同高前方：直线追踪后必须打中。
-  const ahead = makeEnemy(s, 'goblin', 168, 224, -1);
-  ahead.vx = 0;
-  s.enemies = [ahead];
-  p1.cooldown = 0;
-  tickSnow(s, { p1: { shoot: true } });
-  assert.equal(s.shots.length, 1);
-  for (let i = 0; i < 55 && ahead.snow === 0; i++) tickSnow(s, {});
-  assert.ok(ahead.snow > 0, '同高直线追踪应打中前方小怪');
+  const near = makeEnemy(s, 'goblin', 120, 224, -1);
+  const far = makeEnemy(s, 'goblin', 220, 100, -1);
+  const pump = makeEnemy(s, 'pumpkin', 100, 188, 1);
+  near.vx = 0;
+  far.vx = 0;
+  s.enemies = [far, pump, near];
+  for (let n = 0; n < 3; n++) {
+    p1.cooldown = 0;
+    fireSnowShot(s, p1);
+  }
+  assert.equal(s.shots.length, 3);
+  assert.ok(s.shots.every((sh) => sh.kind === 'flake'));
+  assert.ok(s.shots.every((sh) => sh.lockId === near.id), '所有雪花应先锁离玩家最近的威胁');
+  assert.ok(s.shots.every((sh) => sh.lockId !== pump.id), '有更近小怪时不应优先锁南瓜头');
 
-  // 二层台上打地面偏一侧的怪：落下后要拐过去打中。
+  // 贴脸幽灵必须先打：不能放着身边幽灵去追高台小怪往上飞。
+  s.shots = [];
+  const ghost = makeEnemy(s, 'ghost', 95, 220, 1);
+  const highFar = makeEnemy(s, 'goblin', 200, 80, -1);
+  highFar.vx = 0;
+  s.enemies = [highFar, ghost];
+  put(p1, 80, 224);
+  p1.cooldown = 0;
+  fireSnowShot(s, p1);
+  assert.equal(s.shots[0].lockId, ghost.id, '贴脸幽灵应优先于远处高台怪');
+  for (let i = 0; i < 50 && s.enemies.some((e) => e.id === ghost.id); i++) {
+    tickSnow(s, {});
+  }
+  assert.ok(!s.enemies.some((e) => e.id === ghost.id), '雪花碰到幽灵应打散');
+  assert.ok(s.enemies.some((e) => e.id === highFar.id), '打散幽灵后远处小怪仍在');
+
   s.shots = [];
   s.snowballs = [];
-  const upper = getFloor(1).platforms.find((pl) => pl.y === 188 && pl.x2 < 120);
-  assert.ok(upper);
-  const below = makeEnemy(s, 'goblin', 148, 224, -1);
-  below.vx = 0;
-  s.enemies = [below];
-  put(p1, upper.x2 - 14, upper.y);
-  p1.dir = 1;
+  const high = makeEnemy(s, 'goblin', 150, 116, -1);
+  high.vx = 0;
+  s.enemies = [high];
+  put(p1, 90, 224);
   p1.cooldown = 0;
   tickSnow(s, { p1: { shoot: true } });
-  assert.equal(s.shots.length, 1);
-  for (let i = 0; i < 70 && below.snow === 0; i++) tickSnow(s, {});
-  assert.ok(below.snow > 0, '向下追踪应打中更低处的小怪');
-
-  // 头顶有怪时，下落中的雪片不得把 vy 抬成向上。
-  s.shots = [];
-  s.enemies = [makeEnemy(s, 'goblin', 120, 116, -1)];
-  put(p1, 90, 188);
-  p1.dir = 1;
-  p1.cooldown = 0;
-  tickSnow(s, { p1: { shoot: true } });
-  assert.equal(s.shots.length, 1);
-  const falling = s.shots[0];
-  falling.x = 130;
-  falling.wasRiding = true;
-  falling.vy = 0;
-  for (let i = 0; i < 8; i++) {
-    const beforeY = falling.y;
+  let sawUp = false;
+  for (let i = 0; i < 90 && high.snow === 0; i++) {
+    const sh = s.shots[0];
+    if (sh && sh.vy < -0.15) sawUp = true;
     tickSnow(s, {});
-    if (!s.shots.includes(falling)) break;
-    assert.ok(falling.y >= beforeY - 0.05, '追怪时雪片不得往上飘');
-    assert.ok(falling.vy >= -0.05, '向下追踪时竖直速度不应向上');
   }
+  assert.ok(sawUp, '追高台怪时应往上拐');
+  assert.ok(high.snow > 0, '高台怪应被雪花追到');
 });
 
 test('贴身推动静止雪球会顺着方向滚起来', () => {
@@ -1221,10 +1209,12 @@ test('第12层隐藏跳关红包与Boss战后老虎机3轮依次拍停', () => {
   const s = newSnowGame({ players: 1, startFloor: 12, skipIntro: true });
   const f12 = getFloor(12);
   const p1 = s.players[0];
+  // 先清掉小怪，避免雪花拐去追怪、打不中隐藏点。
+  s.enemies = [];
   put(p1, f12.hidden.x + 22, f12.hidden.y);
   p1.dir = -1;
 
-  // 连射 6 次打出隐藏跳关红包
+  // 连射打出隐藏跳关红包
   for (let i = 0; i < 80 && !s.hiddenRevealed; i++) {
     tickSnow(s, { p1: { shoot: i % 9 === 0 } });
   }
@@ -1299,24 +1289,24 @@ test('五大Boss配置、2P血量平衡、50层尖刺与Time模式倒计时', ()
   assert.equal(tm.phase, 'over');
 });
 
-test('南瓜倒计时：普通 80 秒、限时 45 秒，Boss 层不提示，出现后标记 arrived', () => {
+test('南瓜倒计时：普通 150 秒、限时 75 秒，Boss 层不提示，出现后标记 arrived', () => {
   const normal = newSnowGame({ players: 1, skipIntro: true });
-  assert.equal(pumpkinAppearLimit(normal), 4800);
+  assert.equal(pumpkinAppearLimit(normal), 9000);
   let warn = getPumpkinWarning(normal);
   assert.equal(warn.arrived, false);
-  assert.equal(warn.framesLeft, 4800);
-  normal.stageTimer = 4800 - 90;
+  assert.equal(warn.framesLeft, 9000);
+  normal.stageTimer = 9000 - 90;
   warn = getPumpkinWarning(normal);
   assert.equal(warn.framesLeft, 90);
 
   const timed = newSnowGame({ players: 1, timeMode: true, skipIntro: true });
-  assert.equal(pumpkinAppearLimit(timed), 2700);
-  assert.equal(getPumpkinWarning(timed).framesLeft, 2700);
+  assert.equal(pumpkinAppearLimit(timed), 4500);
+  assert.equal(getPumpkinWarning(timed).framesLeft, 4500);
 
   const boss = newSnowGame({ players: 1, startFloor: 10, skipIntro: true });
   assert.equal(getPumpkinWarning(boss), null);
 
-  normal.stageTimer = 4799;
+  normal.stageTimer = 8999;
   tickSnow(normal, {});
   warn = getPumpkinWarning(normal);
   assert.equal(warn.arrived, true);
@@ -1386,9 +1376,21 @@ test('超时刷出南瓜头与幽灵、2P中途加入以及命用完后继续', 
   assert.equal(s.players[1].active, true);
 
   // 推进超时刷出南瓜头
-  s.stageTimer = 4799;
+  s.stageTimer = 8999;
   tickSnow(s, {});
   assert.ok(s.enemies.some((e) => e.kind === 'pumpkin'), '超时后应出现南瓜头');
+  const pump = s.enemies.find((e) => e.kind === 'pumpkin');
+  // 吐幽灵要稀一点：约 20 秒一只；aiTimer 帧初会 +1，所以 1198→1199 还不吐，1199→1200 才吐。
+  pump.aiTimer = 1198;
+  tickSnow(s, {});
+  assert.equal(s.enemies.filter((e) => e.kind === 'ghost').length, 0, '未满 20 秒不应吐幽灵');
+  pump.aiTimer = 1199;
+  tickSnow(s, {});
+  assert.equal(s.enemies.filter((e) => e.kind === 'ghost').length, 1, '约 20 秒吐第一只幽灵');
+  s.enemies.push(makeEnemy(s, 'ghost', 40, 100, 1));
+  pump.aiTimer = 2399;
+  tickSnow(s, {});
+  assert.ok(s.enemies.filter((e) => e.kind === 'ghost').length <= 2, '场上幽灵最多 2 只');
 
   // 全灭后从本层继续，再给 30 条命，分数和字母留着，可以一直继续
   s.phase = 'over';

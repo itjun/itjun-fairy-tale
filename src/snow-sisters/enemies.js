@@ -112,10 +112,12 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
       const dx = target.x - e.x;
       const dy = target.y - e.y;
       const len = Math.hypot(dx, dy) || 1;
-      const spd = Math.min(0.78, 0.4 + s.pumpkinElapsed * 0.00012);
+      // 追人再慢一档，别一出现就贴脸；也不要越追越快到失控。
+      const spd = Math.min(0.55, 0.32 + s.pumpkinElapsed * 0.00005);
       e.x += (dx / len) * spd;
       e.y += (dy / len) * spd;
-      if (e.aiTimer % 480 === 0 && s.enemies.filter((m) => m.kind === 'ghost').length < 6) {
+      // 大约每 20 秒吐一只，场上最多 2 只，别一直刷幽灵。
+      if (e.aiTimer % 1200 === 0 && s.enemies.filter((m) => m.kind === 'ghost').length < 2) {
         s.enemies.push(makeEnemy(s, 'ghost', e.x, e.y, 1));
       }
     } else if (e.kind === 'sumo') {
@@ -352,9 +354,9 @@ export function updateEnemies(s, floorDef, onPlayerHit) {
   s.hazards = keepHaz;
 }
 
-/** 普通模式约 80 秒，Time 模式约 45 秒（60 帧/秒）。Boss 层不刷南瓜。 */
+/** 普通模式约 150 秒，Time 模式约 75 秒（60 帧/秒）。Boss 层不刷南瓜。 */
 export function pumpkinAppearLimit(s) {
-  return s?.timeMode ? 2700 : 4800;
+  return s?.timeMode ? 4500 : 9000;
 }
 
 /** 给页面倒计时用：Boss 层返回 null；已出现则 arrived；否则给出剩余帧数。 */

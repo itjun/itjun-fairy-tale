@@ -557,7 +557,37 @@ export async function createSnowView(host, onResize) {
       ),
       true,
     );
-    // 雪片弹丸：深蓝描边加白芯，浅色雪地和深色背景上都看得清。
+    // 冰圆月弯刀：冰蓝月牙，深描边加白芯，飞的时候会跟着方向转。
+    material(
+      'shotCrescent',
+      own(
+        makeCanvasTex(48, 48, (g) => {
+          g.translate(24, 24);
+          g.lineJoin = 'round';
+          g.lineCap = 'round';
+          const drawMoon = (fill, stroke, width) => {
+            g.beginPath();
+            g.arc(2, 0, 17, -2.35, 2.35, false);
+            g.arc(9, 0, 11.5, 2.15, -2.15, true);
+            g.closePath();
+            g.fillStyle = fill;
+            g.strokeStyle = stroke;
+            g.lineWidth = width;
+            g.fill();
+            g.stroke();
+          };
+          drawMoon('#d8f4ff', '#152038', 4.2);
+          drawMoon('#9adfff', '#7fd6ff', 2.2);
+          g.beginPath();
+          g.arc(0, -2, 6, -1.2, 0.6, false);
+          g.strokeStyle = '#ffffff';
+          g.lineWidth = 2.4;
+          g.stroke();
+        }),
+      ),
+      true,
+    );
+    // 旧雪片贴图留着给背景飘雪用。
     material(
       'shotFlake',
       own(
@@ -1101,10 +1131,11 @@ export async function createSnowView(host, onResize) {
       draw(key, ball.x, ball.y - 9, size, size, rot);
     }
 
-    // 雪片弹丸
+    // 雪花弹丸：跟着飞的方向轻微转动
     for (const shot of s.shots) {
       const sz = shot.r > 5 ? 17 : 14;
-      draw('shotFlake', shot.x, shot.y, sz, sz, s.frame * 0.25);
+      const rot = Math.atan2(shot.vy, shot.vx || shot.dir || 1) + s.frame * 0.2;
+      draw('shotFlake', shot.x, shot.y, sz, sz, rot);
     }
 
     // 近景雪花先画。盖在脸上会让姐妹看起来一闪一闪。

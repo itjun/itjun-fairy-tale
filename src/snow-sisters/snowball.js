@@ -1,6 +1,6 @@
 // 雪片投射、结冰/融化、雪球推顶踢、双色连锁、卷入同行与一球全灭清屏奖励。
 
-import { WALL_LEFT, WALL_RIGHT, findSupport, resolveWallX, slopeAt, surfacesAt } from './floors.js';
+import { WALL_LEFT, WALL_RIGHT, findSupport, resolveWallX, slopeAt } from './floors.js';
 import { CONVEYOR_SPEED, carryByPlatform, lavaAt, touchPlatform, windAt } from './gimmicks.js';
 import {
   CHAIN_SCORES,
@@ -15,21 +15,33 @@ export function fireSnowShot(s, p) {
   if (p.cooldown > 0 || p.state !== 'alive') return false;
   const activeCount = s.shots.filter((sh) => sh.owner === p.id).length;
   if (activeCount >= 4) return false;
-  const speed = p.potions.range ? 4.0 : 3.1;
-  const life = p.potions.range ? 28 : 16;
+  const speed = p.potions.range ? 3.8 : 3.2;
+  const life = p.potions.range ? 110 : 90;
   const power = p.potions.power ? 3 : 1;
-  s.shots.push({
+  // 雪花就近追击：先朝离玩家最近的威胁飞（含贴脸幽灵）；南瓜头优先级更低。
+  const shot = {
     id: ++s.serial,
     owner: p.id,
     x: p.x + p.dir * 8,
     y: p.y - 9,
     vx: p.dir * speed,
-    vy: -0.35,
+    vy: 0,
+    dir: p.dir,
     life,
-    wasRiding: !!p.onGround,
+    age: 0,
     power,
     r: p.potions.power ? 6 : 4.5,
-  });
+    lockId: null,
+    lockBoss: null,
+    kind: 'flake',
+  };
+  s.shots.push(shot);
+  const target = assignNearestTarget(s, shot);
+  if (target) {
+    const ang = Math.atan2(target.dy, target.dx || p.dir);
+    shot.vx = Math.cos(ang) * speed;
+    shot.vy = Math.sin(ang) * speed;
+  }
   p.cooldown = 8;
   p.throwPose = 8;
   s.sounds.push('shot');
@@ -133,94 +145,85 @@ function triggerSweepRain(s) {
   s.sounds.push('oneUp');
 }
 
-const SHOT_FOOT = 9;
-
-function surfaceUnderShot(floorDef, x, footY) {
-  let best = null;
-  for (const y of surfacesAt(floorDef, x)) {
-    if (Math.abs(footY - y) > 8) continue;
-    if (best == null || Math.abs(footY - y) < Math.abs(footY - best)) best = y;
-  }
-  return best;
+function isChaseTarget(e) {
+  if (!e) return false;
+  // 旋风状态打不进；其余会碰人的都算威胁，含贴脸幽灵。
+  if (e.kind === 'tornado' && e.spinTimer > 0) return false;
+  if (e.kind === 'sumo') return false;
+  return true;
 }
 
-function surfaceCrossed(floorDef, x, prevFoot, nextFoot) {
-  if (nextFoot < prevFoot) return null;
-  let best = null;
-  for (const y of surfacesAt(floorDef, x)) {
-    if (prevFoot <= y + 1 && nextFoot >= y - 0.5 && (best == null || y < best)) best = y;
-  }
-  return best;
+function aimPoint(shot, x, y) {
+  return { x, y, dx: x - shot.x, dy: y - shot.y };
 }
 
-function shotTargetPoint(s, shot) {
-  const dir = Math.sign(shot.vx) || (shot.dir || 1);
-  let best = null;
-  let bestScore = Infinity;
+/** 就近威胁：只看离玩家多近，贴脸的先打死（幽灵、小怪、飞怪都算）。 */
+function assignNearestTarget(s, shot) {
+  const owner = s.players.find((p) => p.id === shot.owner);
+  const px = owner?.x ?? shot.x;
+  const py = owner?.y ?? shot.y;
 
-  const consider = (x, y) => {
-    const dx = x - shot.x;
-    const dy = y - shot.y;
-    // 只追前方附近，且不能往上飘（违反重力）。
-    if (dx * dir < -10) return;
-    if (dy < -8) return;
-    const sameLine = Math.abs(dy) <= 18;
-    const below = dy > 2;
-    if (!sameLine && !below) return;
-    // 同高优先；越近越好。身后、斜上方不算。
-    const score = Math.hypot(Math.max(0, dx * dir), Math.max(0, dy)) + (sameLine ? 0 : 12);
-    if (score < bestScore) {
-      bestScore = score;
-      best = { x, y, dx, dy, sameLine, below };
-    }
-  };
+  let best = null;
+  let bestDist = Infinity;
+  let bestKind = null;
+  let bestKey = null;
 
   for (const e of s.enemies) {
-    if (e.kind === 'ghost') continue;
-    consider(e.x, e.y - 8);
+    if (!isChaseTarget(e)) continue;
+    const dist = Math.hypot(e.x - px, e.y - py);
+    // 南瓜头威胁低一档：能弹走，但不如贴脸幽灵／小怪紧急。
+    const score = dist + (e.kind === 'pumpkin' ? 40 : 0);
+    if (score >= bestDist) continue;
+    bestDist = score;
+    best = aimPoint(shot, e.x, e.y - 8);
+    bestKind = 'enemy';
+    bestKey = e.id;
   }
+
   if (s.boss) {
     for (const u of s.boss.units) {
       if (u.hp <= 0) continue;
-      consider(u.x, u.y - 10);
+      const key = u.part ?? u.id;
+      const dist = Math.hypot(u.x - px, u.y - py) + 8;
+      if (dist >= bestDist) continue;
+      bestDist = dist;
+      best = aimPoint(shot, u.x, u.y - 10);
+      bestKind = 'boss';
+      bestKey = key;
     }
+  }
+
+  if (!best) {
+    shot.lockId = null;
+    shot.lockBoss = null;
+    return null;
+  }
+  if (bestKind === 'enemy') {
+    shot.lockId = bestKey;
+    shot.lockBoss = null;
+  } else {
+    shot.lockBoss = bestKey;
+    shot.lockId = null;
   }
   return best;
 }
 
-function clampShotSpeed(shot, dir, minSpeed, maxSpeed) {
-  if (shot.vx * dir <= 0) shot.vx = dir * minSpeed;
-  const speed = Math.abs(shot.vx);
-  if (speed < minSpeed) shot.vx = dir * minSpeed;
-  else if (speed > maxSpeed) shot.vx = Math.sign(shot.vx) * maxSpeed;
-}
-
-function steerShotTowardTarget(shot, target, { falling = false } = {}) {
+function steerToward(shot, target) {
   if (!target) return;
-  const dir = Math.sign(shot.vx) || 1;
-
-  // 朝目标 X 主动纠偏，远一点也要能拐过去打中。
-  const xPull = Math.max(-1.4, Math.min(1.4, target.dx * (falling || target.below ? 0.12 : 0.09)));
-  shot.vx += xPull;
-  clampShotSpeed(shot, dir, falling || target.below ? 1.8 : 2.4, 4.8);
-
-  if (target.below && falling) {
-    // 向下追踪：加快下落，绝不往上。
-    shot.vy = Math.max(shot.vy, Math.min(5.8, 1.1 + target.dy * 0.06));
-  }
+  // 直接朝目标飞，转弯够快，贴脸来得及拐过去。
+  const speed = Math.max(3.0, Math.min(5.0, Math.hypot(shot.vx, shot.vy) + 0.1));
+  const old = Math.atan2(shot.vy, shot.vx || shot.dir || 1);
+  const to = Math.atan2(target.dy, target.dx || shot.dir || 1);
+  let turn = to - old;
+  while (turn > Math.PI) turn -= Math.PI * 2;
+  while (turn < -Math.PI) turn += Math.PI * 2;
+  turn = Math.max(-0.55, Math.min(0.55, turn));
+  const angle = old + turn;
+  shot.vx = Math.cos(angle) * speed;
+  shot.vy = Math.sin(angle) * speed;
 }
 
-function shouldDropForBelowTarget(floorDef, shot, target, supportY, prevFoot) {
-  if (!target?.below || supportY == null) return false;
-  const dir = Math.sign(shot.vx) || 1;
-  // 已经飞到怪头顶附近，或前方一小段没有同高台面，就提前落下追。
-  if (Math.abs(target.dx) <= 22) return true;
-  const aheadX = shot.x + dir * 10;
-  const aheadSupport = surfaceUnderShot(floorDef, aheadX, prevFoot);
-  return aheadSupport == null || aheadSupport > supportY + 6;
-}
-
-/** 雪片可抵消的怪物弹丸 / 残火（地面残火也能浇灭）。 */
+/** 雪花可抵消的怪物弹丸 / 残火（地面残火也能浇灭）。 */
 export const CLASHABLE_HAZARDS = new Set(['flame', 'shuriken', 'fireBomb', 'orb', 'trapBubble', 'firePatch', 'blast', 'jet', 'rain']);
 
 export function clashShotAgainstHazards(s, shot) {
@@ -232,7 +235,6 @@ export function clashShotAgainstHazards(s, shot) {
       s.hazards.splice(i, 1);
       s.sounds.push('freeze');
       if (h.kind === 'jet') {
-        // 雪片浇灭整根火柱：这一轮喷火到此为止。
         s.hazards = s.hazards.filter((other) => other.jetId !== h.jetId);
         spawnPopup(s, h.x, h.y - 12, '浇灭!', '#9ad8ff');
       } else {
@@ -244,7 +246,7 @@ export function clashShotAgainstHazards(s, shot) {
   return false;
 }
 
-/** 怪物弹丸挪过来后，再和还在飞的雪片对消一次。 */
+/** 怪物弹丸挪过来后，再和还在飞的雪花对消一次。 */
 export function clashRemainingShotsWithHazards(s) {
   if (!s.shots.length || !s.hazards.length) return;
   const keep = [];
@@ -257,55 +259,16 @@ export function clashRemainingShotsWithHazards(s) {
 export function updateShots(s, floorDef, onHitBoss) {
   const keep = [];
   for (const shot of s.shots) {
-    const prevFoot = shot.y + SHOT_FOOT;
-    const dir = Math.sign(shot.vx) || 1;
-    shot.dir = dir;
-    const target = shotTargetPoint(s, shot);
-    if (target) steerShotTowardTarget(shot, target, { falling: !shot.wasRiding || shot.vy > 0 });
-
+    shot.age = (shot.age || 0) + 1;
+    // 每帧重新选离玩家最近的可冻怪，贴脸的优先打掉。
+    const target = assignNearestTarget(s, shot);
+    steerToward(shot, target);
+    shot.dir = Math.sign(shot.vx) || shot.dir || 1;
     shot.x += shot.vx;
-    if (shot.x < WALL_LEFT || shot.x > WALL_RIGHT) continue;
-
-    // 站在台上发射：贴着台面飞；前方空了或要追下方的怪时再落下。跳起来发射仍走原来的短弧。
-    let spendsLife = true;
-    const supportY = surfaceUnderShot(floorDef, shot.x, prevFoot);
-    const dropForTarget = shouldDropForBelowTarget(floorDef, shot, target, supportY, prevFoot);
-    if (supportY != null && !dropForTarget) {
-      shot.y = supportY - SHOT_FOOT;
-      shot.vy = 0;
-      shot.airTime = 0;
-      shot.wasRiding = true;
-      if (target?.sameLine) spendsLife = false;
-    } else if (shot.wasRiding || dropForTarget) {
-      shot.wasRiding = true;
-      shot.vy = Math.min(5.8, Math.max(0.35, shot.vy) + 0.85);
-      if (target?.below) steerShotTowardTarget(shot, target, { falling: true });
-      shot.y += shot.vy;
-      const landed = surfaceCrossed(floorDef, shot.x, prevFoot, shot.y + SHOT_FOOT);
-      if (landed != null) {
-        shot.y = landed - SHOT_FOOT;
-        shot.vy = 0;
-        shot.airTime = 0;
-        if (target?.sameLine || target?.below) spendsLife = false;
-      } else {
-        shot.airTime = (shot.airTime || 0) + 1;
-        spendsLife = false;
-      }
-    } else {
-      // 空中发射：可向下追怪，但不能把轨迹抬高去追头顶的怪。
-      if (target?.below) {
-        steerShotTowardTarget(shot, target, { falling: true });
-      } else if (target?.sameLine && shot.vy < 0) {
-        shot.vy = Math.min(shot.vy, -0.05);
-      }
-      shot.y += shot.vy;
-      shot.vy += 0.065;
-      if (shot.vy < 0 && target && target.dy < -4) shot.vy = Math.min(0, shot.vy + 0.12);
-      if (target) spendsLife = false;
-    }
-    if (shot.y > 236 || shot.airTime > 70) continue;
-    shot.chaseTime = (shot.chaseTime || 0) + 1;
-    if (shot.chaseTime > 110) continue;
+    shot.y += shot.vy;
+    if (shot.x < WALL_LEFT - 8 || shot.x > WALL_RIGHT + 8) continue;
+    if (shot.y < 8 || shot.y > 236) continue;
+    if (shot.age > shot.life) continue;
 
     // 检查 FC 隐藏连续射击彩蛋点
     if (floorDef.hidden && !s.hiddenRevealed) {
@@ -320,15 +283,22 @@ export function updateShots(s, floorDef, onHitBoss) {
       }
     }
 
-    // 雪片先挡掉怪物的火焰、手里剑等弹丸，再去打怪。
     if (clashShotAgainstHazards(s, shot)) continue;
 
     let consumed = false;
     for (let i = s.enemies.length - 1; i >= 0; i--) {
       const e = s.enemies[i];
-      if (e.kind === 'ghost') continue;
       if (Math.abs(shot.x - e.x) < 11 + shot.r && Math.abs(shot.y - (e.y - 8)) < 11 + shot.r) {
         if (e.kind === 'tornado' && e.spinTimer > 0) {
+          consumed = true;
+          break;
+        }
+        // 贴脸幽灵：雪花碰到就打散，不然会一直追人不放。
+        if (e.kind === 'ghost') {
+          addScore(s, shot.owner, 100);
+          s.enemies.splice(i, 1);
+          s.sounds.push('freeze');
+          spawnPopup(s, e.x, e.y - 14, '打散!', '#d8b4ff');
           consumed = true;
           break;
         }
@@ -382,8 +352,7 @@ export function updateShots(s, floorDef, onHitBoss) {
       consumed = onHitBoss(shot);
     }
 
-    if (spendsLife) shot.life--;
-    if (!consumed && shot.life > 0) keep.push(shot);
+    if (!consumed) keep.push(shot);
   }
   s.shots = keep;
 }

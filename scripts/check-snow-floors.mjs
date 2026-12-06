@@ -53,7 +53,17 @@ export function canGo(a, b) {
   const maxRise = a.kind === 'bounce' ? 96 : 44;
   if (rise > maxRise) return false;
   const reach = jumpReach(rise, a.kind === 'bounce' ? BOUNCE_V : JUMP_V);
-  return reach >= 0 && gapOf(a, b) <= reach;
+  if (reach < 0) return false;
+  // 雪人兄弟不能下跳穿台：往下只能从平台两端掉进空当，再落到下层。
+  // findSupport 左右各多认 5px，角色中心又被墙夹在 15～241，所以 x1≤20 且 x2≥236 的台等于封死两端。
+  if (rise < 0) {
+    const leaveLeft = a.x1 > 20;
+    const leaveRight = a.x2 < 236;
+    const dropLeft = leaveLeft && b.x2 >= a.x1 - reach && b.x1 <= a.x1 + 4;
+    const dropRight = leaveRight && b.x1 <= a.x2 + reach && b.x2 >= a.x2 - 4;
+    return dropLeft || dropRight;
+  }
+  return gapOf(a, b) <= reach;
 }
 
 export function analyzeFloor(f) {
@@ -101,7 +111,30 @@ export function analyzeFloor(f) {
     const down = sl.y2 >= sl.y1 ? { x: sl.x2, y: sl.y2 } : { x: sl.x1, y: sl.y1 };
     return !f.platforms.some((p) => Math.abs(p.y - down.y) <= 1 && down.x >= p.x1 - 2 && down.x <= p.x2 + 2);
   });
-  return { nodes, reached, unreachable, traps, badSpawns, badClouds, badHidden, floatingSlopes };
+  // 墙若落到接近地面，会把地面隔成小格子；格子太窄时人/雪球过不去。
+  const seals = (f.walls || []).filter((w) => w.y2 >= 218).sort((a, b) => a.x1 - b.x1);
+  const pocketEdges = [8, ...seals.flatMap((w) => [w.x1, w.x2]), 248];
+  const tightPockets = [];
+  for (let i = 0; i + 1 < pocketEdges.length; i += 2) {
+    const width = pocketEdges[i + 1] - pocketEdges[i];
+    if (width > 0 && width < 48) tightPockets.push({ x1: pocketEdges[i], x2: pocketEdges[i + 1], width });
+  }
+  // 同高台面之间的缝：要么接上（缝≤4），要么宽到能掉下去/跳上去（≥24）。
+  const byY = new Map();
+  for (const p of f.platforms) {
+    const y = Math.round(p.y);
+    if (!byY.has(y)) byY.set(y, []);
+    byY.get(y).push(p);
+  }
+  const tightGaps = [];
+  for (const [y, list] of byY) {
+    list.sort((a, b) => a.x1 - b.x1);
+    for (let i = 0; i + 1 < list.length; i++) {
+      const gap = list[i + 1].x1 - list[i].x2;
+      if (gap > 4 && gap < 24) tightGaps.push({ y, gap, left: list[i], right: list[i + 1] });
+    }
+  }
+  return { nodes, reached, unreachable, traps, badSpawns, badClouds, badHidden, floatingSlopes, tightPockets, tightGaps };
 }
 
 const describe = (n) => `${n.kind}[${Math.round(n.x1)}..${Math.round(n.x2)} @${Math.round(n.y)}]`;
@@ -117,12 +150,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (r.badClouds.length) lines.push(`  云朵怪够不到: ${r.badClouds.map((s) => `${s.kind}@${s.x},${s.y}`).join(' ')}`);
     if (r.badHidden) lines.push(`  隐藏宝物够不到: ${r.badHidden.kind}@${r.badHidden.x},${r.badHidden.y}`);
     if (r.floatingSlopes.length) lines.push(`  斜坡悬空: ${r.floatingSlopes.map((sl) => `(${sl.x1},${sl.y1})→(${sl.x2},${sl.y2})`).join(' ')}`);
+    if (r.tightPockets.length) lines.push(`  地面窄格子: ${r.tightPockets.map((p) => `${p.x1}..${p.x2}(${p.width})`).join(' ')}`);
+    if (r.tightGaps.length) lines.push(`  同高窄缝: ${r.tightGaps.map((g) => `y${g.y}缝${g.gap}`).join(' ')}`);
     if (lines.length) {
       problems++;
       console.log(`第 ${f.floor} 层「${f.name}」\n${lines.join('\n')}`);
     }
   }
-  if (!problems) console.log('可达性：50 层全部平台、小怪与隐藏宝物都够得到，没有出不来的坑，斜坡都落到平台上。');
+  if (!problems) console.log('可达性：50 层全部平台、小怪与隐藏宝物都够得到，没有出不来的坑，斜坡都落到平台上，也没有把人卡住的窄缝。');
 
   const sigs = new Map();
   let dup = 0;
