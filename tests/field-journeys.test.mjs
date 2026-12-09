@@ -52,12 +52,11 @@ function throughMouth(w,r,from,mouth,tiles) {
     {minX:r.left,maxX:r.right,minY:r.fallY,isFiniteLife:true},r.traversal);
   return p.ground?.id===mouth.targetId;
 }
-function reachable(w,r,state,start,goal,elapsed) {
+function explore(w,r,state,start,elapsed) {
   const tiles=r.platformIds.map(id=>w.platforms[id]).filter(p=>p.isEnabled!==false);
   const todo=[start],seen=new Set(todo);
   while(todo.length) {
     const from=todo.shift();
-    if(from===goal)return true;
     const layer=tiles.filter(t=>t.caveId===from.caveId);
     const enqueue=target=>{if(!seen.has(target)){seen.add(target);todo.push(target);}};
     for(const wall of r.traversal?.walls||[]) {
@@ -77,7 +76,10 @@ function reachable(w,r,state,start,goal,elapsed) {
       })) {seen.add(to);todo.push(to);}
     }
   }
-  return false;
+  return seen;
+}
+function reachable(w,r,state,start,goal,elapsed) {
+  return explore(w,r,state,start,elapsed).has(goal);
 }
 test('海蚀洞随潮封口，退潮取芯，涨潮筏能载人到高台',()=>{
   const w=createRoomWorld(42,'beach-tide-lights'),s=newRoomState(w);
@@ -188,6 +190,30 @@ for(const theme of journeyStages) test((theme.title || theme.chapterName+'分层
       assert.equal(store.save(fixture.run).levelId,theme.id);
     }
   } finally {store.close();}
+});
+
+test('分层野外关：能走到的固定台都能跳回起点，饼干烤坊柜台也不例外', () => {
+  for (const theme of fieldThemes) {
+    const stage = PLAYABLE_WORLDS.find(s => s.baseId === theme.id);
+    const w = createRoomWorld(42, stage.id), s = newRoomState(w);
+    syncField(w, s, 2);
+    for (const r of w.rooms.filter(room => room.kind !== 'boss')) {
+      const start = w.platforms[r.startId];
+      const fromStart = explore(w, r, s, start, 2);
+      const fixed = [...fromStart].filter(p => !p.isMoving);
+      for (const p of fixed) {
+        if (p === start) continue;
+        assert.ok(explore(w, r, s, p, 2).has(start), `${stage.id} ${r.name} 平台 ${p.id} @${p.x.toFixed(0)},${p.y.toFixed(1)} 回不到起点`);
+      }
+    }
+  }
+  const bakery = createRoomWorld(42, 'sweet-banquet-terraces');
+  const room = bakery.rooms.find(r => r.name === '饼干烤坊');
+  const state = newRoomState(bakery);
+  syncField(bakery, state, 2);
+  const counter = bakery.platforms[room.stops.find(stop => stop.key === 'serve').platformId];
+  const heat = bakery.platforms[room.stops.find(stop => stop.key === 'heat').platformId];
+  assert.ok(reachable(bakery, room, state, counter, heat, 2), '柜台掉落后要能回到烤炉');
 });
 
 test('暗河水纹地面与洞内各层留出跳台间隙', () => {

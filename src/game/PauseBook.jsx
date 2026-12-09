@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
-import { GearSix, House, ListBullets, MapTrifold, Play, Sword } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, ArrowLeft, GearSix, House, ListBullets, MapTrifold, Play, Sword } from '@phosphor-icons/react';
 import { navigate } from '../input/gamepad.js';
 import { trapFocus } from './AdventurePanels.jsx';
 import { formatPlaytime } from '../playtime.js';
 import './pause-book.css';
 
-export function PauseBook({ game, focusOnOpen, hasAdventure, error, onResume, onWorlds, onGarden, onTool }) {
+export function PauseBook({ game, focusOnOpen, hasAdventure, error, onResume, onWorlds, onAtlas, onGarden, onRestart, onTool }) {
   const book = useRef(null);
   const photo = useRef(null);
 
@@ -51,6 +51,8 @@ export function PauseBook({ game, focusOnOpen, hasAdventure, error, onResume, on
       <h1 id="pause-title">暂停</h1>
       <div className="pause-actions">
         <button data-pause-action="worlds" data-switch-world onClick={onWorlds}><MapTrifold />换世界</button>
+        <button data-pause-action="restart" onClick={onRestart}><ArrowCounterClockwise />重新开始</button>
+        {onAtlas && <button data-pause-action="atlas" onClick={onAtlas}><ArrowLeft />回世界地图</button>}
         <button data-pause-action="garden" onClick={onGarden}><House />回花园</button>
         {hasAdventure && <button data-pause-action="weapon-bindings" onClick={() => onTool('weapon-bindings')}><Sword />武器搭配</button>}
         {hasAdventure && <button data-pause-action="overview" onClick={() => onTool('overview')}><ListBullets />本领一览</button>}

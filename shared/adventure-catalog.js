@@ -1,5 +1,5 @@
-// 服务端和游戏共用怪物奖励定义。地图第 12 版：在第 11 版三段路线与逐波战区的基础上，加入女儿画的几何小怪，旧版进行中的冒险会被清除。
-export const ADVENTURE_GENERATION_VERSION = 12;
+// 服务端和游戏共用怪物奖励定义。地图第 13 版：分层断岸补上回程台阶，掉到柜台等低岛也能跳回主路；进行中的第 12 版及更早冒险会被清除。
+export const ADVENTURE_GENERATION_VERSION = 13;
 export const MONSTERS = Object.freeze({
   plane:{name:'纸飞机怪',points:25,family:'flight',behavior:'swoop',image:'monster-plane'},
   balloon:{name:'气球团',points:25,family:'flight',behavior:'balloon',image:'monster-balloon'},

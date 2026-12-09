@@ -234,6 +234,24 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
       changeStatus(tool);
     }
   }
+  // 暂停和死亡共用：从第一个世界重来，角色与出发搭配留下。
+  function restartAdventure() {
+    const game = engine.current;
+    if (!game) return false;
+    restartBuild.current = structuredClone(game.adventure?.starter || recommendedStarter(game.survival.character));
+    restartDifficulty.current = game.adventure?.difficulty || null;
+    setCharacter(game.survival.character);
+    if (run.current) {
+      const record = snapshotRun(game.snapshot(), 'paused');
+      if (record) queueRun({ ...record, status: 'ended', revision: record.revision + 1 });
+    }
+    restart(ADVENTURE_WORLDS[0]);
+    return true;
+  }
+  function returnToAtlas() {
+    if (!savePausedAdventure() || !onBackToWorlds) return;
+    onBackToWorlds(level.themeId);
+  }
   function chooseWorld({ level: target, saved: next }, resume = true) {
     if (!['worlds', 'ready'].includes(statusRef.current)) return true;
     if (next && run.current?.id === next.run.id) { start(); return true; }
@@ -348,17 +366,11 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     {isPickingWorld && <WorldPicker levelIndex={levelIndex} isSwitching={status === 'worlds'} freshOnly={entry === 'new' && status === 'ready'} onChoose={chooseWorld} onLaunchGame={landmark => onLaunchGame ? onLaunchGame(landmark) : false} onBack={backFromWorldPicker} />}
     {status === 'camp' && <CharacterCamp character={character} build={starterBuild} locked={locked} isSound={isSound} onBuild={build=>setStarterBuilds(previous=>({...previous,[character]:build}))} onSelect={id => { setCharacter(id); engine.current.selectCharacter(id); }} onBack={() => { enterCamp.current = false; if (!pickerOrigin.current && picked && onBackToWorlds) onBackToWorlds(level.themeId); else changeStatus(pickerOrigin.current ? 'worlds' : 'ready'); }} onStart={()=>{if(engine.current.configureStarter(starterBuild,getPlaySettings().difficulty,locked))start();}}/>}
     {status==='life-loot'&&stats.pendingLifeLoot!==null&&<LifeLootPanel key={stats.pendingLifeLoot} enemyId={stats.pendingLifeLoot} adventure={stats.adventure} survival={stats.survival} onChoose={chooseLifeLoot} onLeave={leaveLifeLoot} onExit={exit}/>}
-    {['fallen','ended'].includes(status) && stats.survival && <DeathPanel survival={stats.survival} heldKeys={engine.current?.heldKeys || []} onContinue={()=>{if(!engine.current.revive())return false;start();return true;}} onRestart={()=>{
-      const game=engine.current;
-      restartBuild.current=structuredClone(game.adventure?.starter || recommendedStarter(game.survival.character));
-      restartDifficulty.current=game.adventure?.difficulty || null;
-      setCharacter(game.survival.character);
-      if(run.current){const record=snapshotRun(game.snapshot(),'paused');if(record)queueRun({...record,status:'ended',revision:record.revision+1});}
-      restart(ADVENTURE_WORLDS[0]);return true;
-    }}/>}
+    {['fallen','ended'].includes(status) && stats.survival && <DeathPanel survival={stats.survival} heldKeys={engine.current?.heldKeys || []} onContinue={()=>{if(!engine.current.revive())return false;start();return true;}} onRestart={restartAdventure}/>}
     {isPauseBook && <PauseBook game={engine.current} focusOnOpen={pauseFocus}
       hasAdventure={!!stats.adventure} error={pauseSaveError} onResume={start} onWorlds={openWorldPicker}
-      onGarden={() => { if (savePausedAdventure()) onExit(); }} onTool={openPauseTool} />}
+      onAtlas={onBackToWorlds ? returnToAtlas : undefined}
+      onGarden={() => { if (savePausedAdventure()) onExit(); }} onRestart={restartAdventure} onTool={openPauseTool} />}
     {status === 'overview' && stats.adventure && <RunOverview stats={stats} onBack={closeOverview} backLabel={overviewFrom.current === 'playing' ? '继续玩' : '返回暂停'} />}
     {status === 'weapon-bindings' && stats.adventure && <WeaponBindingsPage adventure={stats.adventure} isGamepad={isGamepad} onBind={equipWeapon} onBack={() => returnToPause('weapon-bindings')} />}
     {status === 'options' && <OptionsPage category={optionsCategory} onCategory={setOptionsCategory} onBack={() => returnToPause('options')} backLabel="返回暂停" isSound={isSound} onSound={toggleSound} runDifficulty={stats.adventure?.difficulty || 'normal'} />}

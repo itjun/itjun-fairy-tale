@@ -28,6 +28,14 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
           const u=j/steps;
           samples.push({x:px+(x-px)*u,y:py+(y-py)*u,width:Math.max(4.2,Math.abs(x-px)/steps-1.35)});
         }
+      } else if (i && stage.baseId) {
+        // 分层断岸也铺回程台阶，掉到柜台/低岛后还能跳回主路。
+        const [px,py]=nodes[i-1];
+        const steps=Math.max(2,Math.ceil(Math.abs(x-px)/9),Math.ceil(Math.abs(y-py)/2.5));
+        for (let j=1;j<steps;j++) {
+          const u=j/steps;
+          samples.push({x:px+(x-px)*u,y:py+(y-py)*u,width:Math.max(4.4,Math.abs(x-px)/steps-1.1)});
+        }
       }
       samples.push({x,y,width,isAnchor:true,split});
     }
