@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { openStore } from '../server/store.mjs';
 import {
-  PINBALL_PLAYTIME_KEY, bankSession, formatPlaytime, frameSeconds, pinballPlaytime, readLedger, recordSession,
+  bankSession, formatPlaytime, frameSeconds, readLedger, recordSession, totalPlaytime,
 } from '../src/playtime.js';
+
+const TEST_KEY = 'garden-test-playtime-v1';
 
 function memoryStorage() {
   const map = new Map();
@@ -21,36 +23,36 @@ test('时长文案：不满一小时写分秒，满一小时写小时', () => {
 
 test('重复保存本局只改写本局秒数，不会加倍', () => {
   const storage = memoryStorage();
-  recordSession(PINBALL_PLAYTIME_KEY, 30, storage);
-  recordSession(PINBALL_PLAYTIME_KEY, 30, storage);
-  recordSession(PINBALL_PLAYTIME_KEY, 45, storage);
-  assert.deepEqual(readLedger(PINBALL_PLAYTIME_KEY, storage), { bankedSeconds: 0, sessionSeconds: 45 });
-  assert.equal(pinballPlaytime(storage), 45);
+  recordSession(TEST_KEY, 30, storage);
+  recordSession(TEST_KEY, 30, storage);
+  recordSession(TEST_KEY, 45, storage);
+  assert.deepEqual(readLedger(TEST_KEY, storage), { bankedSeconds: 0, sessionSeconds: 45 });
+  assert.equal(totalPlaytime(TEST_KEY, 'garden-test-save-v1', storage), 45);
 });
 
 test('新开一局把上一局并入累计，再从零计本局', () => {
   const storage = memoryStorage();
-  recordSession(PINBALL_PLAYTIME_KEY, 100, storage);
-  bankSession(PINBALL_PLAYTIME_KEY, 100, storage);
-  assert.deepEqual(readLedger(PINBALL_PLAYTIME_KEY, storage), { bankedSeconds: 100, sessionSeconds: 0 });
-  recordSession(PINBALL_PLAYTIME_KEY, 20, storage);
-  bankSession(PINBALL_PLAYTIME_KEY, 25, storage);
-  assert.equal(pinballPlaytime(storage), 125);
+  recordSession(TEST_KEY, 100, storage);
+  bankSession(TEST_KEY, 100, storage);
+  assert.deepEqual(readLedger(TEST_KEY, storage), { bankedSeconds: 100, sessionSeconds: 0 });
+  recordSession(TEST_KEY, 20, storage);
+  bankSession(TEST_KEY, 25, storage);
+  assert.equal(totalPlaytime(TEST_KEY, 'garden-test-save-v1', storage), 125);
 });
 
 test('没有账本时，用当前存档的帧数补出本局', () => {
   const storage = memoryStorage();
-  storage.setItem('garden-roller-pinball-v1', JSON.stringify({ frame: 60 * 55 + 3 }));
-  assert.equal(pinballPlaytime(storage), 55);
-  bankSession(PINBALL_PLAYTIME_KEY, 55, storage);
-  assert.equal(pinballPlaytime(storage), 55);
+  storage.setItem('garden-test-save-v1', JSON.stringify({ frame: 60 * 55 + 3 }));
+  assert.equal(totalPlaytime(TEST_KEY, 'garden-test-save-v1', storage), 55);
+  bankSession(TEST_KEY, 55, storage);
+  assert.equal(totalPlaytime(TEST_KEY, 'garden-test-save-v1', storage), 55);
 });
 
 test('存档损坏时累计按零显示', () => {
   const storage = memoryStorage();
-  storage.setItem('garden-roller-pinball-playtime-v1', '{坏掉');
-  storage.setItem('garden-roller-pinball-v1', '坏的');
-  assert.equal(pinballPlaytime(storage), 0);
+  storage.setItem(TEST_KEY, '{坏掉');
+  storage.setItem('garden-test-save-v1', '坏的');
+  assert.equal(totalPlaytime(TEST_KEY, 'garden-test-save-v1', storage), 0);
 });
 
 test('成绩接口的冒险累计时长不受日期和关卡筛选影响', () => {

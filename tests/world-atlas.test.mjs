@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { PLAYABLE_WORLDS, findStage } from '../shared/levels.js';
 import { ATLAS_LANDMARKS, ADVENTURE_WORLDS, findLandmark, isLastAdventureWorld, nextAdventureWorld } from '../shared/world-atlas.js';
 
-test('世界地图包含 10 个地标：9 处跳台世界加东南角的滚滚弹珠城', () => {
-  assert.equal(ATLAS_LANDMARKS.length, 10);
+test('世界地图包含 9 个地标，全部是跳台世界', () => {
+  assert.equal(ATLAS_LANDMARKS.length, 9);
   const ids = ATLAS_LANDMARKS.map(item => item.id);
-  assert.equal(new Set(ids).size, 10);
+  assert.equal(new Set(ids).size, 9);
 
   const snow = findLandmark('snow');
   assert.equal(snow.game, 'platform');
@@ -20,15 +20,9 @@ test('世界地图包含 10 个地标：9 处跳台世界加东南角的滚滚�
   assert.equal(beach.region, '东海海岸');
   assert.ok(beach.stage && beach.stage.themeId === 'beach');
 
-  const pinball = findLandmark('pinball');
-  assert.equal(pinball.game, 'roller-pinball');
-  assert.equal(pinball.name, '滚滚弹珠城');
-  assert.equal(pinball.region, '弹珠乐园');
-  assert.equal(pinball.stage, null);
-  assert.ok(pinball.art.endsWith('atlas-pinball.webp'));
-
   const platforms = ATLAS_LANDMARKS.filter(item => item.game === 'platform');
   assert.equal(platforms.length, 9);
+  assert.ok(!ATLAS_LANDMARKS.some(item => item.game !== 'platform'), '怀旧游戏与弹珠城都已移出地图');
   assert.ok(platforms.every(item => item.stage && item.stage.themeId === item.id));
 });
 

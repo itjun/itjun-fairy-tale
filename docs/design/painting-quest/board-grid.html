@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>画板空位参考</title>
+<style>
+ body{margin:0;background:#fdf8ec;font-family:'PingFang SC',sans-serif;padding:16px}
+ .row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+ figure{margin:0}
+ .art{position:relative;border:2px solid #6f5b3e;border-radius:8px;overflow:hidden;background:#fff}
+ .art img{display:block;width:100%}
+ .grid{position:absolute;inset:0;pointer-events:none}
+ .grid span{position:absolute;color:#c0392b;font-size:10px;font-weight:700;text-shadow:0 0 3px #fff}
+ .cap{font-size:14px;margin-top:4px;color:#3d3527}
+</style></head><body>
+<div class="row" id="row"></div>
+<script>
+const names=['彩虹花园','家人小镇','甜甜城堡','贝壳海边','风车草地','雪人乐园','蘑菇森林','卡通梦工场','沙漠绿洲'];
+const files=['06','04','10','09','02','08','01','11','05'];
+const row=document.getElementById('row');
+for(let i=0;i<9;i++){
+  const fig=document.createElement('figure');
+  fig.innerHTML='<div class="art"><img src="../../../public/slideshow/'+files[i]+'.webp"><div class="grid" id="g'+i+'"></div></div><div class="cap">'+names[i]+' ('+files[i]+'.webp)</div>';
+  row.appendChild(fig);
+}
+for(let i=0;i<9;i++){
+  const g=document.getElementById('g'+i);
+  for(let x=10;x<100;x+=10){const s=document.createElement('span');s.textContent=x;s.style.left=(x/100*100)+'%';s.style.top='0';g.appendChild(s);}
+  for(let y=10;y<100;y+=10){const s=document.createElement('span');s.textContent=y;s.style.left='0';s.style.top=(y/100*100)+'%';g.appendChild(s);}
+}
+</script></body></html>

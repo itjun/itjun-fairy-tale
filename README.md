@@ -2,14 +2,13 @@
 
 根据一位 6～8 岁小画家的 11 幅作品制作的亲子游戏。同一套彩笔人物、纸张纹理和霞鹜文楷手写字体贯穿全部玩法，离线可用，字体许可见 `public/fonts/OFL.txt`。
 
-现在能玩的是两类游戏，都从首页或世界地图进入：
+现在能玩的是跳台冒险，从首页或世界地图进入：
 
 - **跳台冒险**：9 个主题世界的 3D 横版平台，单人四人选角，有限生命，房间、门和首领。
-- **《滚滚弹珠城》**：彩笔弹珠打砖块，20 关、4 位关底首领，1P 单人或 2P 同屏合作。
 
 原花园的三个小游戏、贴纸和 11 幅原画画展仍从首页「小游戏」和「选项」进入。
 
-怀旧游戏（《中国战机》《小雪人姐妹》《冒险岛》）是红白机克隆，孩子不喜欢，已于 2026-12-10 移出本仓库，独立放在 [itjun-famicom（红白机乐园）](https://github.com/itjun/itjun-famicom)。
+四款怀旧游戏（《中国战机》《小雪人姐妹》《冒险岛》《滚滚弹珠城》）已移出本仓库，独立放在 [itjun-famicom（红白机乐园）](https://github.com/itjun/itjun-famicom)。
 
 [下载安装最新版](https://github.com/itjun/itjun-fairy-tale/releases/latest) · [问题反馈](https://github.com/itjun/itjun-fairy-tale/issues) · [MIT 许可证](LICENSE)
 
@@ -26,7 +25,7 @@ Electron 桌面版默认全屏启动，安装后无需 Node 或浏览器，游�
 
 ## 开发与打包
 
-开发环境以 `.nvmrc` 中的 Node **26.13.1** 为最低版本，26.x 中更高版本可以构建。Electron **45.2.3 stable** 自带 Node **24.22.2 LTS**，无需终端用户安装 Node。Electron 没有 LTS 分支，按官方最近三个稳定主版本的支持政策更新。界面用 React **19.3.1** 与 Vite **8.3.5**，画面用 Three.js **0.187.0**，成绩曲线用 Chart.js **4.6.1**，图标用 Phosphor **2.1.10**，版本锁在 lockfile。两款游戏都用 Three.js 绘制。
+开发环境以 `.nvmrc` 中的 Node **26.13.1** 为最低版本，26.x 中更高版本可以构建。Electron **45.2.3 stable** 自带 Node **24.22.2 LTS**，无需终端用户安装 Node。Electron 没有 LTS 分支，按官方最近三个稳定主版本的支持政策更新。界面用 React **19.3.1** 与 Vite **8.3.5**，画面用 Three.js **0.187.0**，成绩曲线用 Chart.js **4.6.1**，图标用 Phosphor **2.1.10**，版本锁在 lockfile。游戏画面用 Three.js 绘制。
 
 ```sh
 npm ci
@@ -57,9 +56,9 @@ npm run play -- --open # 本机浏览器版本
 
 ## 首页与世界地图
 
-首页左下是主菜单。有可继续的局时，主按钮接着最近玩过的那一局：跳台是「继续冒险」，弹珠城是「继续弹珠城」；跳台结算还没看时是「查看探险结算」。世界地图变成次按钮。分不清最近是哪一局时，打开世界地图并落在有存档的地标。没有任何可继续的局时，主按钮就是「世界地图」。「新冒险」只在已有跳台存档时出现。画册、小游戏和选项也在首页。
+首页左下是主菜单。有可继续的局时，主按钮接着最近玩过的那一局：跳台是「继续冒险」，跳台结算还没看时是「查看探险结算」。世界地图变成次按钮。没有任何可继续的局时，主按钮就是「世界地图」。「新冒险」只在已有跳台存档时出现。画册、小游戏和选项也在首页。
 
-世界地图共 10 个地标，注册表在 `shared/world-atlas.js`：九个跳台世界加东南角的滚滚弹珠城。怀旧游戏移出后，北方雪山和东海海岛恢复成跳台世界。
+世界地图共 9 个地标，注册表在 `shared/world-atlas.js`，全部是跳台世界。怀旧游戏与滚滚弹珠城移出后，北方雪山和东海海岛恢复成跳台世界。
 
 | 地标 | 进入 | 这一处在玩什么 |
 | --- | --- | --- |
@@ -72,7 +71,6 @@ npm run play -- --open # 本机浏览器版本
 | 沙漠绿洲 | 跳台 | 攀岩寻泉：贴墙攀爬，钻洞窟，点亮的光柱可以当桥走 |
 | 贝壳海边 | 跳台 | 潮汐灯塔：乘木筏穿过浅滩，从灯塔内外绕一圈找贝壳 |
 | 雪人乐园 | 跳台 | 放雪球开道：跟着雪球翻过冰岭，把挡路的蓝冰撞开 |
-| 弹珠乐园 | 滚滚弹珠城 | 彩笔弹珠打砖块，20 关各有独立砖阵和机关，4 位关底首领 |
 
 ## 跳台冒险
 
@@ -99,13 +97,9 @@ npm run play -- --open # 本机浏览器版本
 
 关闭后回到原来的房间。续关存在本地存储。SQLite 成绩备份不包含这份续关状态。
 
-## 滚滚弹珠城
+## 移出去的怀旧游戏
 
-《滚滚弹珠城》按女儿磁力画板上的双圆球小怪兽涂鸦做成：1P 由蓝格轮轮托板、笑脸滚滚变成弹珠，2P 可以随时加入同屏合作。四个主题共 20 关，每关一套独立砖阵和 13 种带预告的机关，4 位关底首领各有招式；每轮 10 条命，用完后可以无限从本关续关。素材由 `scripts/build-roller-pinball-art.mjs` 生成到 `public/roller-pinball/`。存档键是 `garden-roller-pinball-v1`。
-
-暂停、菜单和结算不计入游玩时长。成绩本顶部的「游玩时长」列出跳台和滚滚弹珠城的累计。
-
-三款怀旧游戏（《中国战机》《小雪人姐妹》《冒险岛》）已移到独立仓库 [itjun-famicom](https://github.com/itjun/itjun-famicom)，那里有各自的说明书、存档和 GitHub Release。
+《滚滚弹珠城》《中国战机》《小雪人姐妹》《冒险岛》都已移到独立仓库 [itjun-famicom（红白机乐园）](https://github.com/itjun/itjun-famicom)，那里有各自的说明书、存档、桌面外壳和 GitHub Release。成绩本顶部的「游玩时长」现在只统计跳台冒险的累计。
 
 ## 原花园与小游戏
 
@@ -139,14 +133,13 @@ npm run build
 ```
 
 - `src/game/`：跳台的 Three.js 场景、碰撞、战斗、攀爬和存档。
-- `src/roller-pinball/`：滚滚弹珠城的 60Hz 逻辑、高清画面与说明书。
 - `src/mini-games/`：找回彩虹、照顾花朵、甜蜜分享。
-- `shared/world-atlas.js`：10 个地标；`shared/levels.js`：主题与旧计分；`shared/room-world.js`：第 11 版房间地图。
-- `src/scores/`：本地待保存队列、成绩查询、Chart.js 曲线和两款游戏的游玩时长。
+- `shared/world-atlas.js`：9 个地标；`shared/levels.js`：主题与旧计分；`shared/room-world.js`：第 11 版房间地图。
+- `src/scores/`：本地待保存队列、成绩查询、Chart.js 曲线和冒险累计游玩时长。
 - `server/`：Node HTTP 服务与内置 `node:sqlite`，无需额外数据库安装。
 - `data/`：正式成绩；可用环境变量 `GARDEN_DB_PATH` 指定隔离测试库。
 - `public/assets/`：彩笔 PNG；`public/artworks/`：原画浏览副本，原始附件未修改。
-- `tests/`：关卡可达性、三款独立游戏、SQLite、保存队列和 Sites runtime。
+- `tests/`：关卡可达性、跳台各系统、SQLite、保存队列和 Sites runtime。
 
 原有 `.openai/hosting.json`、`worker/` 和构建脚本保留。`npm run build` 输出 `dist/client` 及 Sites 兼容文件；家庭电脑实际使用 `server/index.mjs` 提供页面和 SQLite API。所有运行资源随包交付，无远程 CDN。
 

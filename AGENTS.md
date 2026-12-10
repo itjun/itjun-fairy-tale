@@ -430,7 +430,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - 几何小怪进入各世界随机池，地图版本升到第 12 版，进行中的旧版冒险按规则清除（用户确认）。成绩本历史保留；以后再换地图版本，仍要先问。
 - 跳台要能自由来回跳（2026-12-09）：分层断岸须铺回程台阶，掉到柜台等低岛后能回到主路；饼干烤坊等野外关已补。地图升到第 13 版，进行中的第 12 版及更早冒险清除，成绩本历史保留。
 
-## 滚滚弹珠城（2026-12-03）
+## 滚滚弹珠城（2026-12-03；2026-12-10 已移到 itjun-famicom 仓库）
 
 - 按女儿磁力画板双圆球小怪兽涂鸦（原图归档在 `docs/design/roller-pinball/daughter-original-2026-12-03.jpg`），在世界地图东南角新增第 11 个独立地标 `pinball`（名称「滚滚弹珠城」，区域「弹珠乐园」，贴图 `public/assets/atlas-pinball.png`），保留原有 10 个地标。
 - 玩法为高清彩笔弹珠打砖块闯关（`src/roller-pinball/`），支持 1P 单人（蓝格轮轮托板、笑脸滚滚变弹珠）与 2P 双人同屏合作（随时加入、柔和防重叠、交替接球触发金色双人合击弹珠）；含 4 大主题 20 关、4 位关底 BOSS、圆形保险杠、成对传送门、8 种道具与每轮 10 命无限续关。
@@ -440,6 +440,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## 主仓库瘦身与跳台主线（2026-12-10）
 
 - 用户明确：跳台冒险是核心玩法；FC 克隆游戏女儿不喜欢，已于 2026-12-10 从主仓库移出，独立成新仓库 `itjun-famicom`（红白机乐园，本机路径 `/Users/itjun/iLearn/itjun-famicom`）。移出的三款：`src/gun-nac`（中国战机）、`src/snow-sisters`（小雪人姐妹）、`src/adventure-island`（冒险岛），连同各自的 `public/<game>/` 素材、生成脚本、测试与 `docs/design/` 设计稿。新仓库自带 React + Vite + Electron 外壳、手绘首页和独立存档键；主仓库不再包含这三款游戏的入口、存档键与游玩时长统计。
-- 主仓库保留：跳台冒险九个世界（彩虹花园、家人小镇、甜甜城堡、贝壳海边、风车草地、雪人乐园、蘑菇森林、卡通梦工场、沙漠绿洲）、滚滚弹珠城、三个小游戏与花园互动。世界地图上的北方雪山与东海海岛已改回跳台世界（`shared/world-atlas.js` 里 snow、beach 两个地标恢复成 `game: 'platform'`），空军基地地标随中国战机一起移出；地图现在 10 个地标 = 9 个跳台世界加东南角的滚滚弹珠城，跳台主线恢复成按世界顺序推进的九个世界。
+- 滚滚弹珠城也一并移出（2026-12-10，用户确认）：`src/roller-pinball/`、`public/roller-pinball/`、`scripts/build-roller-pinball-art.mjs`、相关测试与 `docs/design/roller-pinball/` 全部搬到 `itjun-famicom`，存档键 `garden-roller-pinball-v1` 保持不变。
+- 主仓库现在只保留：跳台冒险九个世界（彩虹花园、家人小镇、甜甜城堡、贝壳海边、风车草地、雪人乐园、蘑菇森林、卡通梦工场、沙漠绿洲）、三个小游戏与花园互动。世界地图上的北方雪山与东海海岛已改回跳台世界（`shared/world-atlas.js` 里 snow、beach 两个地标恢复成 `game: 'platform'`），空军基地与弹珠乐园地标随怀旧游戏一起移出；地图现在 9 个地标，全是跳台世界，跳台主线恢复成按世界顺序推进的九个世界。
 - 跳台玩法升级方向：把女儿的原画变成玩法目标。首选「画作补全」——打倒小怪掉下它自己的画片，走到关卡里的画板前把画片贴回一幅没画完的大画，画册多一页；每世界再配一次"哇"时刻；小画伴（会跟着走的小动物）放第三阶段。设计稿与交互稿见 `docs/design/painting-quest/README.md` 和 `docs/design/painting-quest/index.html`，用户选定方案后再开发，不拿概念稿当实机验收。
 - 拆分结果：`src/frame-clock.js`、`src/playtime.js`、`src/input/*` 两个仓库各留一份；`public/assets/little-player.webp`、`sister-player.webp` 随女儿原画素材留在主仓库并在红白机仓库复制一份；`public/assets/atlas-airbase.webp` 与 `scripts/build-atlas-airbase-art.mjs` 随中国战机移出；`docs/design/gun-nac-weapons/` 是跳台五类武器方案，留在主仓库，不要搬走。两边的存档键名保持不变，家人本机旧进度仍能接上。

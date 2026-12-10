@@ -5,12 +5,7 @@ import { ATLAS_LANDMARKS, findLandmark } from '../../shared/world-atlas.js';
 import { CHARACTERS } from './characters.js';
 import { difficultyOf } from './difficulty.js';
 import { readWorldAdventures } from './save.js';
-import { isStandaloneInProgress } from '../home-resume.js';
 import { ConfirmAction, DeparturePage } from './DeparturePage.jsx';
-
-const GAME_ACTION_LABELS = {
-  'roller-pinball': '进入弹珠城',
-};
 
 function resumeLabel(saved) {
   if (saved.state.survival.phase === 'over' || (saved.state.isCompleted && !saved.state.journey.pending)) return '查看结算';
@@ -19,9 +14,6 @@ function resumeLabel(saved) {
 
 export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, freshOnly, onChoose, onLaunchGame, onBack }) {
   const [saves] = useState(() => freshOnly ? [] : readWorldAdventures());
-  const [standaloneSaves] = useState(() => ({
-    'roller-pinball': isStandaloneInProgress('roller-pinball'),
-  }));
   const [marked, setMarked] = useState(() => {
     const candidate = initialLandmark || PLAYABLE_WORLDS[levelIndex]?.themeId;
     return findLandmark(candidate).id;
@@ -57,9 +49,7 @@ export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, fres
     else enterPlatform(target, matches[0]);
   }
 
-  const confirmText = landmark.game !== 'platform'
-    ? (standaloneSaves[landmark.game] ? '接着玩' : (GAME_ACTION_LABELS[landmark.game] || '开始玩'))
-    : (entries.length > 1 ? '选进度' : entries.length ? resumeLabel(entries[0]) : '选这关');
+  const confirmText = entries.length > 1 ? '选进度' : entries.length ? resumeLabel(entries[0]) : '选这关';
 
   if (listing) return <DeparturePage pageRef={page} className="saves-page" title={landmark.name}
     backLabel="回地图" onBack={() => { setError(''); setListing(false); }}>

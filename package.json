@@ -38,7 +38,7 @@
     "sharp": "0.35.5",
     "vite": "8.3.5"
   },
-  "description": "花园王国：跳台冒险、滚滚弹珠城与三个小游戏",
+  "description": "花园王国：跳台冒险、三个小游戏与花园互动",
   "main": "desktop/main.mjs",
   "author": {
     "name": "黄荣君",

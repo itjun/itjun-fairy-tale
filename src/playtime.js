@@ -1,6 +1,4 @@
 // 游玩时长：只统计游戏真正往前走的时间，暂停、菜单、补给和结算不计入。
-export const PINBALL_PLAYTIME_KEY = 'garden-roller-pinball-playtime-v1';
-const PINBALL_SAVE_KEY = 'garden-roller-pinball-v1';
 const LOGIC_FPS = 60;
 
 export function formatPlaytime(value) {
@@ -52,5 +50,3 @@ export function totalPlaytime(key, saveKey, storage = localStorage) {
   if (ledger) return ledger.bankedSeconds + ledger.sessionSeconds;
   return savedFrameSeconds(saveKey, storage);
 }
-
-export const pinballPlaytime = (storage = localStorage) => totalPlaytime(PINBALL_PLAYTIME_KEY, PINBALL_SAVE_KEY, storage);

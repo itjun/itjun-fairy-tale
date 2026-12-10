@@ -3,7 +3,7 @@ import { PLAYABLE_WORLDS } from './levels.js';
 const worldByTheme = Object.fromEntries(PLAYABLE_WORLDS.map(world => [world.themeId, world]));
 
 // 世界地图地标注册表：每处地标可指向跳台冒险或独立玩法。
-// 怀旧游戏（中国战机、小雪人姐妹、冒险岛）已移到 itjun-famicom 仓库，这里只留跳台世界和滚滚弹珠城。
+// 怀旧游戏（中国战机、小雪人姐妹、冒险岛）和滚滚弹珠城都已移到 itjun-famicom 仓库，这里只留跳台世界。
 export const ATLAS_LANDMARKS = Object.freeze([
   Object.freeze({
     id: 'rainbow',
@@ -112,19 +112,6 @@ export const ATLAS_LANDMARKS = Object.freeze([
     portraitY: 49.4,
     region: '西部沙漠',
     description: '从敦煌石窟到绿洲，一排排小树挡住风沙。',
-  }),
-  Object.freeze({
-    id: 'pinball',
-    name: '滚滚弹珠城',
-    game: 'roller-pinball',
-    stage: null,
-    art: './assets/atlas-pinball.webp',
-    x: 84.5,
-    y: 81.5,
-    portraitX: 84,
-    portraitY: 80.5,
-    region: '弹珠乐园',
-    description: '和蓝格轮轮、笑脸滚滚一起，用彩笔弹珠撞开 20 座欢乐机关关。',
   }),
 ]);
 

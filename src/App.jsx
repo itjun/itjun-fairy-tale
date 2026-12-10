@@ -18,7 +18,6 @@ import { findLandmark } from '../shared/world-atlas.js';
 import { rememberResume, readHomeResume, resumeLandmark } from './home-resume.js';
 import { queueRun, flushScores } from './scores/client.js';
 const ScoreHistory = lazy(() => import('./scores/ScoreHistory.jsx').then(module => ({ default: module.ScoreHistory })));
-const RollerPinball = lazy(() => import('./roller-pinball/RollerPinball.jsx'));
 const PlatformGame = lazy(() => import('./game/PlatformGame.jsx').then(module => ({ default: module.PlatformGame })));
 import { useEffect, useRef, useState } from 'react';
 import { Flower, Rainbow, IceCream, Heart, Star, Sparkle, ArrowRight, ArrowLeft, SpeakerHigh, X, Check, PaintBrush, ArrowCounterClockwise, DownloadSimple, Play, Drop, Flag, Butterfly, Trophy } from '@phosphor-icons/react';
@@ -229,7 +228,6 @@ export function App() {
   const activeQuest = quests.find(q => q.id === mode);
   if (activeQuest) return <Suspense fallback={<div className="loading-adventure">正在打开小冒险…</div>}><MiniGame session={progress.miniGames[activeQuest.id]} onChange={saveMiniSession} onExit={() => { setMode(questReturnMode.current); window.speechSynthesis?.cancel(); }} onReplay={() => openQuest(activeQuest.id)} isSound={isSound} onSound={() => { setIsSound(!isSound); window.speechSynthesis?.cancel(); }} onChime={chime} isSaved={isSaved} /></Suspense>;
   if (isScores) return <Suspense fallback={<div className="loading-adventure">正在翻开成绩本…</div>}><ScoreHistory onClose={() => setIsScores(false)} /></Suspense>;
-  if (mode === 'roller-pinball') return <Suspense fallback={<div className="loading-adventure">正在进入滚滚弹珠城…</div>}><RollerPinball isResuming={standaloneResume} isSound={isSound} onSound={() => setIsSound(value => !value)} onExit={() => { setSavedAdventure(readAdventure()); setMode('worlds'); }} /></Suspense>;
   if (mode === 'worlds') return <div className="atlas-standalone">
     <DesktopRestState />
     <WorldPicker initialLandmark={worldPicker.landmark} freshOnly={worldPicker.freshOnly}

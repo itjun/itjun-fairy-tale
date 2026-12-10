@@ -3,7 +3,7 @@ import { Chart, LineController, LineElement, PointElement, LinearScale, Tooltip,
 import { ArrowLeft, ArrowRight, Trophy, Flower, CalendarBlank, ArrowsClockwise } from '@phosphor-icons/react';
 import { LEVELS as WORLDS, STAGES, WORLD_MAPS } from '../../shared/levels.js';
 import { flushScores, pendingCount } from './client.js';
-import { formatPlaytime, pinballPlaytime } from '../playtime.js';
+import { formatPlaytime } from '../playtime.js';
 import './scores.css';
 Chart.register(LineController, LineElement, PointElement, LinearScale, Tooltip, Legend, Filler);
 Chart.defaults.font.family = "GardenHand, KaiTi, serif";
@@ -50,9 +50,9 @@ function ScoreChart({ data, view }) {
     </div>
   </div>;
 }
-// 两个游戏的累计游玩时长，只算正在游玩的时间，不受下方日期筛选影响。
+// 冒险的累计游玩时长，只算正在游玩的时间，不受下方日期筛选影响。
 function PlaytimeSummary({ adventureSeconds }) {
-  const rows = [['冒险', adventureSeconds], ['滚滚弹珠城', pinballPlaytime()]];
+  const rows = [['冒险', adventureSeconds]];
   return <section className="score-playtime" aria-label="游玩时长">
     <h2>游玩时长<small>只算正在游玩的时间，暂停不计</small></h2>
     <div>{rows.map(([label, seconds]) => <div key={label}><span>{label}</span><strong>{typeof seconds === 'number' ? formatPlaytime(seconds) : '读取中'}</strong></div>)}</div>
