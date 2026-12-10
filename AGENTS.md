@@ -440,7 +440,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## 主仓库瘦身与跳台主线（2026-12-10）
 
 - 用户明确：跳台冒险是核心玩法；FC 克隆游戏女儿不喜欢，已于 2026-12-10 从主仓库移出，独立成新仓库 `itjun-famicom`（红白机乐园，本机路径 `/Users/itjun/iLearn/itjun-famicom`）。移出的三款：`src/gun-nac`（中国战机）、`src/snow-sisters`（小雪人姐妹）、`src/adventure-island`（冒险岛），连同各自的 `public/<game>/` 素材、生成脚本、测试与 `docs/design/` 设计稿。新仓库自带 React + Vite + Electron 外壳、手绘首页和独立存档键；主仓库不再包含这三款游戏的入口、存档键与游玩时长统计。
-- 新仓库 `itjun-famicom` 保持私有（2026-12-10 用户确认）：中国战机用了 FC 原版采样与武器造型，版权处理完之前不公开，改可见性前先问用户。
+- 新仓库 `itjun-famicom` 已于 2026-12-10 公开（用户确认）：https://github.com/itjun/itjun-famicom 。里面是中国战机、小雪人姐妹、冒险岛和滚滚弹珠城；中国战机用了 FC 原版采样与武器造型，版权需自行处理。
 - 滚滚弹珠城也一并移出（2026-12-10，用户确认）：`src/roller-pinball/`、`public/roller-pinball/`、`scripts/build-roller-pinball-art.mjs`、相关测试与 `docs/design/roller-pinball/` 全部搬到 `itjun-famicom`，存档键 `garden-roller-pinball-v1` 保持不变。
 - 主仓库现在只保留：跳台冒险九个世界（彩虹花园、家人小镇、甜甜城堡、贝壳海边、风车草地、雪人乐园、蘑菇森林、卡通梦工场、沙漠绿洲）、三个小游戏与花园互动。世界地图上的北方雪山与东海海岛已改回跳台世界（`shared/world-atlas.js` 里 snow、beach 两个地标恢复成 `game: 'platform'`），空军基地与弹珠乐园地标随怀旧游戏一起移出；地图现在 9 个地标，全是跳台世界，跳台主线恢复成按世界顺序推进的九个世界。
 - 跳台玩法升级方向：把女儿的原画变成玩法目标。首选「画作补全」——打倒小怪掉下它自己的画片，走到关卡里的画板前把画片贴回一幅没画完的大画，画册多一页；每世界再配一次"哇"时刻；小画伴（会跟着走的小动物）放第三阶段。设计稿与交互稿见 `docs/design/painting-quest/README.md` 和 `docs/design/painting-quest/index.html`，用户选定方案后再开发，不拿概念稿当实机验收。
