@@ -2,21 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoomWorld } from '../shared/room-world.js';
 import { PLAYABLE_WORLDS } from '../shared/levels.js';
-import { REGION_RULES, assignRegions, isRegionLayoutForward, layerOf, platformsInLayer, regionAt, regionCountFor, regionOfRoom, regionProgress } from '../shared/regions.js';
+import { LAYER } from '../shared/room-terrain.js';
+import { REGION_RULES, REGION_STEP, assignRegions, isRegionLayoutForward, layerOf, platformsInLayer, regionAt, regionCountFor, regionIndexOfRoom, regionOfRoom, regionProgress } from '../shared/regions.js';
 import { enterDoor, isValidRoomState, newRoomState } from '../src/game/rooms.js';
 
 const SEED = 20261210;
 const SINGLE_ROOM = PLAYABLE_WORLDS.filter(stage => stage.id === 'forest-rescue-terraces');
 const MULTI_ROOM = PLAYABLE_WORLDS.filter(stage => stage.id !== 'forest-rescue-terraces');
-// 现在的地形大多只有一层，阶段 1 重新生成纵向箱庭后这个数只会往下走。
-const SINGLE_LAYER_BASELINE = 13;
 
 test('区域数量按房间数算出来', () => {
   assert.equal(regionCountFor(0), 0);
   assert.equal(regionCountFor(1), 1);
   assert.equal(regionCountFor(4), 2);
-  assert.equal(regionCountFor(12), 5);
+  assert.equal(regionCountFor(12), 4);
   assert.equal(regionCountFor(30), REGION_RULES.max);
+  assert.equal(regionIndexOfRoom(0), 0);
+  assert.equal(regionIndexOfRoom(5), 1);
+  assert.equal(regionIndexOfRoom(11), 3);
 });
 
 test('每个世界切成 4~6 个区域，房间连续且全部归入', () => {
@@ -68,7 +70,7 @@ test('每块台和每间房都标了区域与层', () => {
   }
 });
 
-test('层数不超过 4 层，高度带多时并进同一层', () => {
+test('每层不超过 4 层，高度带多时并进同一层', () => {
   for (const stage of PLAYABLE_WORLDS) {
     const world = createRoomWorld(SEED, stage);
     for (const region of world.regions) {
@@ -123,13 +125,44 @@ test('存档里的区域号和当前这间房对不上就作废', () => {
   assert.equal(isValidRoomState(state, world), false);
 });
 
-test('单层区域不增加', () => {
-  let single = 0;
+test('每个区域都有 2~4 层，没有只剩一层的区域', () => {
   for (const stage of MULTI_ROOM) {
     const world = createRoomWorld(SEED, stage);
-    single += world.regions.filter(region => region.layers.length < 2).length;
+    for (const region of world.regions) {
+      assert.ok(region.layers.length >= 2, `${stage.id}：区域 ${region.id} 只有 ${region.layers.length} 层`);
+    }
   }
-  assert.ok(single <= SINGLE_LAYER_BASELINE, `只有一层的区域变成 ${single} 个，比基线 ${SINGLE_LAYER_BASELINE} 还多`);
+});
+
+test('区域一层层叠高，同一区域的房间在同一层楼面', () => {
+  for (const stage of MULTI_ROOM) {
+    const world = createRoomWorld(SEED, stage);
+    world.regions.forEach((region, index) => {
+      assert.equal(region.floor, index * REGION_STEP, `${stage.id}：区域 ${index} 的楼面不对`);
+      const offsets = new Set(region.roomIds.map(id => world.rooms[id].yOffset));
+      assert.equal(offsets.size, 1, `${stage.id}：区域 ${index} 里的房间不在同一层`);
+    });
+  }
+});
+
+test('区域之间只往前走，门不往回指', () => {
+  for (const stage of MULTI_ROOM) {
+    const world = createRoomWorld(SEED, stage);
+    for (const door of world.doors) {
+      const from = world.rooms[door.roomId], to = world.rooms[door.targetRoomId];
+      assert.ok(to.regionId >= from.regionId, `${stage.id}：门从区域 ${from.regionId} 退回 ${to.regionId}`);
+      assert.ok(to.id > from.id, `${stage.id}：门指回前面的房间`);
+    }
+  }
+});
+
+test('区域之间没有回头路：跨区域捷径一张都没有', () => {
+  for (const stage of MULTI_ROOM) {
+    const world = createRoomWorld(SEED, stage);
+    for (const region of world.regions) {
+      assert.deepEqual(region.crossRegionShortcuts, [], `${stage.id}：区域 ${region.id} 出现了跨区域回头路`);
+    }
+  }
 });
 
 test('重新标一次区域结果一样', () => {

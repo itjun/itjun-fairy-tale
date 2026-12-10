@@ -1,4 +1,5 @@
 import { LAYER, MIN_GAP, placeEnemy } from '../room-terrain.js';
+import { REGION_STEP, regionIndexOfRoom } from '../regions.js';
 import { LEVEL_COLLECTIBLES } from '../collectibles.js';
 import { fieldThemes } from './themes.js';
 import { ELITE_TRAITS, applyElite, monsterVitality } from '../monster-roles.js';
@@ -14,6 +15,9 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
     reward:roomReward(kind, battleIndex), stops:[], gates:[], props:[], moving:[], field:theme.theme };
   world.rooms.push(room);
   builder.state.zoneId = id;
+  // 每个区域是一层楼：区域之间抬高一层的楼高，区域内部照旧。
+  builder.state.yOffset = regionIndexOfRoom(id) * REGION_STEP;
+  room.yOffset = builder.state.yOffset;
   function tile(x, y, width=8, extra={}) {
     const p = builder.add(origin+x, y, width, {roomId:id, ...(theme.theme==='beach' ? {skin:'sand'} : {}), ...extra});
     room.platformIds.push(p.id); room.path.push(p.id);
@@ -70,8 +74,7 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
   }
   // 断岸之间由本房间的高路、洞窟、风筒或载具接通。
   function mainTrail(nodes, heights, breaks=[], extra={}) {
-    if (!stage.baseId) return path(nodes, extra);
-    return path(nodes.map(([x,,width], i) => [x, heights[i], width]), extra, breaks);
+    return stage.baseId ? path(nodes.map(([x,,width], i) => [x, heights[i], width]), extra, breaks) : path(nodes, extra);
   }
   function station(key,p,icon,label,options={}) {
     const stop={key,platformId:p.id,icon,label,after:[],...options};

@@ -15,7 +15,8 @@ function cliff(p,base,x,height) {
 function springCave(p,mouth1,mouth2,name) {
   const route=traversal(p), id='spring:'+p.id;
   const extra={skin:'cave-stone',isCave:true,caveId:id};
-  const x=mouth1.x-p.origin, floor=-41;
+  // 洞窟的地面跟着房间一起抬高，不然洞口和洞里对不上。
+  const x=mouth1.x-p.origin, floor=(p.room.yOffset??0)-41;
   const ledges=p.path([[x,floor+5],[x+10,floor+2],[x+22,floor],[x+36,floor+1],[x+50,floor+4],[x+63,floor+6]],extra);
   const upper=p.path([[x+17,floor+5],[x+27,floor+7.5],[x+39,floor+7]],extra);
   const first=ledges[0],last=ledges.at(-1);
@@ -41,11 +42,15 @@ function addLightBridges(world,builder) {
     const downhill = Math.sign(low.x - high.x);
     const startX = high.x + downhill * high.width / 2;
     const endX = low.x, endY = low.y;
+    // 光桥是最后补的：两端台的坐标已经是抬过层的绝对高度，这里不能再抬一次。
+    const offset = builder.state.yOffset;
+    builder.state.yOffset = 0;
     const platform = builder.add((startX + endX) / 2, (high.y + endY) / 2, Math.abs(endX - startX), {
       roomId:room.id, zone:room.depth, progress:room.depth, skin:'sunlight',
       slope:(endY - high.y) / (endX - startX), fieldGate:stop.key, lightTopId:high.id, isEnabled:false,
     });
     room.platformIds.push(platform.id);
+    builder.state.yOffset = offset;
   }
 }
 function path(p,nodes) {return p.path(nodes,sand);}

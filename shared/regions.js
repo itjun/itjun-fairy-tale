@@ -1,32 +1,39 @@
-import { LAYER, layerHeight } from './room-terrain.js';
+import { LAYER, MIN_GAP, layerHeight } from './room-terrain.js';
 
 // 箱庭区域与层（地图第 15 版的地基）。
 // 区域 = 若干连续房间组成的一整个箱庭单元；层 = 区域内的一个高度层。
 // 方案丙：区域之间单向推进，区域内层与层之间可以回环。
-// 这一层只负责"地图怎么分层、怎么查"：区域怎么切、层怎么算、怎么反查。
-// 真正的纵向地形（螺旋、竖井、交叉桥）和层间连通点在后面的阶段接上。
+// 世界按区域一层层叠上去：每两间房算一个区域，一个区域比上一个区域高一层楼，
+// 整张图于是从"一条平走廊"变成"一层层叠起来的箱庭"。
 
 export const REGION_RULES = Object.freeze({ min: 4, max: 6, maxLayers: 4 });
+// 每个区域几间房。两间房一个区域，区域边界好数，生成的时候就知道该抬多高。
+export const REGION_ROOMS = 3;
+// 区域之间的高差。比一次二段跳（两跳加起来约 6.9）还高一点，回不到上一层。
+export const REGION_STEP = 7.5;
 
 const round2 = value => Math.round(value * 100) / 100;
 
-// 一个世界分成几个区域：约每 2~3 间房一个区域，最少 1 个、最多 6 个。
+// 一个世界分成几个区域。
 export function regionCountFor(roomCount) {
   if (roomCount <= 0) return 0;
-  return Math.max(1, Math.min(REGION_RULES.max, Math.ceil(roomCount / 2.4)));
+  return Math.max(1, Math.min(REGION_RULES.max, Math.ceil(roomCount / REGION_ROOMS)));
 }
 
-// 连续分组：前面的组先多拿几间房，最后一组收尾。
-function splitRooms(roomIds, count) {
+// 第几间房属于第几个区域。生成房间时按这个数决定抬多高。
+export function regionIndexOfRoom(roomIndex) {
+  return Math.min(Math.floor(roomIndex / REGION_ROOMS), REGION_RULES.max - 1);
+}
+
+// 连续分组：每 REGION_ROOMS 间房一个区域，房间多了就把多出来的并进最后一个区域。
+function splitRooms(roomIds) {
   const groups = [];
-  const base = Math.floor(roomIds.length / count), extra = roomIds.length % count;
-  let index = 0;
-  for (let i = 0; i < count; i++) {
-    const size = base + (i < extra ? 1 : 0);
-    groups.push(roomIds.slice(index, index + size));
-    index += size;
+  for (let index = 0; index < roomIds.length; index += REGION_ROOMS) groups.push(roomIds.slice(index, index + REGION_ROOMS));
+  while (groups.length > REGION_RULES.max) {
+    const tail = groups.pop();
+    groups[groups.length - 1] = groups[groups.length - 1].concat(tail);
   }
-  return groups.filter(group => group.length);
+  return groups;
 }
 
 // 区域内的高度带：高度差不到一层的算同一带。
@@ -35,7 +42,8 @@ function heightBands(platforms, height) {
   const bands = [];
   for (const level of levels) {
     const last = bands.at(-1);
-    if (last && level - last.top <= height * 0.75) { last.top = Math.max(last.top, level); last.levels.push(level); }
+    // 按带底算：一层楼高之内的高度算同一层，链式往上吞会把整段地形并成一层。
+    if (last && level - last.bottom <= height * 0.75) { last.top = Math.max(last.top, level); last.levels.push(level); }
     else bands.push({ bottom: level, top: level, levels: [level] });
   }
   return bands;
@@ -65,7 +73,7 @@ export function assignRegions(world) {
   const regions = [];
   if (!rooms.length) { world.regions = regions; return regions; }
   const height = layerHeight(world);
-  const groups = splitRooms(rooms.map(room => room.id), regionCountFor(rooms.length));
+  const groups = splitRooms(rooms.map(room => room.id));
   groups.forEach((roomIds, index) => {
     const regionRooms = roomIds.map(id => world.rooms[id]);
     const platforms = regionRooms.flatMap(room => (room.platformIds || []).map(id => world.platforms[id])).filter(Boolean);
@@ -74,7 +82,7 @@ export function assignRegions(world) {
     const layerOfBand = new Map();
     layers.forEach((layer, layerId) => layer.members.forEach(member => layerOfBand.set(member, layerId)));
     const region = {
-      id: index, axis: '+x', roomIds: [...roomIds],
+      id: index, axis: '+x', floor: regionRooms[0]?.yOffset ?? 0, roomIds: [...roomIds],
       platformIds: platforms.map(platform => platform.id),
       left: platforms.length ? Math.min(...platforms.map(platform => platform.x - platform.width / 2)) : 0,
       right: platforms.length ? Math.max(...platforms.map(platform => platform.x + platform.width / 2)) : 0,
@@ -82,7 +90,7 @@ export function assignRegions(world) {
       top: platforms.length ? Math.max(...platforms.map(platform => platform.y)) : 0,
       bandCount: bands.length,
       layers: layers.map((layer, layerId) => ({ id: layerId, y: layer.bottom, top: layer.top, platformIds: [] })),
-      entry: null, exit: null,
+      entry: null, exit: null, seam: null,
       layerLinks: [], shortcuts: [], crossRegionShortcuts: [],
     };
     for (const platform of platforms) {
@@ -99,6 +107,9 @@ export function assignRegions(world) {
     const exit = last.exitId === undefined ? null : world.platforms[last.exitId];
     region.entry = entry ? { platformId: entry.id, x: entry.x, y: entry.y } : null;
     region.exit = exit ? { platformId: exit.id, x: exit.x, y: exit.y } : null;
+    // 区域之间的单向界面：上一层区域的出口，和这一层区域的入口。
+    const previous = regions[index - 1];
+    if (previous) region.seam = { fromRegionId: previous.id, fromRoomId: previous.exit?.platformId ?? null, toRoomId: first.id, step: REGION_STEP };
     regions.push(region);
   });
   world.regions = regions;
@@ -162,3 +173,71 @@ export function isRegionLayoutForward(world) {
   }
   return true;
 }
+
+// 上层回廊的一块台：房间里的落脚面，不进主路。
+function appendGallery(world, room, x, y, width, skin) {
+  const depth = room.depth ?? room.id;
+  const platform = { id: world.platforms.length, x, y, width, isOneWay: true, zone: depth, progress: depth, skin: skin || 'bank', roomId: room.id, isGallery: true };
+  world.platforms.push(platform);
+  room.platformIds.push(platform.id);
+  const zone = world.zones?.[depth];
+  // 有些世界把房间的数组直接交给区域索引，同一个数组不能推两遍。
+  if (zone && zone.platformIds !== room.platformIds) zone.platformIds.push(platform.id);
+  room.top = Math.max(room.top ?? y, y);
+  return platform;
+}
+
+// 每个房间加一层上层回廊：低层是主路，高层是回廊，层与层之间可以来回走（方案丙）。
+// 只在四周空着的落脚面上加，不挡原来的台阶，也不压在别的台上面。
+export function addUpperGalleries(world, options = {}) {
+  const lift = options.lift ?? LAYER;
+  const spacing = options.spacing ?? 12;
+  const maxLedges = options.maxLedges ?? 6;
+  for (const room of world.rooms || []) {
+    if (room.kind === 'boss') continue;
+    const platforms = (room.platformIds || []).map(id => world.platforms[id]).filter(Boolean);
+    let lastX = -Infinity, added = 0;
+    for (const platform of platforms) {
+      if (added >= maxLedges) break;
+      if (platform.isMoving || platform.isCrumbling || platform.slope || platform.isSeesaw) continue;
+      if (platform.width < 6) continue;
+      if (platform.id === room.startId || platform.id === room.exitId) continue;
+      if (platform.x - lastX < spacing) continue;
+      const width = Math.min(5, platform.width - 1);
+      const targetY = platform.y + lift;
+      // 头顶要留出两层的空间：上面有台阶、有岔路就不加，免得把原来的跳法堵住。
+      const clash = platforms.some(other => other !== platform
+        && Math.abs(other.x - platform.x) < (other.width + width) / 2 + MIN_GAP
+        && other.y > platform.y + 0.6 && other.y <= platform.y + LAYER * 1.9);
+      if (clash) continue;
+      appendGallery(world, room, platform.x, targetY, width, platform.skin);
+      lastX = platform.x;
+      added++;
+    }
+  }
+  const top = Math.max(...(world.rooms || []).map(room => room.top ?? -Infinity));
+  if (Number.isFinite(top)) world.maxY = Math.max(world.maxY ?? -Infinity, top + 7);
+  return world;
+}
+
+
+// 房间里的机关数据（风、载具、攀爬墙、洞窟）用的是绝对高度，房间抬高时这些数据要跟着抬。
+export function shiftRoomData(world) {
+  for (const room of world.rooms || []) {
+    const offset = room.yOffset ?? 0;
+    if (!offset) continue;
+    for (const jet of room.wind || []) if (typeof jet.y === 'number') jet.y += offset;
+    for (const item of room.moving || []) {
+      if (typeof item.y === 'number') item.y += offset;
+      if (typeof item.toY === 'number') item.toY += offset;
+      // 轨道与小径也是绝对高度。
+      for (const points of [item.rail, item.alt]) for (const point of points || []) {
+        if (Array.isArray(point) && typeof point[1] === 'number') point[1] += offset;
+      }
+    }
+    for (const hand of room.hands || []) if (typeof hand.y === 'number') hand.y += offset;
+    // 攀爬墙、洞窟与画面装饰的高度都是从台面算出来的，已经跟着房间抬高过，这里不能再抬。
+  }
+  return world;
+}
+

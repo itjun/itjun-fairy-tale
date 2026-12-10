@@ -57,10 +57,13 @@ function fitLanding(p, others, height = LAYER) {
 }
 
 export function createBuilder(world, theme, random, isLayered = false) {
-  const state = { zoneId: 0, cursor: null, firstId: 0, lastShape: '', lastArena: '' };
+  // yOffset：区域之间一层层抬高的楼高。加进来的台都跟着抬高，房间内部的高低差不变。
+  const state = { zoneId: 0, cursor: null, firstId: 0, lastShape: '', lastArena: '', yOffset: 0 };
   const height = layerHeight(world);
   const add = (x, y, width = 6, extra = {}) => {
     const platform = { id: world.platforms.length, x, y, width, isOneWay: true, zone: state.zoneId, progress: state.zoneId, skin: SURFACES[theme.id], ...extra };
+    platform.y += state.yOffset;
+    if (platform.baseY !== undefined) platform.baseY += state.yOffset;
     if (isLayered) fitLanding(platform, world.platforms, height);
     world.platforms.push(platform);
     return platform;
