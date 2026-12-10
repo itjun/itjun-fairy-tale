@@ -9,9 +9,6 @@ import { isStandaloneInProgress } from '../home-resume.js';
 import { ConfirmAction, DeparturePage } from './DeparturePage.jsx';
 
 const GAME_ACTION_LABELS = {
-  'snow-sisters': '进入高塔',
-  'gun-nac': '进入机库',
-  'adventure-island': '踏上小岛',
   'roller-pinball': '进入弹珠城',
 };
 
@@ -23,9 +20,6 @@ function resumeLabel(saved) {
 export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, freshOnly, onChoose, onLaunchGame, onBack }) {
   const [saves] = useState(() => freshOnly ? [] : readWorldAdventures());
   const [standaloneSaves] = useState(() => ({
-    'snow-sisters': isStandaloneInProgress('snow-sisters'),
-    'gun-nac': isStandaloneInProgress('gun-nac'),
-    'adventure-island': isStandaloneInProgress('adventure-island'),
     'roller-pinball': isStandaloneInProgress('roller-pinball'),
   }));
   const [marked, setMarked] = useState(() => {

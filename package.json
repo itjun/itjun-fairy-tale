@@ -38,7 +38,7 @@
     "sharp": "0.35.5",
     "vite": "8.3.5"
   },
-  "description": "花园王国：跳台冒险、冒险岛、小雪人姐妹与中国战机",
+  "description": "花园王国：跳台冒险、滚滚弹珠城与三个小游戏",
   "main": "desktop/main.mjs",
   "author": {
     "name": "黄荣君",

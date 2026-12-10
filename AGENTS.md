@@ -436,3 +436,10 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - 玩法为高清彩笔弹珠打砖块闯关（`src/roller-pinball/`），支持 1P 单人（蓝格轮轮托板、笑脸滚滚变弹珠）与 2P 双人同屏合作（随时加入、柔和防重叠、交替接球触发金色双人合击弹珠）；含 4 大主题 20 关、4 位关底 BOSS、圆形保险杠、成对传送门、8 种道具与每轮 10 命无限续关。
 - 高清素材由 `scripts/build-roller-pinball-art.mjs` 生成到 `public/roller-pinball/` 与 `public/assets/atlas-pinball.png`；Three.js 4∶3 正交渲染（像素比最高 3，默认最高画质，帧间插值）与本地 Web Audio 离线音效/配乐；独立存档键 `garden-roller-pinball-v1`、最高分键 `garden-roller-pinball-record-v1`、游玩时长键 `garden-roller-pinball-playtime-v1`，并接入首页「继续弹珠城」与成绩本游玩时长统计。
 - 2026-12-05 机关化改版（用户确认）：20 关每关一套独立砖阵轮廓，13 种带预告的机关，4 位首领招式不变；结构不重复、机关组合不重复、每关可达由 `tests/roller-pinball.test.mjs` 守住。不新增道具、商店或强化，保留 1P/2P、8 种道具、每轮 10 命续关和旧存档。说明见 `docs/design/roller-pinball/README.md`。
+
+## 主仓库瘦身与跳台主线（2026-12-10）
+
+- 用户明确：跳台冒险是核心玩法；FC 克隆游戏女儿不喜欢，已于 2026-12-10 从主仓库移出，独立成新仓库 `itjun-famicom`（红白机乐园，本机路径 `/Users/itjun/iLearn/itjun-famicom`）。移出的三款：`src/gun-nac`（中国战机）、`src/snow-sisters`（小雪人姐妹）、`src/adventure-island`（冒险岛），连同各自的 `public/<game>/` 素材、生成脚本、测试与 `docs/design/` 设计稿。新仓库自带 React + Vite + Electron 外壳、手绘首页和独立存档键；主仓库不再包含这三款游戏的入口、存档键与游玩时长统计。
+- 主仓库保留：跳台冒险九个世界（彩虹花园、家人小镇、甜甜城堡、贝壳海边、风车草地、雪人乐园、蘑菇森林、卡通梦工场、沙漠绿洲）、滚滚弹珠城、三个小游戏与花园互动。世界地图上的北方雪山与东海海岛已改回跳台世界（`shared/world-atlas.js` 里 snow、beach 两个地标恢复成 `game: 'platform'`），空军基地地标随中国战机一起移出；地图现在 10 个地标 = 9 个跳台世界加东南角的滚滚弹珠城，跳台主线恢复成按世界顺序推进的九个世界。
+- 跳台玩法升级方向：把女儿的原画变成玩法目标。首选「画作补全」——打倒小怪掉下它自己的画片，走到关卡里的画板前把画片贴回一幅没画完的大画，画册多一页；每世界再配一次"哇"时刻；小画伴（会跟着走的小动物）放第三阶段。设计稿与交互稿见 `docs/design/painting-quest/README.md` 和 `docs/design/painting-quest/index.html`，用户选定方案后再开发，不拿概念稿当实机验收。
+- 拆分结果：`src/frame-clock.js`、`src/playtime.js`、`src/input/*` 两个仓库各留一份；`public/assets/little-player.webp`、`sister-player.webp` 随女儿原画素材留在主仓库并在红白机仓库复制一份；`public/assets/atlas-airbase.webp` 与 `scripts/build-atlas-airbase-art.mjs` 随中国战机移出；`docs/design/gun-nac-weapons/` 是跳台五类武器方案，留在主仓库，不要搬走。两边的存档键名保持不变，家人本机旧进度仍能接上。

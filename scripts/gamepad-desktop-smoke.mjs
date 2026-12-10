@@ -118,13 +118,9 @@ try {
     assert.ok(await evaluate('document.activeElement.querySelector(".atlas-marker svg")?.checkVisibility()'), '方向图标跟随当前地标');
   }
   await evaluate('choose("[data-world=snow]")');
-  await until(() => evaluate('document.querySelector(".sn-page h1")?.textContent === "小雪人姐妹"'), '北方雪山进入小雪人姐妹');
+  await until(() => evaluate('!!document.querySelector(".family-grid")'), '北方雪山进入跳台选角');
   await evaluate('tap(1)');
-  await until(() => evaluate('document.activeElement?.dataset.world === "snow"'), '从小雪人姐妹返回地图并保持雪山焦点');
-  await evaluate('choose("[data-world=airbase]")');
-  await until(() => evaluate('document.querySelector(".gn-page h1")?.textContent === "中国战机"'), '空军基地进入中国战机');
-  await evaluate('tap(1)');
-  await until(() => evaluate('document.activeElement?.dataset.world === "airbase"'), '从中国战机返回地图并保持空军基地焦点');
+  await until(() => evaluate('document.activeElement?.dataset.world === "snow"'), '从选角返回地图并保持雪山焦点');
   await evaluate('choose("[data-world=rainbow]")');
   await until(() => evaluate('!!document.querySelector(".family-grid")'), '选角');
   for (const id of ['dad', 'mom', 'sister', 'little']) {

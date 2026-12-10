@@ -2,8 +2,8 @@ import { PLAYABLE_WORLDS } from './levels.js';
 
 const worldByTheme = Object.fromEntries(PLAYABLE_WORLDS.map(world => [world.themeId, world]));
 
-// 世界地图地标注册表：每处地标可指向跳台冒险或独立 FC 风格玩法。
-// 后续把东海替换为《冒险岛》或接入更多玩法时，只需在此调整对应地标的 game 字段。
+// 世界地图地标注册表：每处地标可指向跳台冒险或独立玩法。
+// 怀旧游戏（中国战机、小雪人姐妹、冒险岛）已移到 itjun-famicom 仓库，这里只留跳台世界和滚滚弹珠城。
 export const ATLAS_LANDMARKS = Object.freeze([
   Object.freeze({
     id: 'rainbow',
@@ -43,15 +43,15 @@ export const ATLAS_LANDMARKS = Object.freeze([
   }),
   Object.freeze({
     id: 'beach',
-    name: '冒险岛',
-    game: 'adventure-island',
-    stage: null,
+    name: worldByTheme.beach.name,
+    game: 'platform',
+    stage: worldByTheme.beach,
     x: 85.5,
     y: 60.4,
     portraitX: 82.5,
     portraitY: 51.4,
-    region: '东海海岛',
-    description: '踏上热带彩笔小岛，吃水果踩滑板勇闯 8 座长长的海岛。',
+    region: '东海海岸',
+    description: '沿着灯塔找贝壳，乘木筏穿过浅滩。',
   }),
   Object.freeze({
     id: 'meadow',
@@ -67,15 +67,15 @@ export const ATLAS_LANDMARKS = Object.freeze([
   }),
   Object.freeze({
     id: 'snow',
-    name: '小雪人姐妹',
-    game: 'snow-sisters',
-    stage: null,
+    name: worldByTheme.snow.name,
+    game: 'platform',
+    stage: worldByTheme.snow,
     x: 54.4,
     y: 19.6,
     portraitX: 50,
     portraitY: 13.1,
     region: '北方雪山',
-    description: '白雪盖住山脊，和姐妹一起堆雪球闯高塔。',
+    description: '在冰面上滑行，和企鹅一起收集小雪花。',
   }),
   Object.freeze({
     id: 'forest',
@@ -114,19 +114,6 @@ export const ATLAS_LANDMARKS = Object.freeze([
     description: '从敦煌石窟到绿洲，一排排小树挡住风沙。',
   }),
   Object.freeze({
-    id: 'airbase',
-    name: '空军基地',
-    game: 'gun-nac',
-    stage: null,
-    art: './assets/atlas-airbase.webp',
-    x: 16,
-    y: 18.5,
-    portraitX: 16.5,
-    portraitY: 11.5,
-    region: '中国战机',
-    description: '启动无人机，飞越祖国山川海洋，抵抗侵略者，保家卫国。',
-  }),
-  Object.freeze({
     id: 'pinball',
     name: '滚滚弹珠城',
     game: 'roller-pinball',
@@ -141,7 +128,7 @@ export const ATLAS_LANDMARKS = Object.freeze([
   }),
 ]);
 
-// 当前仍在跳台冒险主线中的世界（按原始世界顺序，自动跳过已改为其他游戏的地标）。
+// 当前仍在跳台冒险主线中的世界（按原始世界顺序，自动跳过已改为其他玩法的地标）。
 const platformThemes = new Set(ATLAS_LANDMARKS.filter(item => item.game === 'platform').map(item => item.id));
 export const ADVENTURE_WORLDS = Object.freeze(PLAYABLE_WORLDS.filter(world => platformThemes.has(world.themeId)));
 
