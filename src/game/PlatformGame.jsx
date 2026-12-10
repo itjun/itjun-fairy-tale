@@ -19,7 +19,9 @@ import { GardenEngine } from './engine.js';
 import { parkActiveAdventure, readAdventure, writeAdventure } from './save.js';
 import { COLLECTIBLES } from './collectibles.js';
 import { RewardPanel } from './AdventurePanels.jsx';
+import { PaintingPanel } from './PaintingPanel.jsx';
 import './adventure.css';
+import './painting.css';
 import { PLAYABLE_WORLDS as WORLD_ACTS, findStage } from '../../shared/levels.js';
 import { ADVENTURE_WORLDS, isLastAdventureWorld, nextAdventureWorld } from '../../shared/world-atlas.js';
 import { carryToNextWorld } from '../../shared/adventure-cycle.js';
@@ -140,6 +142,7 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
           if (record && snapshot.survival.phase !== 'alive') { queueRun(record); flushScores().then(result => { if (isMounted.current) setSync(result); }); }
         },
         onReward: () => { changeStatus('reward'); persist(game.snapshot(), 'paused'); },
+        onPainting: () => { changeStatus('painting'); persist(game.snapshot(), 'paused'); },
         onLifeLoot: () => { changeStatus('life-loot'); persist(game.snapshot(), 'paused'); },
         onPause: () => { setStats(game.snapshot()); changeStatus('paused'); persist(game.snapshot(), 'paused'); },
         onComplete: snapshot => { setStats(snapshot); changeStatus(snapshot.pendingReward ? 'reward' : 'completed'); persist(snapshot, 'completed'); },
@@ -313,7 +316,7 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
   const isCycleComplete = isResult && isLastAdventureWorld(level);
   const isPickingWorld = status === 'ready' || status === 'worlds';
   const isPauseBook = status === 'paused';
-  const isAdventureDialog = isPickingWorld || isPauseBook || ['reward','camp','life-loot','fallen','ended','overview','options','weapon-bindings'].includes(status);
+  const isAdventureDialog = isPickingWorld || isPauseBook || ['reward','camp','life-loot','painting','fallen','ended','overview','options','weapon-bindings'].includes(status);
   const isGamepad = gamepadState.mode === 'gamepad';
   const locked = lockedItems(readAlbum());
   const starterBuild = [...starterBuilds[character].weapons.map(id => `weapon:${id}`), ...starterBuilds[character].upgrades.map(id => `upgrade:${id}`)].some(id => locked.includes(id)) ? recommendedStarter(character) : starterBuilds[character];
@@ -351,6 +354,22 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     if(!engine.current.leaveLifeLoot(id))return;
     persist(engine.current.snapshot(),'paused');start();
   }
+  // 画板：贴画片、换碎片、关上面板。
+  function placePaintingPiece(holeId, selected) {
+    const result = engine.current?.placePaintingPiece(holeId, selected);
+    if (result?.ok) persist(engine.current.snapshot(), 'paused');
+    return result;
+  }
+  function convertPaintingSpare() {
+    const spare = engine.current?.convertPaintingSpare();
+    if (spare) persist(engine.current.snapshot(), 'paused');
+    return spare;
+  }
+  function closePainting() {
+    engine.current?.closePainting();
+    changeStatus('playing');
+    persist(engine.current.snapshot(), 'playing');
+  }
   return <div className="platform-game" data-game-status={status} data-adventure={!!stats.adventure} data-rooms data-level={level.id} data-player-positions={JSON.stringify(stats.positions)} data-platform-count={stats.platforms} data-route={level.id} data-enemy-count={stats.enemies} data-boss-active={!!stats.boss}>
     <div className="game-canvas" ref={host} />
     {stats.rooms && stats.survival && !isPauseBook && !['loading','ready','worlds','camp','error','overview','options','weapon-bindings'].includes(status) && <RoomHud stats={stats} person={person} isGamepad={isGamepad} isPlaying={status === 'playing'} warning={!sync.isSaved && !sync.message.startsWith('正在') ? sync.message : ''} onPause={pause} touchProps={touchProps} />}
@@ -361,8 +380,10 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     {status==='playing'&&stats.bossTarget&&<div className="boss-target" aria-hidden="true" style={{left:`${stats.bossTarget.x}%`,top:`${stats.bossTarget.y}%`}}><img src="./assets/enemy-burst.webp" alt=""/><span>躲开这里</span></div>}
     <div className="damage-popups" aria-hidden="true">{stats.damageNumbers?.map(hit=><span key={hit.id} className={hit.isPlayer?'damage-number player-damage':'damage-number'} style={{left:`${Math.max(3,Math.min(95,hit.x))}%`,top:`max(var(--damage-min-top,22%),${Math.min(85,hit.y)}%)`}}>{hit.damage?`−${hit.damage}`:'格挡'}{hit.count>1&&<small>×{hit.count}</small>}{hit.damage>0&&hit.blocked>0&&<small>减伤 {hit.blocked}</small>}</span>)}</div>
     {status === 'playing' && stats.guide && <div className="treasure-guide"><img src="./assets/collectible-star.webp" alt=""/>{stats.guide.direction}</div>}
+    {status === 'playing' && stats.paintingGuide && stats.painting && <div className="treasure-guide painting-guide"><img src={stats.painting.source} alt=""/>{stats.paintingGuide.direction}</div>}
     {!isPauseBook && stats.message && stats.message !== stats.rooms?.forest?.hint && !stats.boss?.warning && !stats.boss?.casting && <div className="adventure-message" role="status">{stats.message}</div>}
     {status === 'reward' && stats.pendingReward && <RewardPanel key={`${stats.pendingReward.id}:${stats.pendingReward.player}:${stats.pendingReward.rerolls || 0}`} reward={stats.pendingReward} adventure={stats.adventure} onChoose={selectReward} onRecycle={recyclePending} onReroll={rerollPending} onExit={exit}/>}
+    {status === 'painting' && stats.painting && <PaintingPanel painting={stats.painting} onPlace={placePaintingPiece} onConvert={convertPaintingSpare} onClose={closePainting}/>}
     {isPickingWorld && <WorldPicker levelIndex={levelIndex} isSwitching={status === 'worlds'} freshOnly={entry === 'new' && status === 'ready'} onChoose={chooseWorld} onLaunchGame={landmark => onLaunchGame ? onLaunchGame(landmark) : false} onBack={backFromWorldPicker} />}
     {status === 'camp' && <CharacterCamp character={character} build={starterBuild} locked={locked} isSound={isSound} onBuild={build=>setStarterBuilds(previous=>({...previous,[character]:build}))} onSelect={id => { setCharacter(id); engine.current.selectCharacter(id); }} onBack={() => { enterCamp.current = false; if (!pickerOrigin.current && picked && onBackToWorlds) onBackToWorlds(level.themeId); else changeStatus(pickerOrigin.current ? 'worlds' : 'ready'); }} onStart={()=>{if(engine.current.configureStarter(starterBuild,getPlaySettings().difficulty,locked))start();}}/>}
     {status==='life-loot'&&stats.pendingLifeLoot!==null&&<LifeLootPanel key={stats.pendingLifeLoot} enemyId={stats.pendingLifeLoot} adventure={stats.adventure} survival={stats.survival} onChoose={chooseLifeLoot} onLeave={leaveLifeLoot} onExit={exit}/>}

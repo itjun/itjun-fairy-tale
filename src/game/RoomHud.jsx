@@ -11,6 +11,7 @@ import { ATTACK_KEYS, attackBindings, attackItem } from './attack-bindings.js';
 import { AttackSlotContent } from './AttackSlots.jsx';
 import { formatPlaytime } from '../playtime.js';
 import './rooms.css';
+import './painting.css';
 
 // 进度条上每间房用一个字，孩子一眼能认出来。
 const RESCUE_STATUS = ['待寻找', '找到线索', '桥已通', '听到鸟鸣', '跟随中', '已回巢'];
@@ -66,6 +67,7 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
     </div>}
     <aside className="room-hud-side" aria-label="碎片和积分">
       <span><img src="./assets/upgrade-recycle.webp" alt="" />碎片 <b>{stats.adventure?.resources?.balance || 0}</b></span>
+      {rooms.painting && <span className="room-hud-painting" title={rooms.painting.title}><img src={rooms.painting.source} alt="" />{rooms.painting.title} <b>{rooms.painting.placed}/{rooms.painting.total}</b></span>}
       <span>积分 <b key={stats.score} className="score-total">{stats.score}</b></span>
       <span className="room-hud-playtime">已玩 <b>{formatPlaytime(stats.seconds)}</b></span>
       {rooms.combo >= 2 && <span key={rooms.combo} className="room-hud-combo">连击 {rooms.combo}</span>}

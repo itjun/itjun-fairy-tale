@@ -18,7 +18,7 @@ test('画册一共 11 页，每页 6 块，新画册什么都没点亮', () => {
   assert.deepEqual(unlockedStamps(album), []);
 });
 
-test('五个来源各自点亮拼块，同一位首领和精英只算第一次', () => {
+test('六个来源各自点亮拼块，同一位首领和精英只算第一次', () => {
   let album = emptyAlbum();
   let result = recordAlbum(album, { type: 'boss', themeId: 'rainbow' });
   assert.equal(result.gained, 1);

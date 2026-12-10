@@ -37,7 +37,7 @@ export function unlockImage(item) {
   return (item.type === 'weapon' ? WEAPONS : item.type === 'spell' ? SPELLS : item.type === 'upgrade' ? UPGRADES : ALBUM_STAMPS)[item.id].image;
 }
 
-export function emptyAlbum() { return { version: 1, claimed: [], stars: 0, chests: 0, gifts: 0, kills: {}, owned: [] }; }
+export function emptyAlbum() { return { version: 1, claimed: [], stars: 0, chests: 0, gifts: 0, kills: {}, owned: [], paintings: [] }; }
 const THEMES = LEVELS.map(level => level.id);
 const isClaim = id => typeof id === 'string' && /^(boss|elite):[a-z]+$/.test(id) && THEMES.includes(id.split(':')[1]);
 const isOwned = id => typeof id === 'string' && /^(weapon|upgrade|spell):[a-zA-Z]+$/.test(id) && Object.hasOwn({ weapon: WEAPONS, upgrade: UPGRADES, spell: SPELLS }[id.split(':')[0]], id.split(':')[1]);
@@ -46,7 +46,8 @@ export function isValidAlbum(album) {
   return album?.version === 1 && Array.isArray(album.claimed) && album.claimed.length <= 16 && new Set(album.claimed).size === album.claimed.length && album.claimed.every(isClaim)
     && isCount(album.stars) && isCount(album.chests) && isCount(album.gifts)
     && !!album.kills && !Array.isArray(album.kills) && Object.entries(album.kills).every(([kind, count]) => Object.hasOwn(MONSTERS, kind) && isCount(count))
-    && Array.isArray(album.owned) && new Set(album.owned).size === album.owned.length && album.owned.every(isOwned);
+    && Array.isArray(album.owned) && new Set(album.owned).size === album.owned.length && album.owned.every(isOwned)
+    && (album.paintings === undefined || Array.isArray(album.paintings) && album.paintings.length <= THEMES.length && new Set(album.paintings).size === album.paintings.length && album.paintings.every(id => THEMES.includes(id)));
 }
 export function readAlbum() {
   try { const album = JSON.parse(localStorage.getItem(ALBUM_KEY)); if (isValidAlbum(album)) return album; }
@@ -69,6 +70,7 @@ export function albumSources(album) {
     { name: '解开宝箱房和贴纸门', count: Math.min(CHEST_PIECE_LIMIT, album.chests) + Math.min(GIFT_PIECE_LIMIT, album.gifts), limit: CHEST_PIECE_LIMIT + GIFT_PIECE_LIMIT },
     { name: `每攒 ${STARS_PER_PIECE} 颗房间星`, count: Math.floor(album.stars / STARS_PER_PIECE), limit: null },
     { name: `同一种怪打倒 ${KILLS_PER_PIECE} 只`, count: Object.values(album.kills).filter(count => count >= KILLS_PER_PIECE).length, limit: Object.keys(MONSTERS).length },
+    { name: '补完一幅画', count: (album.paintings || []).length, limit: THEMES.length },
   ];
 }
 export function albumPieces(album) {
@@ -104,6 +106,7 @@ export function recordAlbum(album, event) {
   else if (event.type === 'gift') next.gifts++;
   else if (event.type === 'stars') next.stars += event.count;
   else if (event.type === 'kill' && Object.hasOwn(MONSTERS, event.kind)) next.kills[event.kind] = (next.kills[event.kind] || 0) + 1;
+  else if (event.type === 'painting' && THEMES.includes(event.themeId)) next.paintings = [...new Set([...(next.paintings || []), event.themeId])];
   const before = albumPages(album), after = albumPages(next);
   return { album: next, gained: albumPieces(next) - albumPieces(album), completed: after.filter(page => page.isComplete && !before[page.index].isComplete) };
 }
@@ -117,5 +120,5 @@ export function unlockOwned(album, adventure) {
 export function mergeAlbums(current, incoming) {
   const kills = { ...current.kills };
   for (const [kind, count] of Object.entries(incoming.kills)) kills[kind] = Math.max(kills[kind] || 0, count);
-  return { version: 1, claimed: [...new Set([...current.claimed, ...incoming.claimed])], stars: Math.max(current.stars, incoming.stars), chests: Math.max(current.chests, incoming.chests), gifts: Math.max(current.gifts, incoming.gifts), kills, owned: [...new Set([...current.owned, ...incoming.owned])] };
+  return { version: 1, claimed: [...new Set([...current.claimed, ...incoming.claimed])], stars: Math.max(current.stars, incoming.stars), chests: Math.max(current.chests, incoming.chests), gifts: Math.max(current.gifts, incoming.gifts), kills, owned: [...new Set([...current.owned, ...incoming.owned])], paintings: [...new Set([...(current.paintings || []), ...(incoming.paintings || [])])] };
 }

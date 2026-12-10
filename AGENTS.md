@@ -444,3 +444,12 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - 主仓库现在只保留：跳台冒险九个世界（彩虹花园、家人小镇、甜甜城堡、贝壳海边、风车草地、雪人乐园、蘑菇森林、卡通梦工场、沙漠绿洲）、三个小游戏与花园互动。世界地图上的北方雪山与东海海岛已改回跳台世界（`shared/world-atlas.js` 里 snow、beach 两个地标恢复成 `game: 'platform'`），空军基地与弹珠乐园地标随怀旧游戏一起移出；地图现在 9 个地标，全是跳台世界，跳台主线恢复成按世界顺序推进的九个世界。
 - 跳台玩法升级方向：把女儿的原画变成玩法目标。首选「画作补全」——打倒小怪掉下它自己的画片，走到关卡里的画板前把画片贴回一幅没画完的大画，画册多一页；每世界再配一次"哇"时刻；小画伴（会跟着走的小动物）放第三阶段。设计稿与交互稿见 `docs/design/painting-quest/README.md` 和 `docs/design/painting-quest/index.html`，用户选定方案后再开发，不拿概念稿当实机验收。
 - 拆分结果：`src/frame-clock.js`、`src/playtime.js`、`src/input/*` 两个仓库各留一份；`public/assets/little-player.webp`、`sister-player.webp` 随女儿原画素材留在主仓库并在红白机仓库复制一份；`public/assets/atlas-airbase.webp` 与 `scripts/build-atlas-airbase-art.mjs` 随中国战机移出；`docs/design/gun-nac-weapons/` 是跳台五类武器方案，留在主仓库，不要搬走。两边的存档键名保持不变，家人本机旧进度仍能接上。
+
+## 画作补全（2026-12-10 用户选定方案 A＋B，A 已开发并实机验收）
+
+- 跳台冒险新增「画作补全」：每个世界一幅没画完的大画，底稿用女儿原画横版图 `public/slideshow/01～11.webp`（世界与底稿对应见 `shared/paintings.js`），画板摆在每间房门口的木架上，空位坐标按百分比记，底稿与空位共用同一套坐标。
+- 打倒普通小怪立刻留下一片画片，就是它自己的样子（首领、分身和召唤出来的不掉）；画片与进度存在 `adventure.paintings[世界]`，随本次冒险跨关与存档保留，旧存档没有这一块按空处理、不清档。
+- 画板沿用世界物件的交互范式：站到画板前按「上」（W／ArrowUp／触屏「进」／手柄摇杆上推）打开贴画面板，**不用攻击键**（J／K／L 是武器键）。贴画面板打开时游戏暂停，初始不选中任何画片；点画上的空位就贴上对得上的画片，手里选着别的画片贴错会弹回并说明要哪一种，不扣血、不丢片；多余画片可换彩笔碎片。
+- 补完一幅画给 6 片彩笔碎片和 1 张重抽券，画册点亮一块；HUD 右上角常驻「《画名》 x/6」进度，手里握着能贴的画片时出现「左边／右边有画板」指引。
+- 方案 A 不改地形，`ADVENTURE_GENERATION_VERSION` 仍是 13。方案 B（补齐房间内容）要换地图生成方式，按本文件规矩必须先问用户旧存档怎么处理再动手。
+- 设计稿与实现说明见 `docs/design/painting-quest/README.md`（第十节），测试见 `tests/painting.test.mjs`。

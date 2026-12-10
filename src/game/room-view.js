@@ -7,6 +7,8 @@ import { DOOR_REWARDS, TILE_COLORS, doorPosition, spotPosition } from '../../sha
 import { ELITE_TRAITS } from '../../shared/monster-roles.js';
 import { SHOP_ITEMS } from './room-rewards.js';
 import { currentRoom, dropPosition, isRoomCleared, isStallSold, encounterBarrier } from './rooms.js';
+import { BOARD_CANVAS, BOARD_FRAME, BOARD_WORLD, boardSpot, paintingForTheme } from './painting.js';
+import { MONSTERS } from '../../shared/adventure-catalog.js';
 
 const FONT = 'GardenHand, "Kaiti SC", "KaiTi", sans-serif';
 const CARD_FACES = ['collectible-heart', 'collectible-star', 'collectible-rainbow'];
@@ -41,6 +43,7 @@ export class RoomViews {
       } });
     }
     for (const room of world.rooms) {
+      this.addPaintingBoard(room);
       for (const encounter of room.encounters || []) this.addBarrier(room, encounter);
       const spot = dropPosition(world, room);
       if (room.reward && !DOOR_REWARDS[room.reward].isChoice) {
@@ -63,6 +66,61 @@ export class RoomViews {
         if (enemy.hasShell && !enemy.isDefeated) engine.enemyViews.get(enemy.id).material.color.set('#9fd8ff');
       } });
     }
+  }
+  // 画板：每间房门口摆一块，底稿是女儿的原画，空位等着画片。
+  addPaintingBoard(room) {
+    const engine = this.engine, world = engine.world;
+    const painting = paintingForTheme(world.themeId);
+    const board = boardSpot(world, room.id);
+    if (!painting || !board || !engine.paintingTexture) return;
+    const platform = world.platforms[board.platformId];
+    if (!platform || platform.isMoving || platform.isEnabled === false) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = BOARD_CANVAS.width; canvas.height = BOARD_CANVAS.height;
+    const context = canvas.getContext('2d');
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    engine.textures.push(texture);
+    // 画板摆在角色后面，孩子走过去时角色不会被挡住。
+    const mesh = engine.sprite(engine.material(new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false })), board.x, board.y + BOARD_WORLD.height / 2 - 0.15, BOARD_WORLD.width, BOARD_WORLD.height, -0.35);
+    let drawn = null;
+    this.items.push({ roomId: room.id, update: (state, isCurrent) => {
+      mesh.visible = isCurrent;
+      if (!isCurrent) return;
+      const placed = engine.adventure.paintings?.[world.themeId]?.placed || {};
+      const key = Object.values(placed).join(',');
+      if (key === drawn) return;
+      drawn = key;
+      this.drawPaintingBoard(context, painting, placed);
+      texture.needsUpdate = true;
+    } });
+  }
+  drawPaintingBoard(context, painting, placed) {
+    const { width, height } = BOARD_CANVAS, frame = BOARD_FRAME;
+    context.clearRect(0, 0, width, height);
+    context.lineCap = 'round'; context.strokeStyle = '#a9743c'; context.lineWidth = 18;
+    context.beginPath();
+    context.moveTo(frame.x + frame.width * 0.24, frame.y + frame.height - 4);
+    context.lineTo(frame.x + frame.width * 0.13, height - 14);
+    context.moveTo(frame.x + frame.width * 0.76, frame.y + frame.height - 4);
+    context.lineTo(frame.x + frame.width * 0.87, height - 14);
+    context.stroke();
+    context.drawImage(this.engine.paintingTexture.image, frame.x, frame.y, frame.width, frame.height);
+    for (const hole of painting.holes) {
+      const px = frame.x + (hole.x / 100) * frame.width;
+      const py = frame.y + (hole.y / 100) * frame.height;
+      const kind = placed[hole.id];
+      if (kind) {
+        const image = this.engine.textureFor(MONSTERS[kind].image)?.image;
+        if (image) context.drawImage(image, px - 46, py - 46, 92, 92);
+        continue;
+      }
+      context.beginPath(); context.arc(px, py, 42, 0, Math.PI * 2);
+      context.setLineDash([12, 9]); context.lineWidth = 7; context.strokeStyle = '#fffdf2d0'; context.stroke();
+      context.setLineDash([]); context.lineWidth = 3; context.strokeStyle = '#6b5a45aa'; context.stroke();
+    }
+    context.lineWidth = 14; context.strokeStyle = '#a9743c';
+    context.strokeRect(frame.x - 7, frame.y - 7, frame.width + 14, frame.height + 14);
   }
   addBarrier(room, encounter) {
     const engine = this.engine, floor = engine.world.platforms[encounter.endId];

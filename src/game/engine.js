@@ -46,6 +46,7 @@ import { touchEnemy, touchSpring, saveEnemy, restoreEnemy } from './enemies.js';
 import { ICICLE_SIZE, hazardState, icicleTargets, stepMechanisms, touchingHazard, takeRoomSupply, mechanismSave, restoreMechanisms } from './hazards.js';
 import { LEVELS, themeFor } from '../../shared/levels.js';
 import { COLLECTIBLES, LEVEL_COLLECTIBLES } from './collectibles.js';
+import { ensurePainting, collectPiece, placePiece, paintingProgress, pieceCounts, convertSparePieces, wantedKinds, paintingForTheme, boardAt, boardSpot, BOARD_REACH } from './painting.js';
 
 const STEP = 1 / 120;
 // 平台素材只取画着台面的那一截。前一张表是上下两条边占图高的比例，后一张是像素框：左、上、右、下。
@@ -71,15 +72,18 @@ function continuousTerrainGeometry(tileCount) {
 }
 
 export class GardenEngine {
-  constructor(host, { seed, count, level = LEVELS[0], onComplete, onUpdate, onPause, onReady, onError, onSound, onReward, onLifeLoot, onLifeChange, onAlbum, character = 'sister', survival, adventure, difficulty, locked }) {
+  constructor(host, { seed, count, level = LEVELS[0], onComplete, onUpdate, onPause, onReady, onError, onSound, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting, character = 'sister', survival, adventure, difficulty, locked }) {
     this.host = host;
-    this.callbacks = { onUpdate, onPause, onReady, onError, onSound, onComplete, onReward, onLifeLoot, onLifeChange, onAlbum };
+    this.callbacks = { onUpdate, onPause, onReady, onError, onSound, onComplete, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting };
     this.survival = migrateSurvival(survival || newSurvival(character));
     this.stage = level; this.level = themeFor(level);
     this.adventure = migrateAdventure(structuredClone(adventure || newAdventure(seed, 1)));
     this.world = createRoomWorld(seed, level, this.adventure.cycle);
     // 选门闯房间：房间进度单独记，难度和画册里还没解锁的东西跟着这次冒险走。
     this.roomState = newRoomState(this.world);
+    // 每个世界一幅没画完的画，画片和进度跟着这次冒险走。
+    ensurePainting(this.adventure, this.world.themeId);
+    this.paintingOpen = false;
     this.spellHits = 0; this.isInteracting = false; this.attackPresses = new Set(); this.rewardAt = 0;
     this.applyRoomRules(difficulty, locked);
     this.journey = newJourney(); this.levelKey = `${level.id}:${seed}`; this.attackGate = { next: 0 }; this.enemyShots = []; this.enemyShotViews = new Map();
@@ -153,6 +157,16 @@ export class GardenEngine {
       }));
       if (this.isDisposed) return;
       const textureFor = name => textures[names.indexOf(name)];
+      // 画板的底稿用女儿的原画，跟首页轮播同一批图。
+      const painting = paintingForTheme(this.world.themeId);
+      if (painting) {
+        const texture = await loader.loadAsync(painting.source);
+        if (this.isDisposed) { texture.dispose(); return; }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+        this.textures.push(texture);
+        this.paintingTexture = texture;
+      }
       // 彩笔素材都是平面，翻面也只画一次；双面透明材质的默认两遍绘制只会增加开销。
       const spriteMaterial = name => this.material(new THREE.MeshBasicMaterial({ map: textureFor(name), transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, forceSinglePass: true }));
       this.textureFor = textureFor; this.spriteMaterial = spriteMaterial;
@@ -508,7 +522,7 @@ export class GardenEngine {
   }
   canInteract() {
     const player = this.players[0];
-    return !!(stallAt(this.world, this.roomState, player) || caveMouthAt(currentRoom(this.world, this.roomState), player));
+    return !!(stallAt(this.world, this.roomState, player) || caveMouthAt(currentRoom(this.world, this.roomState), player) || boardAt(this.world, player));
   }
   cameraTarget() {
     const averageX = this.players.reduce((sum, player) => sum + player.x, 0) / this.players.length;
@@ -665,10 +679,95 @@ export class GardenEngine {
       if (!message) { this.callbacks.onSound('block'); this.publish(resourcesFor(this.adventure).balance < item.price ? `碎片不够，${item.name}要 ${item.price} 片。` : '现在用不上这个。'); return; }
       this.skillEffects.burst(player.x, player.y + 1, this.elapsed, true); this.callbacks.onSound('skill');
       this.publish(message); this.callbacks.onLifeChange?.(this.snapshot());
+    } else if (boardAt(this.world, player)) {
+      this.openPainting();
     } else {
       const mouth = caveMouthAt(currentRoom(this.world, state), player);
       if (mouth) beginCrawl(player, mouth);
     }
+  }
+
+  // 画板：站在板子前按“上”打开贴画面板，画片从打倒的小怪那里来。
+  openPainting() {
+    const state = ensurePainting(this.adventure, this.world.themeId);
+    if (!state) return false;
+    this.paintingOpen = true;
+    this.pause(true);
+    this.publish();
+    this.callbacks.onPainting?.(this.paintingSnapshot());
+    return true;
+  }
+  closePainting() {
+    if (!this.paintingOpen) return false;
+    this.paintingOpen = false;
+    this.pause(false);
+    this.publish();
+    return true;
+  }
+  paintingSnapshot() {
+    const state = ensurePainting(this.adventure, this.world.themeId);
+    const painting = paintingForTheme(this.world.themeId);
+    if (!state || !painting) return null;
+    const progress = paintingProgress(state);
+    return {
+      themeId: painting.id, title: painting.title, source: painting.source,
+      holes: painting.holes.map(hole => ({ id: hole.id, kind: hole.kind, x: hole.x, y: hole.y, name: MONSTERS[hole.kind].name, image: MONSTERS[hole.kind].image, isFilled: !!state.placed[hole.id] })),
+      pieces: pieceCounts(state),
+      placed: progress.placed, total: progress.total, carrying: progress.carrying,
+      isComplete: progress.placed === progress.total,
+    };
+  }
+  // 手里有能贴的画片时，指一下画板在哪。
+  paintingGuide() {
+    const state = ensurePainting(this.adventure, this.world.themeId);
+    if (!state) return null;
+    const wanted = wantedKinds(state);
+    if (!state.pieces.some(kind => wanted.includes(kind))) return null;
+    const board = boardSpot(this.world, this.roomState.roomId);
+    if (!board) return null;
+    const player = this.players[0];
+    if (Math.abs(player.x - board.x) < BOARD_REACH) return null;
+    return { x: board.x, y: board.y + 2.6, direction: board.x < player.x ? '左边有画板' : '右边有画板' };
+  }
+  placePaintingPiece(holeId, selectedKind) {
+    if (!this.paintingOpen) return { ok: false, reason: 'closed' };
+    const state = ensurePainting(this.adventure, this.world.themeId);
+    const painting = paintingForTheme(this.world.themeId);
+    const hole = painting?.holes.find(item => item.id === holeId);
+    if (!state || !hole) return { ok: false, reason: 'unknown' };
+    if (state.placed[holeId]) return { ok: false, reason: 'filled' };
+    // 手里选着别的画片时贴错了：画片弹回手里，不扣血也不丢。
+    if (selectedKind && selectedKind !== hole.kind) return { ok: false, reason: 'mismatch', need: hole.kind, needName: MONSTERS[hole.kind].name };
+    const result = placePiece(state, holeId);
+    if (!result.ok) return result;
+    this.adventure.revision++;
+    this.callbacks.onSound('flower');
+    this.skillEffects.burst(this.players[0].x, this.players[0].y + 1, this.elapsed, true);
+    if (result.isComplete) this.finishPainting(painting.title);
+    else this.publish(`贴上一片${result.name}画片！`);
+    return result;
+  }
+  // 画上用不上的画片，换成彩笔碎片。
+  convertPaintingSpare() {
+    if (!this.paintingOpen) return 0;
+    const state = ensurePainting(this.adventure, this.world.themeId);
+    if (!state) return 0;
+    const spare = convertSparePieces(state);
+    if (!spare) return 0;
+    resourcesFor(this.adventure).balance += spare * 2;
+    this.adventure.revision++;
+    this.callbacks.onSound('skill');
+    this.publish(`${spare} 片多余的画片换成 ${spare * 2} 片彩笔碎片。`);
+    return spare;
+  }
+  finishPainting(title) {
+    const resources = resourcesFor(this.adventure);
+    resources.balance += 6;
+    resources.rerolls = Math.min(9, (resources.rerolls || 0) + 1);
+    this.adventure.revision++;
+    this.callbacks.onAlbum?.({ type: 'painting', themeId: this.world.themeId });
+    this.callbacks.onSound('checkpoint');
+    this.publish(`《${title}》补完啦！得到 6 片彩笔碎片和 1 张重抽券。`);
   }
   rerollPending(expectedId) {
     if (!this.isPaused || this.journey.pending?.id !== expectedId || !rerollReward(this.adventure, this.journey, this.survival)) return false;
@@ -678,6 +777,8 @@ export class GardenEngine {
     const world = this.world, state = this.roomState, room = currentRoom(world, state), player = this.players[0];
     const stall = stallAt(world, state, player), resources = resourcesFor(this.adventure);
     const caveMouth = caveMouthAt(room, player);
+    const board = boardAt(world, player);
+    const painting = this.paintingSnapshot();
     const traversal = room.traversal;
     const isClimbing = !!player.grip;
     const canDescend = !!climbEntryAt(traversal, player);
@@ -697,8 +798,9 @@ export class GardenEngine {
       stars: starTotal(state), combo: state.combo, difficulty: this.adventure.difficulty,
       puzzle: room.puzzle ? { kind: room.puzzle.kind, ...PUZZLES[room.puzzle.kind] } : null,
       doors: world.doors.filter(item => item.roomId === room.id).map(item => ({ id: item.id })),
-      prompt: stall ? (isStallSold(state, stall) ? '卖完了' : `买${SHOP_ITEMS[stall.id].name}`) : caveMouth ? caveMouth.label || (cave ? '出洞' : traversal?.cave?.name ? `进入${traversal.cave.name}` : '进洞') : '',
+      prompt: stall ? (isStallSold(state, stall) ? '卖完了' : `买${SHOP_ITEMS[stall.id].name}`) : caveMouth ? caveMouth.label || (cave ? '出洞' : traversal?.cave?.name ? `进入${traversal.cave.name}` : '进洞') : board ? '看画板' : '',
       sets: setCounts(this.adventure), rerolls: resources.rerolls || 0, tierUp: resources.tierUp || 0,
+      painting: painting ? { title: painting.title, placed: painting.placed, total: painting.total, carrying: painting.carrying, source: painting.source, isComplete: painting.isComplete } : null,
     };
   }
   recoverAt(point) {
@@ -1013,6 +1115,8 @@ export class GardenEngine {
     rollCombatLoot(this.combatLoot ||= newCombatLoot(), this.world, enemy, this.players[0]);
     if(enemy.isBoss)for(const shot of this.enemyShots)if(shot.bossId===enemy.id)shot.isActive=false;
     if (enemy.kind === 'candy' || enemy.trait === 'split') releaseCandyChildren(enemy, this.world.enemies);
+    // 打倒小怪留下一片画片，就是它自己的样子。
+    const piece = this.givePaintingPiece(enemy);
     if (recordCombo(this.roomState)) { resourcesFor(this.adventure).balance++; this.comboNotice = `连击 ${this.roomState.combo}，得到 1 片碎片！`; }
     if (enemy.isBoss) this.callbacks.onAlbum?.({ type: 'boss', themeId: this.world.themeId });
     else if (!enemy.parentId) this.callbacks.onAlbum?.({ type: 'kill', kind: enemy.kind });
@@ -1024,7 +1128,14 @@ export class GardenEngine {
     const points=enemy.points+(enemy.drop?COLLECTIBLES[enemy.drop].points:0);
     this.pickups.push({id:`enemy-${enemy.id}`,kind:enemy.drop,points,x:enemy.x,y:enemy.y+2,at:this.elapsed});
     if(enemy.isBoss)this.callbacks.onSound('boss-defeat');
-    this.publish(enemy.isBoss ? `${enemy.name}挑战成功！去出口领奖励。` : `打败小怪，+${points} 分！${this.comboNotice || this.recoveryNotice || ''}`); this.recoveryNotice = ''; this.comboNotice = '';
+    this.publish(enemy.isBoss ? `${enemy.name}挑战成功！去出口领奖励。` : `打败小怪，+${points} 分！${[this.comboNotice, this.recoveryNotice, piece ? `得到一片${piece.name}画片！` : ''].filter(Boolean).join('')}`); this.recoveryNotice = ''; this.comboNotice = '';
+  }
+  givePaintingPiece(enemy) {
+    if (enemy.isBoss || enemy.parentId || enemy.isSummoned) return null;
+    const state = ensurePainting(this.adventure, this.world.themeId);
+    if (!state || !collectPiece(state, enemy.kind)) return null;
+    this.adventure.revision++;
+    return MONSTERS[enemy.kind];
   }
   selectReward(index, expectedId, expectedPlayer) {
     if (this.survival?.phase && this.survival.phase !== 'alive' || !this.isPaused || this.journey.pending?.id !== expectedId || this.journey.pending?.player !== expectedPlayer) return false;
@@ -1111,6 +1222,7 @@ export class GardenEngine {
     const treasure = powers.guide ? this.world.treasures.filter(t => !this.collectedIds.includes(t.id) && Math.abs(t.x-this.players[0].x) < 35).sort((a,b) => Math.abs(a.x-this.players[0].x)-Math.abs(b.x-this.players[0].x))[0] : null;
     this.damageNumbers=this.damageNumbers.filter(hit=>this.elapsed-hit.at<1.1).slice(-24);
     const boss=bossStatus(this.world,this.elapsed);
+    const paintingGuide=this.paintingGuide();
     return { ...score, boss, bossTarget:boss?.warning?project(boss.warningX,boss.warningY):null, damageNumbers:this.damageNumbers.map(hit=>({...hit,...project(hit.x,hit.y+(this.elapsed-hit.at)*1.4)})), weaponStats:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponDamage(id,this.adventure.growth?.power || 0,weaponRank(this.adventure,id))])), weaponCounts:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponShotCount(id,upgradePower(this.adventure,0,id))])), activeWeapons:activeWeapons(this.adventure), timedEffects:{...this.adventure.effects}, hazards:(this.world.hazards || []).filter(h=>Math.abs(h.x-this.players[0].x)<12).map(h=>({...h,...hazardState(h,this.elapsed),...project(h.x,h.y+3)})), survival: structuredClone(this.survival), skill:this.adventure.loadouts[0].weapon, skillRevision:this.adventure.revision,
       adventure: structuredClone(this.adventure), pendingReward: this.journey.pending ? structuredClone(this.journey.pending) : null,
       busyAttacks: [...new Set([...this.adventure.magic.active.map(effect => effect.id), ...this.waves.map(attackSource)])],
@@ -1118,6 +1230,8 @@ export class GardenEngine {
       rooms: this.roomSnapshot(),
       enemyGuide: this.players[0].safe?.isCave ? null : roomEnemyGuide(this.world, this.roomState, this.players[0], project, this.difficulty.isExtraWave, { width: this.host.clientWidth, height: this.host.clientHeight }),
       guide: treasure ? { ...project(treasure.x, treasure.y), direction: treasure.x < this.players[0].x ? '左边有宝物' : '右边有宝物' } : null,
+      painting: this.paintingSnapshot(),
+      paintingGuide: paintingGuide ? { ...project(paintingGuide.x, paintingGuide.y), direction: paintingGuide.direction } : null,
       requiredFlowers:this.world.requiredFlowers,totalProgress:this.world.zones.length,defeatedIds:[...this.defeatedIds], flowers: this.collected, collectedIds: [...this.collectedIds], pickups, collection: score.collection, distance: this.distance,
       gardens: this.furthestPlatform, platform: this.furthestPlatform, seconds: Math.floor(this.elapsed),
       isCompleted: this.isCompleted, message: this.message,

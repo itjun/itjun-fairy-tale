@@ -7,10 +7,11 @@ import { DIFFICULTIES } from './difficulty.js';
 import { addLife } from './characters.js';
 import { newMagic, isValidMagic, CHARGE_PER_HIT } from './magic.js';
 import { attackBindings, isValidAttackBindings } from './attack-bindings.js';
+import { isValidPaintings } from './painting.js';
 export { WEAPONS, UPGRADES };
 
 export function newAdventure(seed, count = 1) {
-  return { version: 2, cycle: 1, starterVersion:1, seed, resources: newResources(), growth:newGrowth(), effects: {}, weapons: ['moonblade'], attackBindings: ['moonblade', null, null], weaponRanks:{}, qualities:{}, magic:newMagic(), revivalWaves:0, counterShield:0, upgrades: {}, loadouts: Array.from({ length: count }, () => ({ weapon: 'moonblade', weapons: ['moonblade'], upgrades: [] })), revision: 0 };
+  return { version: 2, cycle: 1, starterVersion:1, seed, resources: newResources(), growth:newGrowth(), effects: {}, weapons: ['moonblade'], attackBindings: ['moonblade', null, null], weaponRanks:{}, qualities:{}, magic:newMagic(), revivalWaves:0, counterShield:0, upgrades: {}, paintings: {}, loadouts: Array.from({ length: count }, () => ({ weapon: 'moonblade', weapons: ['moonblade'], upgrades: [] })), revision: 0 };
 }
 export function newJourney() { return { routes: {}, claimed: [], pending: null, queued: [], fragments: 0 }; }
 export function activeWeapons(adventure, index = 0) { return adventure.loadouts[index].weapons || [adventure.loadouts[index].weapon]; }
@@ -42,6 +43,7 @@ export function migrateAdventure(adventure) {
     for (const loadout of adventure.loadouts) { loadout.weapons = [...adventure.weapons]; loadout.upgrades = Object.keys(adventure.upgrades); }
   }
   adventure.attackBindings ??= attackBindings(adventure);
+  adventure.paintings ||= {};
   return adventure;
 }
 export function upgradePower(adventure, index = 0, weapon) {
@@ -139,6 +141,7 @@ export function isValidAdventure(adventure, count) {
     && ['revivalWaves','counterShield'].every(k=>adventure[k]===undefined||Number.isInteger(adventure[k])&&adventure[k]>=0&&adventure[k]<=10000)
     && (adventure.starter===undefined || adventure.starter && Array.isArray(adventure.starter.weapons)&&adventure.starter.weapons.length===1&&adventure.starter.weapons.every(id=>WEAPONS[id])&&Array.isArray(adventure.starter.upgrades)&&adventure.starter.upgrades.length<=2&&adventure.starter.upgrades.every(id=>UPGRADES[id]))
     && (adventure.starterVersion===undefined || adventure.starterVersion===1)
+    && isValidPaintings(adventure.paintings)
     && Number.isSafeInteger(adventure.revision) && adventure.revision >= 0
     && (adventure.version === 1 || adventure.effects && Object.entries(adventure.effects).every(([id,seconds]) => TIMED_ITEMS[id] && Number.isFinite(seconds) && seconds > 0 && seconds <= TIMED_ITEMS[id].duration * 2))
     && isUnique(adventure.weapons, WEAPONS) && adventure.weapons.length>0

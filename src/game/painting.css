@@ -1,0 +1,26 @@
+/* 贴画面板：原画底稿加空位，下面一排手里的画片。 */
+.painting-panel{ position:absolute; inset:auto 0 0; z-index:6; display:flex; flex-direction:column; height:76%; min-height:64%; max-height:76%; overflow:hidden; padding:14px 3% 10px; background:#fff2db url('/assets/paper-texture.webp') center/450px; background-blend-mode:soft-light; color:#684a31; font-family:var(--hand-font); }
+.painting-heading{ flex:none; text-align:center; }
+#root .painting-heading h2{ font:700 clamp(24px,3vw,48px)/1.2 var(--hand-font); margin:0 0 3px; color:#684a31; }
+.painting-heading p{ margin:0; font-size:clamp(16px,1.5vw,25px); }
+.painting-heading small{ display:block; font-size:15px; margin:2px 0 6px; color:#82735a; }
+.painting-board{ flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+.painting-stage{ position:relative; max-width:min(94%,900px); max-height:100%; aspect-ratio:1672/941; }
+.painting-paper{ display:block; width:100%; height:100%; object-fit:contain; border:9px solid #a9743c; border-radius:10px; background:#fffdf4; box-shadow:0 5px 0 #8a5f31; }
+.painting-hole{ position:absolute; width:clamp(42px,5.6vw,86px); aspect-ratio:1; transform:translate(-50%,-50%); padding:0; border:none; background:transparent; cursor:pointer; }
+.painting-hole img{ width:100%; height:100%; object-fit:contain; opacity:.28; }
+.painting-hole[data-filled] img{ opacity:1; }
+.painting-hole:not([data-filled])::after{ content:''; position:absolute; inset:4%; border:4px dashed #fffdf2cc; border-radius:50%; box-shadow:0 0 0 2px #6b5a45aa; }
+.painting-hole:focus-visible{ outline:4px solid #733b76; outline-offset:2px; border-radius:50%; }
+.painting-pieces{ flex:none; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+.painting-piece{ display:flex; align-items:center; gap:8px; padding:4px 14px; font-size:clamp(15px,1.4vw,23px); color:#62442e; background:transparent; border:6px solid transparent; border-image:url('/assets/ui-button-cream.webp') 128 fill / 16px / 0 stretch; border-radius:0; }
+.painting-piece img{ width:52px; height:52px; object-fit:contain; }
+.painting-piece[aria-pressed=true]{ background:#f6c431; border-image:none; border-style:solid; border-width:6px; border-color:#b87a14; border-radius:22px 26px 18px 24px; }
+.painting-empty{ margin:0; font-size:19px; color:#82735a; }
+.painting-notice{ flex:none; margin:4px 0 0; text-align:center; font-size:19px; color:#a0465f; }
+.painting-panel footer{ flex:none; display:flex; gap:22px; justify-content:center; align-items:center; margin-top:6px; font-size:18px; }
+.painting-panel footer button{ font-size:17px; min-height:46px; }
+.room-hud-painting{ display:flex; align-items:center; gap:6px; }
+.room-hud-painting img{ width:44px; height:25px; object-fit:cover; border:2px solid #c9a978; border-radius:5px; }
+@media(max-width:850px){ .painting-panel{ padding:10px 10px 8px; height:82%; max-height:82%; } .painting-heading small{ display:none; } .painting-piece img{ width:40px; height:40px; } }
+@media(max-height:600px){ .painting-panel{ height:86%; max-height:86%; } .painting-heading p{ font-size:16px; } }
