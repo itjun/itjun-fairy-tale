@@ -23,7 +23,10 @@ export function storyRoom(world, stage, builder, name, kind = 'mechanism', rewar
     room.path.push(p.id);
     return p;
   }
-  function trail(points, skin) { return points.map(([x,y,w=7]) => tile(x,y,w,skin)); }
+  function trail(points, skin) {
+    // 主路标一下：后面算捷径要分清主路和支路。
+    return points.map(([x,y,w=7]) => Object.assign(tile(x,y,w,skin), { isTrail: true }));
+  }
   function contour(points, skin, heights) {
     return trail(stage.baseId ? points.map(([x,,w],i)=>[x,heights[i],w]) : points,skin);
   }

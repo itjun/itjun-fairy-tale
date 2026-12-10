@@ -221,6 +221,73 @@ export function addUpperGalleries(world, options = {}) {
 }
 
 
+
+// 层间连通与捷径：靠几何关系算出来，不改地形。
+// 层间连通 = 不同层的两块台横向够近、竖直差在一两层之内，跳得过去。
+// 捷径 = 一条支线的两头都落在主路上，中间那一大段可以跳过——这就是箱庭里的"回头捷径"。
+export function computeRegionLinks(world, options = {}) {
+  const reach = options.reach ?? 3.4;
+  const rise = options.rise ?? LAYER * 1.7;
+  for (const region of world.regions || []) {
+    const platforms = region.platformIds.map(id => world.platforms[id]).filter(Boolean);
+    const links = [];
+    for (const from of platforms) {
+      for (const to of platforms) {
+        if (from === to || from.layerId === to.layerId) continue;
+        if (from.isMoving || to.isMoving) continue;
+        const gap = Math.abs(from.x - to.x) - (from.width + to.width) / 2;
+        const up = to.y - from.y;
+        if (gap > reach || up <= 0.3 || up > rise) continue;
+        links.push({ from: from.id, to: to.id, fromLayer: from.layerId, toLayer: to.layerId, gap: Math.round(gap * 100) / 100 });
+      }
+    }
+    links.sort((a, b) => a.gap - b.gap);
+    region.layerLinks = links;
+    region.shortcuts = findShortcuts(world, region, options);
+  }
+  return world;
+}
+
+// 捷径 = 从主路出发、只走支路、绕回另一处主路，而且两头隔得够远：走它能省下一大段。
+function findShortcuts(world, region, options = {}) {
+  const minGap = options.minGap ?? 12;
+  const shortcuts = [];
+  for (const roomId of region.roomIds) {
+    const room = world.rooms[roomId];
+    const platforms = (room.platformIds || []).map(id => world.platforms[id]).filter(Boolean)
+      .filter(platform => !platform.isMoving && !platform.isCrumbling && !platform.slope);
+    const trail = platforms.filter(platform => platform.isTrail);
+    if (trail.length < 2) continue;
+    const trailIds = new Set(trail.map(platform => platform.id));
+    const branches = platforms.filter(platform => !trailIds.has(platform.id));
+    const canJump = (a, b) => Math.abs(a.x - b.x) - (a.width + b.width) / 2 <= 3.4 && Math.abs(a.y - b.y) <= LAYER * 1.8;
+    for (const start of trail) {
+      const seen = new Set([start.id]);
+      const queue = branches.filter(branch => canJump(start, branch)).map(branch => [branch, start]);
+      while (queue.length) {
+        const [platform, origin] = queue.shift();
+        if (seen.has(platform.id)) continue;
+        seen.add(platform.id);
+        if (trailIds.has(platform.id)) {
+          const gap = Math.abs(platform.x - origin.x);
+          if (gap >= minGap) shortcuts.push({ roomId, from: origin.id, to: platform.id, fromLayer: origin.layerId, toLayer: platform.layerId, skipped: Math.round(gap) });
+          continue;
+        }
+        for (const next of branches) if (!seen.has(next.id) && canJump(platform, next)) queue.push([next, origin]);
+      }
+    }
+    // 两块主路台横向隔得远却跳得到：这就是省下一大段的近路。
+    for (const link of region.layerLinks) {
+      const from = world.platforms[link.from], to = world.platforms[link.to];
+      if (!from || !to || !from.isTrail || !to.isTrail) continue;
+      const gap = Math.abs(from.x - to.x);
+      if (gap < minGap) continue;
+      shortcuts.push({ roomId, from: from.id, to: to.id, fromLayer: from.layerId, toLayer: to.layerId, skipped: Math.round(gap) });
+    }
+  }
+  return shortcuts;
+}
+
 // 房间里的机关数据（风、载具、攀爬墙、洞窟）用的是绝对高度，房间抬高时这些数据要跟着抬。
 export function shiftRoomData(world) {
   for (const room of world.rooms || []) {

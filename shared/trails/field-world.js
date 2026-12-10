@@ -74,7 +74,9 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
   }
   // 断岸之间由本房间的高路、洞窟、风筒或载具接通。
   function mainTrail(nodes, heights, breaks=[], extra={}) {
-    return stage.baseId ? path(nodes.map(([x,,width], i) => [x, heights[i], width]), extra, breaks) : path(nodes, extra);
+    // 主路标一下：后面算捷径要分清主路和支路。
+    const trail = { ...extra, isTrail: true };
+    return stage.baseId ? path(nodes.map(([x,,width], i) => [x, heights[i], width]), trail, breaks) : path(nodes, trail);
   }
   function station(key,p,icon,label,options={}) {
     const stop={key,platformId:p.id,icon,label,after:[],...options};

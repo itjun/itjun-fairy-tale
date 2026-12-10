@@ -28,6 +28,7 @@ export function buildFlowerValley(world, stage, builder, placeBoss, extended = f
   }
   function land(x, y, width, extra = {}) {
     const p = builder.add(x + offset, y, width, { roomId: room.id, ...extra });
+    if (!extra.channel) p.isTrail = true;
     room.platformIds.push(p.id);
     room.path.push(p.id);
     return p;

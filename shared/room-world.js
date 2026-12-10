@@ -15,7 +15,7 @@ import { ARENAS, LAYER, ROOM_SHAPES, addTraps, createBuilder, homesOf, patternsF
 import { buildDesertRoute, finishTraversal } from './room-traversal.js';
 import { expandDesertExpedition } from './desert-expedition.js';
 import { SHOP_STALLS } from './trails/battle-room.js';
-import { assignRegions, shiftRoomData } from './regions.js';
+import { assignRegions, computeRegionLinks, shiftRoomData } from './regions.js';
 
 export const ROOM_KINDS = Object.freeze({
   intro: { name: '开场房', hint: '先熟悉这个世界的机关' },
@@ -367,6 +367,7 @@ export function createRoomWorld(seed, selected, cycle = 1) {
     applyCycleHealth(world, cycle);
     shiftRoomData(world);
     assignRegions(world);
+    computeRegionLinks(world);
     return world;
   }
   const layers = [[{ kind: 'intro', reward: null }], ...planDoors(stage, random), [{ kind: 'boss', reward: null }]];
@@ -466,6 +467,7 @@ export function createRoomWorld(seed, selected, cycle = 1) {
   applyCycleHealth(world, cycle);
   shiftRoomData(world);
   assignRegions(world);
+  computeRegionLinks(world);
   return world;
 }
 

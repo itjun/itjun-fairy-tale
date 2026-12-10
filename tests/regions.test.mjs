@@ -165,6 +165,39 @@ test('区域之间没有回头路：跨区域捷径一张都没有', () => {
   }
 });
 
+test('每个区域都算出层间连通，连接都落在同一个区域里', () => {
+  for (const stage of MULTI_ROOM) {
+    const world = createRoomWorld(SEED, stage);
+    for (const region of world.regions) {
+      assert.ok(region.layerLinks.length > 0, `${stage.id}：区域 ${region.id} 没有层间连接`);
+      for (const link of region.layerLinks) {
+        const from = world.platforms[link.from], to = world.platforms[link.to];
+        assert.ok(from && to, `${stage.id}：区域 ${region.id} 的连接指向不存在的台`);
+        assert.equal(from.regionId, region.id);
+        assert.equal(to.regionId, region.id);
+        assert.notEqual(from.layerId, to.layerId, '层间连接的两端不该在同一层');
+        assert.ok(Math.abs(from.x - to.x) - (from.width + to.width) / 2 <= 3.5, '连接的两端跳不过去');
+      }
+    }
+  }
+});
+
+test('区域之间没有回头路：跨区域捷径一张都没有', () => {
+  for (const stage of MULTI_ROOM) {
+    const world = createRoomWorld(SEED, stage);
+    for (const region of world.regions) {
+      assert.deepEqual(region.crossRegionShortcuts, [], `${stage.id}：区域 ${region.id} 出现了跨区域回头路`);
+      for (const shortcut of region.shortcuts) {
+        const from = world.platforms[shortcut.from], to = world.platforms[shortcut.to];
+        assert.ok(from && to);
+        assert.equal(from.regionId, region.id, '捷径只能留在同一个区域里');
+        assert.equal(to.regionId, region.id);
+        assert.ok(shortcut.skipped >= 12, '捷径要能省下一大段路');
+      }
+    }
+  }
+});
+
 test('重新标一次区域结果一样', () => {
   const stage = MULTI_ROOM[0];
   const world = createRoomWorld(SEED, stage);
