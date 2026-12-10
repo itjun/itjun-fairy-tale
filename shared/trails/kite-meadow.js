@@ -65,5 +65,5 @@ function skyFair(p) {
 export const kiteMeadow={id:'meadow-kite-post',theme:'meadow',title:'借风送信',subtitle:'迎风起跳，给风车山脊送信',story:'找到飘动的风带，跳进去。纸鸢会带你飞到高处，也能顺横风飞过草沟。',landmark:vane,
   monsters:['squirrel','dandelion','leaf'],arena:'风车庆典台',chapters(random){
     const middle=[['风车机房',mill],['横风草沟',span]];if(random()<.5)middle.reverse();
-    return [['试飞草坡',school],...middle,['牧场哨口',null],['双风台接力',relay],['草地邮局',letters],['山脊风节',skyFair]];
+    return [['试飞草坡',school],...middle,['牧场哨口',null],['风车小卖部',null,'shop'],['草坡长廊',null,1],['双风台接力',relay],['草地邮局',letters],['山脊风节',skyFair],['牧羊大将',null,'elite'],['牧场百宝箱',null,'puzzle']];
   }};

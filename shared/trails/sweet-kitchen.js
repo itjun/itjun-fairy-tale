@@ -72,5 +72,5 @@ export const sweetKitchen={id:'sweet-banquet',theme:'sweet',title:'城堡甜点�
   monsters:['jelly','flowerpot','puff'],arena:'糖霜宴会厅',chapters(random){
     const middle=[['地下果窖',berryCellar],['悬空甜品车',delivery]];
     if(random()<.5)middle.reverse();
-    return [['开张第一单',pantry],...middle,['城堡守卫',null],['饼干烤坊',wafers],['双塔接单',twins],['宴会总厨房',banquet]];
+    return [['开张第一单',pantry],...middle,['城堡守卫',null],['糖霜小铺',null,'shop'],['奶油走廊',null,1],['饼干烤坊',wafers],['双塔接单',twins],['宴会总厨房',banquet],['奶油巨人',null,'elite'],['糖霜藏宝屋',null,'puzzle']];
   }};

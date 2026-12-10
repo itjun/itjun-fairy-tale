@@ -60,10 +60,10 @@ test('五座光桥点亮后都能从高台走上去，停稳、起跳、下滑�
 });
 
 test('驼队引水渠在桥上续关，触屏和手柄都能下滑，到神灯下可以进洞', () => {
-  const fixture = roomFixture('room', stage, {roomId:6});
+  const fixture = roomFixture('room', stage, {roomId:8});
   const game = headless('room', stage);
   game.restoreState(fixture.state);
-  const room = game.world.rooms[6], player = game.players[0];
+  const room = game.world.rooms[8], player = game.players[0];
   const look = room.stops.find(s => s.key === 'look');
   rescue(player, game.platforms[look.platformId]);
   run(game, .1);

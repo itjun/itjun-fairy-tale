@@ -1,4 +1,5 @@
 import { placeEnemy } from './room-terrain.js';
+import { ELITE_TRAITS, applyElite } from './monster-roles.js';
 
 export const FOREST_TRAILS = ['crown', 'roots'];
 export const FOREST_STOPS = {
@@ -139,6 +140,19 @@ export function buildForestRescue(world, stage, builder, placeBoss) {
   const span = 8 * Math.floor(random() * 5);
   trail('crown', CROWN, [20.4, 170 + span, 43, 195 + span, 8], 0, 14.4);
   trail('roots', ROOTS, [0, -160 - span, -32, -195 - span, -17], -56, -13.2);
+  // 两条支路的最后一段各有一只带特点的精英怪守着，门面比小怪大一圈。
+  for (const branch of FOREST_TRAILS) {
+    const home = world.platforms[forest.trails[branch].at(-1).platformId];
+    const guard = placeEnemy(world, stage, home, 'leafshield', random);
+    Object.assign(guard, { roomId: 0, wave: 0, isDormant: false });
+    applyElite(guard, stage, Object.keys(ELITE_TRAITS)[Math.floor(random() * 4)]);
+    room.enemyIds.push(guard.id);
+  }
+  // 不动的荆棘障碍和有节拍的刺丛不一样，路过时要跳开。
+  for (const stop of forest.trails.crown.slice(1, 4)) {
+    const home = world.platforms[stop.platformId];
+    if (home && home.width >= 7) builder.block(home);
+  }
   // 前两段外侧的树干可以直接攀上新一层，也能走外圈的歇脚台。
   forest.trunkWalls = forest.trails.crown.slice(0, 2).map((stop, index) => {
     const base = world.platforms[stop.platformId], top = world.platforms[forest.trails.crown[index + 1].entryId];

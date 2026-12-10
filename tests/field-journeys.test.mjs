@@ -158,7 +158,7 @@ for(const theme of journeyStages) test((theme.title || theme.chapterName+'分层
     assert.ok(PLAYABLE_WORLDS.some(s=>s.baseId===(theme.baseId || theme.id)));
     for(const seed of [1,42]) {
       const w=createRoomWorld(seed,theme.id),s=newRoomState(w);
-      assert.equal(w.rooms.length,8);assert.equal(w.rooms.at(-1).kind,'boss');
+      assert.equal(w.rooms.length,12);assert.equal(w.rooms.at(-1).kind,'boss');
       assert.ok(w.rooms.reduce((length,r)=>length+r.right-r.left,0)>850);
       let elapsed=2;
       for(const r of w.rooms) {

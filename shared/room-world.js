@@ -10,10 +10,11 @@ import { LEVEL_COLLECTIBLES } from './collectibles.js';
 import { ADVENTURE_GENERATION_VERSION, EXPANDED_THEME_MONSTERS, MONSTERS } from './adventure-catalog.js';
 import { bossBaseline } from './boss-health.js';
 import { BOSS_THEMES, bossSkills } from './boss-skills.js';
-import { ELITE_TRAITS, monsterVitality } from './monster-roles.js';
+import { ELITE_TRAITS, monsterVitality, applyElite } from './monster-roles.js';
 import { ARENAS, LAYER, ROOM_SHAPES, addTraps, createBuilder, homesOf, patternsFor, pickHome, placeEnemy } from './room-terrain.js';
 import { buildDesertRoute, finishTraversal } from './room-traversal.js';
 import { expandDesertExpedition } from './desert-expedition.js';
+import { SHOP_STALLS } from './trails/battle-room.js';
 
 export const ROOM_KINDS = Object.freeze({
   intro: { name: '开场房', hint: '先熟悉这个世界的机关' },
@@ -39,7 +40,8 @@ export const PUZZLES = Object.freeze({
   keys: { name: '星星钥匙', hint: '找齐三颗星星钥匙' },
 });
 export const TILE_COLORS = Object.freeze(['#e8747c', '#f2c14e', '#6fb6e0', '#8ccf7e']);
-export const SHOP_STALLS = Object.freeze(['heal', 'skill', 'reroll', 'tierUp']);
+// 摊位名字放在战斗房工具里，野外关和故事关的小店房也用同一套。
+export { SHOP_STALLS } from './trails/battle-room.js';
 const PICKUPS = ['heart', 'fragments', 'sticker'];
 const CARDS = { battle: ['weapon', 'upgrade', 'spell'], elite: ['weapon', 'spell', 'upgrade'] };
 // 房间隔得够远，镜头锁在一间房里时看不到别的房间。
@@ -150,14 +152,7 @@ function addEnemy(world, stage, room, platform, kind, random, wave, x, reach = 6
 
 function addElite(world, stage, room, platform, kind, trait, random, wave, x) {
   const enemy = addEnemy(world, stage, room, platform, kind, random, wave, x);
-  const spec = monsterVitality(kind, stage, true), bonus = ELITE_TRAITS[trait];
-  const hp = Math.round(spec.hp * bonus.hp);
-  Object.assign(enemy, {
-    isElite: true, trait, hp, maxHp: hp, showBar: true, points: enemy.points * 2, touchDamage: spec.touchDamage + 4,
-    height: 1.55 * bonus.size, width: 1.3 * bonus.size, speed: 0.84 * bonus.speed, period: spec.period * bonus.period,
-    ...(trait === 'shield' ? { hasShell: true } : {}),
-  });
-  return enemy;
+  return applyElite(enemy, stage, trait);
 }
 
 // 战斗房和精英房的场地三选一，同一章里挨着的两间不重样。

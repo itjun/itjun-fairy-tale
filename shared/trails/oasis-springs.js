@@ -119,5 +119,5 @@ export const oasisSprings={id:'desert-oasis-springs',theme:'desert',title:'攀�
   story:'岩壁上有可以抓的凸石。爬上高台，看看镜子把阳光照到哪里。洞口挂着金色的神灯，走进去找泉水吧。',landmark:'oasis-palm',
   finishWorld:addLightBridges,monsters:['sandcastle','burrow','crab'],arena:'绿洲泉门',chapters(random){
     const middle=[['跟着神灯找泉水',underground],['日镜峡谷',mirrors]];if(random()<.5)middle.reverse();
-    return [['日镜驿站',first],...middle,['商路哨口',null],['古井提水架',shaduf],['暗河水纹',carved],['驼队引水渠',caravan]];
+    return [['日镜驿站',first],...middle,['商路哨口',null],['神灯小摊',null,'shop'],['商队长廊',null,1],['古井提水架',shaduf],['暗河水纹',carved],['驼队引水渠',caravan],['沙暴守卫',null,'elite'],['沙壁画藏宝屋',null,'puzzle']];
   }};

@@ -10,10 +10,10 @@ import { playRoom } from './helpers/room-runner.mjs';
 const SEEDS = [1, 42, 137, 999];
 
 test('第 11 版一章五层：开场房、三次两扇门、首领房', () => {
-  assert.equal(ADVENTURE_GENERATION_VERSION, 13);
+  assert.equal(ADVENTURE_GENERATION_VERSION, 14);
   for (const act of WORLD_ACTS) for (const seed of SEEDS) {
     const world = createRoomWorld(seed, act);
-    assert.equal(world.version, 13);
+    assert.equal(world.version, 14);
     assert.equal(world.zones.length, 5);
     assert.deepEqual(world.rooms.map(room => room.depth), [0, 1, 1, 2, 2, 3, 3, 4]);
     assert.equal(world.rooms[0].kind, 'intro');

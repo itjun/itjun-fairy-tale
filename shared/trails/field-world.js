@@ -1,13 +1,17 @@
 import { LAYER, MIN_GAP, placeEnemy } from '../room-terrain.js';
 import { LEVEL_COLLECTIBLES } from '../collectibles.js';
 import { fieldThemes } from './themes.js';
+import { ELITE_TRAITS, applyElite, monsterVitality } from '../monster-roles.js';
+import { buildChestRoom, buildShopRoom, roomReward, roomTraps } from './battle-room.js';
 
 // Each trail contains explicit turns, bridges and balconies. Only long stretches
 // between landmarks are subdivided to keep single jumps within the kids' reach.
 function roomBuilder(world, builder, stage, name, kind, theme) {
   const id = world.rooms.length, origin = id ? Math.ceil(world.rooms.at(-1).right) + 55 : 0;
+  // 战斗房的选卡门牌轮着来：武器、本领、大招每个世界各一次。
+  const battleIndex = world.rooms.filter(item => item.kind === 'battle').length;
   const room = { id, depth:id, name, kind, platformIds:[], path:[], enemyIds:[], childIds:[], waves:0,
-    reward:kind === 'battle' ? 'upgrade' : null, stops:[], gates:[], props:[], moving:[], field:theme.theme };
+    reward:roomReward(kind, battleIndex), stops:[], gates:[], props:[], moving:[], field:theme.theme };
   world.rooms.push(room);
   builder.state.zoneId = id;
   function tile(x, y, width=8, extra={}) {
@@ -94,6 +98,20 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
     room.moving.push({platformId:p.id,x:p.x,y,toX:origin+toX,toY,...options});
     return p;
   }
+  // 小店房：进来先上两级台阶，台面上摆四个摊位，站到摊位前按上买东西。
+  function shopRoom() {
+    const start = tile(0,0,13,{isOneWay:false});
+    const built=buildShopRoom(room,(x,y,width,extra)=>tile(x,y,width,extra),{x:10,y:0});
+    prize(built.ledge);
+    finish(start,built.exit);
+  }
+  // 宝箱房：没有怪，跳起来翻牌配对，台面上还摆着宝贝。
+  function chestRoom() {
+    const start = tile(0,0,13,{isOneWay:false});
+    const built=buildChestRoom(room,(x,y,width,extra)=>tile(x,y,width,extra),builder.random,{x:10,y:0});
+    prize(built.ledge);
+    finish(start,built.exit);
+  }
   function finish(start,exit) {
     const tiles=room.platformIds.map(i=>world.platforms[i]).filter(t=>!t.isCave);
     Object.assign(room,{startId:start.id,exitId:exit.id,exitPlatformIds:[exit.id],
@@ -116,25 +134,42 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
     world.zones.push({id,kind,name,isBoss:kind==='boss',roomIds:[id],startId:start.id,exitId:exit.id,
       platformIds:room.platformIds,minX:room.left,maxX:room.right,baseY:0});
   }
-  return {room,world,builder,stage,id,origin,random:builder.random,tile,path,mainTrail,station,gate,move,prop,prize,enemy,finish};
+  return {room,world,builder,stage,id,origin,random:builder.random,tile,path,mainTrail,station,gate,move,prop,prize,enemy,shopRoom,chestRoom,finish};
 }
 
-function guardRoom(p,theme) {
-  const relief={
-    beach:[6,0,-6,-2,3,-2,5], meadow:[-4,1,-3,3,-2,4,8],
-    sweet:[5,0,-5,0,5,0,6], cartoon:[-5,0,-6,-2,3,-2,4],
-    desert:[-4,2,-4,-1,5,-2,4],
-  };
-  const ground=p.mainTrail([[0,0,13],[24,0,13],[45,-2,11],[68,0,13],[88,1,12],[112,0,13],[134,0,12]],relief[theme.theme]);
-  const high=p.path([[28,2.7],[39,5.4],[57,5.4],[76,3.1]]);
+// 战斗房的两种走法：同一片地形换高低和转弯，孩子不会连着遇到一样的房间。
+const RELIEF={
+  beach:{ a:[6,0,-6,-2,3,-2,5], b:[-4,1,5,-3,2,4,-2] },
+  meadow:{ a:[-4,1,-3,3,-2,4,8], b:[3,-2,4,1,-3,5,0] },
+  sweet:{ a:[5,0,-5,0,5,0,6], b:[-3,2,4,-1,3,0,5] },
+  cartoon:{ a:[-5,0,-6,-2,3,-2,4], b:[4,-1,3,2,-4,1,6] },
+  desert:{ a:[-4,2,-4,-1,5,-2,4], b:[2,-3,5,0,-2,3,1] },
+};
+const FIELD_BATTLES=[
+  { key:'a', breaks:[], nodes:[[0,0,13],[24,0,13],[45,-2,11],[68,0,13],[88,1,12],[112,0,13],[134,0,12]],
+    high:[[28,2.7],[39,5.4],[57,5.4],[76,3.1]], homes:['g1','h1','g2','g4','g5','h3'], ends:['g2','g5'] },
+  { key:'b', breaks:[3,5], nodes:[[0,0,14],[21,0,12],[43,1,12],[64,-1,11],[86,0,13],[108,1,12],[130,0,12]],
+    high:[[26,3.4],[38,6],[52,3.6],[72,2.4],[92,4.6]], homes:['g1','h1','g3','g5','h3','h4'], ends:['g3','g5'] },
+];
+function guardRoom(p,theme,variant=0) {
+  // 精英房用第一套地形，紧挨着的战斗房用第二套，两间不会长得一样。
+  const layout=FIELD_BATTLES[variant==='elite'?0:variant%FIELD_BATTLES.length];
+  const ground=p.mainTrail(layout.nodes,RELIEF[theme.theme][layout.key],layout.breaks);
+  const high=p.path(layout.high);
+  const spot=key=>key[0]==='g'?ground[Number(key.slice(1))]:high[Number(key.slice(1))];
   if (p.stage.baseId) {
     const crest=p.path([[88,ground[4].y],[97,ground[4].y+3],[106,ground[4].y+5.5],[115,ground[4].y+3]]);
     p.prize(crest[2]);
   }
-  for(const [i,home] of [ground[1],high[1],ground[2],ground[4],ground[5],high[3]].entries()) {
-    p.enemy(home,theme.monsters[i%theme.monsters.length],i<3?0:1);
-  }
-  p.room.waves=2;p.room.encounters=[{endId:ground[2].id,lastWave:0},{endId:ground[5].id,lastWave:1}];
+  const isElite=variant==='elite';
+  const heavy=theme.monsters.find(kind=>monsterVitality(kind,p.stage).showBar)||theme.monsters[0];
+  layout.homes.forEach((key,index)=>{
+    const wave=index<3?0:1;
+    const kind=isElite&&index===5?heavy:theme.monsters[index%theme.monsters.length];
+    const guard=p.enemy(spot(key),kind,wave);
+    if(isElite&&index===5)applyElite(guard,p.stage,Object.keys(ELITE_TRAITS)[Math.floor(p.random()*4)]);
+  });
+  p.room.waves=2;p.room.encounters=[{endId:spot(layout.ends[0]).id,lastWave:0},{endId:spot(layout.ends[1]).id,lastWave:1}];
   p.prop(theme.landmark,ground[3],8,7);p.prize(high[2]);p.finish(ground[0],ground.at(-1));
 }
 
@@ -142,8 +177,15 @@ export function buildFieldWorld(world,stage,builder,placeBoss) {
   const theme=fieldThemes.find(t=>t.id===(stage.baseId || stage.id));
   world.field=theme.theme;
   for(const chapter of theme.chapters(builder.random)) {
-    const p=roomBuilder(world,builder,stage,chapter[0],chapter[1]?'mechanism':'battle',theme);
-    if(chapter[1]) chapter[1](p); else guardRoom(p,theme);
+    const build=typeof chapter[1]==='function'?chapter[1]:null;
+    const variant=chapter[2];
+    const kind=build?'mechanism':variant==='elite'?'elite':variant==='shop'?'shop':variant==='puzzle'?'puzzle':'battle';
+    const p=roomBuilder(world,builder,stage,chapter[0],kind,theme);
+    if(kind==='shop') p.shopRoom();
+    else if(kind==='puzzle') p.chestRoom();
+    else if(build) build(p);
+    else guardRoom(p,theme,variant==='elite'?'elite':(variant||0));
+    roomTraps(world,p.room,builder,kind==='battle'||kind==='elite'?2:kind==='mechanism'?3:0);
   }
   const arena=roomBuilder(world,builder,stage,theme.arena,'boss',theme);
   const start=arena.tile(0,0,14,{isCheckpoint:true}),floor=arena.tile(27,0,34,{isOneWay:false,isBossFloor:true});

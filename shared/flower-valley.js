@@ -1,5 +1,6 @@
-import { addGardenChapters } from './story-expeditions.js';
+import { addGardenChapters, sentries, sentryChest, sentryShop, storyRoom } from './story-expeditions.js';
 import { placeEnemy } from './room-terrain.js';
+import { roomTraps } from './trails/battle-room.js';
 
 export const WATER_CHANNELS = ['demo', 'flower', 'pond', 'bridge'];
 export const GROW_SECONDS = 0.38;
@@ -93,7 +94,7 @@ export function buildFlowerValley(world, stage, builder, placeBoss, extended = f
     addGardenChapters(world,stage,builder,false);
     offset = world.rooms.at(-1).right + 54 - 126;
   }
-  begin('battle', '城堡桥头', 'upgrade');
+  begin('battle', '城堡桥头', 'weapon');
   const approach = land(126, stage.baseId ? 3.5 : 0, 15, { isCheckpoint: true });
   const span = land(143, stage.baseId ? -2 : 0, 16, { skin: 'plank' });
   const perch = land(144, 2.7, 6, { skin: 'leaf' });
@@ -108,13 +109,38 @@ export function buildFlowerValley(world, stage, builder, placeBoss, extended = f
     Object.assign(enemy, { roomId: room.id, wave: 0, isDormant: false });
     room.enemyIds.push(enemy.id);
   }
-  room.waves = 1;
-  room.encounters = [{ endId: end.id, lastWave: 0 }];
+  // 第二波从桥后的花架扑过来，清完第一波栅栏才会让开。
+  const gallery = land(168, 2.7, 6, { skin: 'leaf' });
+  const tail = land(177, 0, 12);
+  const terrace = land(194, 0, 16);
+  for (const [index, home] of [gallery, tail].entries()) {
+    const enemy = placeEnemy(world, stage, home, defenders[(index + 1) % 3], random);
+    Object.assign(enemy, { roomId: room.id, wave: 1, isDormant: true });
+    room.enemyIds.push(enemy.id);
+  }
+  room.waves = 2;
+  room.encounters = [{ endId: end.id, lastWave: 0 }, { endId: tail.id, lastWave: 1 }];
   treasure(perch);
-  finish(approach, end);
+  finish(approach, terrace);
+  roomTraps(world, room, builder, 2);
+
+  // 小店和第二场战斗房：碎片换东西，高低换一种走法。
+  if (extended) {
+    sentryShop(storyRoom(world, stage, builder, '花蕊小铺', 'shop', null));
+    sentries(storyRoom(world, stage, builder, '花园回廊', 'battle', 'upgrade'), 'rainbow', 1);
+    roomTraps(world, world.rooms.at(-1), builder, 2);
+  }
 
   if (extended) {
     addGardenChapters(world,stage,builder,true);
+  }
+  // 压轴的精英房和宝箱房：一只带特点的大怪，再开一个彩霞宝箱。
+  if (extended) {
+    sentries(storyRoom(world, stage, builder, '花王近卫', 'elite', 'spell'), 'rainbow', 'elite');
+    roomTraps(world, world.rooms.at(-1), builder, 2);
+    sentryChest(storyRoom(world, stage, builder, '彩霞藏宝屋', 'puzzle', 'fragments'));
+  }
+  if (extended) {
     offset = world.rooms.at(-1).right + 54 - 223;
   }
   begin('boss', '花王庭院');

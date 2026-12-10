@@ -45,6 +45,18 @@ export const ELITE_TRAITS = Object.freeze({
 
 export function roleForBehavior(behavior) { return BEHAVIOR_ROLE[behavior] || 'scout'; }
 
+// 把一只小怪变成精英：血更厚、个头更大、动作更快，头顶挂特点牌子。
+export function applyElite(enemy, stage, trait) {
+  const spec = monsterVitality(enemy.kind, stage, true), bonus = ELITE_TRAITS[trait];
+  const hp = Math.round(spec.hp * bonus.hp);
+  Object.assign(enemy, {
+    isElite: true, trait, hp, maxHp: hp, showBar: true, points: enemy.points * 2, touchDamage: spec.touchDamage + 4,
+    height: 1.55 * bonus.size, width: 1.3 * bonus.size, speed: 0.84 * bonus.speed, period: spec.period * bonus.period,
+    ...(trait === 'shield' ? { hasShell: true } : {}),
+  });
+  return enemy;
+}
+
 export function monsterVitality(kind, stage, isElite = false) {
   const behavior = MONSTERS[kind]?.behavior;
   const role = roleForBehavior(behavior);

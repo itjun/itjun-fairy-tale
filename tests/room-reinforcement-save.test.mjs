@@ -36,16 +36,17 @@ test('旧局恢复到第三波时，前两波追加的守卫不会重新冒出�
   for (const e of game.world.enemies.filter(e => e.isReinforcement && e.roomId === room.id)) assert.equal(loaded.state.enemies[e.id-1].isDormant, e.wave !== 2);
 });
 
-test('暗河旧档恢复台边和复活点，已过房间不刷怪，后续房间进门有怪', () => {
-  const stage = 'desert-oasis-springs', roomId = 5;
+test('暗河存档恢复台边和复活点，已过房间不刷怪，后续房间进门有怪', () => {
+  const stage = 'desert-oasis-springs', roomId = 7;
   const { run, state } = roomFixture('room', stage, { roomId });
   const world = createRoomWorld(run.seed, stage), room = world.rooms[roomId];
   const home = world.platforms[room.startId];
-  // 改动前这关只有战斗房的六只守卫和一个首领，入口平台宽 13。
-  state.enemies = state.enemies.slice(0, 7);
-  state.defeatedIds = run.defeatedIds = state.defeatedIds.filter(id => id <= 7);
-  state.players[0].safeX = home.x + 6;
-  state.revival = { platformId: home.id, offsetX: 6 };
+  // 存档里只留原编号的怪，尾部补上的守卫按老规矩重新写回去。
+  const originalCount = world.enemies.findIndex(e => e.isReinforcement);
+  state.enemies = state.enemies.slice(0, originalCount);
+  state.defeatedIds = run.defeatedIds = state.defeatedIds.filter(id => id <= originalCount);
+  state.players[0].safeX = home.x + 3;
+  state.revival = { platformId: home.id, offsetX: 3 };
   Object.assign(state.survival, { hp: 0, lives: 2, phase: 'fallen' });
   const storage = { getItem: () => JSON.stringify({run,state}), removeItem() {} };
   const saved = readAdventure(storage);

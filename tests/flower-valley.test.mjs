@@ -67,9 +67,10 @@ test('四位角色从岸边出发，用普通跳跃走完两种河谷和两条�
     assert.equal(state.roomId,1);
     assert.ok(encounterBarrier(world,state));
     for (const id of world.rooms[1].enemyIds) world.enemies[id-1].isDefeated = true;
+    stepRoom(world,state,player,dt);
     assert.equal(encounterBarrier(world,state),null);
     assert.ok(stepRoom(world,state,player,dt).some(event=>event.type === 'clear'));
-    assert.equal(world.rooms[1].reward,'upgrade');
+    assert.equal(world.rooms[1].reward,'weapon');
     assert.ok(world.platforms.some(p=>p.roomId === 2 && p.channel === side && p.isEnabled));
     assert.equal(world.enemies.at(-1).skills[0].kind,'wave');
   }

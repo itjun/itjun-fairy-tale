@@ -180,9 +180,13 @@ export class RoomViews {
       } });
     }
     if (puzzle.kind === 'cards') {
+      // 牌子立在台面上，牌顶正好落在 spot.y：孩子跳起来头顶到牌面才能翻。
+      const CARD_WIDTH = 1.5, CARD_HEIGHT = 2.8;
       const cards = puzzle.cards.map((card, index) => {
         const spot = spotPosition(world, card);
-        return { index, face: card.face, sign: this.paper(spot.x, spot.y, 1.5, 1.9, 120, 152) };
+        const platform = world.platforms[card.platformId];
+        // 牌子排在角色后面，孩子走到牌前时不会被牌挡住。
+        return { index, face: card.face, sign: this.paper(spot.x, platform.y + CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 120, 224, .45) };
       });
       this.items.push({ roomId: room.id, update: (state, isCurrent) => {
         const isDone = isRoomCleared(state, room.id);
@@ -192,10 +196,18 @@ export class RoomViews {
           if(isCurrent && card.wasOpen!==undefined && card.wasOpen!==isOpen) card.turnedAt=engine.elapsed;
           card.wasOpen=isCurrent?isOpen:undefined;
           const turn=engine.elapsed-(card.turnedAt??-1);
-          card.sign.mesh.scale.x=1.5*(engine.isReducedMotion || turn>=.24 ? 1 : .15+.85*Math.abs(Math.cos(Math.PI*turn/.24)));
+          card.sign.mesh.scale.x=CARD_WIDTH*(engine.isReducedMotion || turn>=.24 ? 1 : .15+.85*Math.abs(Math.cos(Math.PI*turn/.24)));
           card.sign.draw(`${isOpen}:${isMatched}`, (context, width, height) => {
-            if (isOpen) context.drawImage(engine.textureFor(CARD_FACES[card.face]).image, 16, 32, width - 32, width - 32);
-            else this.text(context, '？', width / 2, height / 2 + 26, 72, '#b98a5a');
+            if (isOpen) context.drawImage(engine.textureFor(CARD_FACES[card.face]).image, 14, 14, width - 28, width - 28);
+            else this.text(context, '？', width / 2, 84, 72, '#b98a5a');
+            // 牌下画一个向上的箭头，告诉孩子要跳起来顶。
+            context.beginPath();
+            context.moveTo(width / 2 - 30, height - 36);
+            context.lineTo(width / 2, height - 92);
+            context.lineTo(width / 2 + 30, height - 36);
+            context.closePath();
+            context.fillStyle = '#e08aa6'; context.fill();
+            context.lineWidth = 6; context.strokeStyle = '#6b5a45'; context.stroke();
             if (isMatched) { context.lineWidth = 10; context.strokeStyle = '#7fb069'; context.strokeRect(8, 8, width - 16, height - 16); }
           });
         }
@@ -254,13 +266,13 @@ export class RoomViews {
     context.fillText(value, x, y);
   }
   // 一张彩笔描边的小纸片。draw 只在内容变了的时候重画。
-  paper(x, y, width, height, pixelWidth, pixelHeight) {
+  paper(x, y, width, height, pixelWidth, pixelHeight, z = 1.1) {
     const engine = this.engine, canvas = document.createElement('canvas');
     canvas.width = pixelWidth; canvas.height = pixelHeight;
     const context = canvas.getContext('2d'), texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     engine.textures.push(texture);
-    const mesh = engine.sprite(engine.material(new THREE.MeshBasicMaterial({ map: texture, transparent: true })), x, y, width, height, 1.1);
+    const mesh = engine.sprite(engine.material(new THREE.MeshBasicMaterial({ map: texture, transparent: true })), x, y, width, height, z);
     let drawn = null;
     return { mesh, draw(key, paint) {
       if (drawn === key) return;

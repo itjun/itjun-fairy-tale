@@ -8,6 +8,7 @@ import { advanceStory, ballPosition, metGoals, movingHand, syncStory } from '../
 import { newRoomState, stepRoom, isValidRoomState } from '../src/game/rooms.js';
 import { createPlayer, platformY, stepPlayer } from '../src/game/physics.js';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
+import { pathExists } from './helpers/reach.js';
 import { readAdventure } from '../src/game/save.js';
 import { openStore } from '../server/store.mjs';
 
@@ -20,8 +21,14 @@ test('三个世界八个区段分别进入选关、成绩与续关，旧地图�
     for(const stage of stages) {
       assert.equal(PLAYABLE_WORLDS[stage.worldIndex].baseId,stage.baseId || stage.id);
       const w=createRoomWorld(1,stage), other=createRoomWorld(2,stage);
-      assert.equal(w.rooms.length,8);
-      assert.equal(w.rooms.filter(r=>r.reward==='upgrade').length,1);
+      assert.equal(w.rooms.length,12);
+      // 武器／本领／大招三种门牌各出现一次，另外还有一间宝箱房送碎片。
+      for (const reward of ['weapon','upgrade','spell']) assert.equal(w.rooms.filter(r=>r.reward===reward).length,1,stage.name+' '+reward);
+      assert.equal(w.rooms.filter(r=>r.reward==='fragments').length,1);
+      assert.equal(w.rooms.filter(r=>r.kind==='battle').length,2);
+      assert.equal(w.rooms.filter(r=>r.kind==='elite').length,1);
+      assert.equal(w.rooms.filter(r=>r.kind==='shop').length,1);
+      assert.equal(w.rooms.filter(r=>r.kind==='puzzle').length,1);
       assert.equal(w.rooms.at(-1).kind,'boss');
       assert.ok(w.rooms.reduce((n,r)=>n+r.right-r.left,0)>850);
       assert.notEqual(w.signature,other.signature);
@@ -42,7 +49,7 @@ test('写入及重读三个世界的首领房和终点，保存滚动中的雪�
       const fixture = roomFixture(mode, stage.id);
       const saved = restore(fixture);
       assert.ok(saved, stage.name + ' ' + mode);
-      assert.equal(saved.state.rooms.roomId, 7);
+      assert.equal(saved.state.rooms.roomId, createRoomWorld(fixture.state.seed, stage).rooms.length - 1);
       assert.deepEqual(saved.state.rooms.story, fixture.state.rooms.story);
     }
   }
@@ -58,44 +65,6 @@ test('写入及重读三个世界的首领房和终点，保存滚动中的雪�
   assert.deepEqual(ballPosition(ball, saved.state.rooms.story, saved.state.elapsed), before);
 });
 
-// Try a real single or double jump from the near edge. Platforms between the
-// source and destination participate in collision, including overhead ledges.
-function canHop(from,to,tiles,room) {
-  if(from===to)return true;
-  const target=to.x, dir=Math.sign(target-from.x);
-  const offset=Math.min(from.width/2-.45,Math.abs(target-from.x))*dir;
-  if(Math.abs(target-(from.x+offset))>to.width/2+11 || to.y-from.y>9)return false;
-  for(const edge of [offset,0]) for(const jumpAgain of [0,45,72,-1]) {
-    const player=createPlayer(from,edge);
-    player.y=platformY(from,player.x);
-    let airborne=false;
-    for(let i=0;i<235;i++) {
-      const dx=target-player.x;
-      stepPlayer(player,{direction:Math.abs(dx)<.08?0:Math.sign(dx),jump:jumpAgain>=0&&(i===0||i===jumpAgain),drop:jumpAgain===-1&&i===0},tiles,dt,{minX:room.left,maxX:room.right,minY:room.fallY,isFiniteLife:true});
-      if(!player.isGrounded)airborne=true;
-      if(player.ground===to)return true;
-      if((airborne && player.isGrounded)||player.y<room.fallY)break;
-    }
-  }
-  return false;
-}
-function pathExists(w,room,start,destination) {
-  const tiles=roomTiles(w,room).filter(p=>p.isEnabled!==false), queue=[start],seen=new Set(queue);
-  while(queue.length) {
-    const from=queue.shift();
-    if(from===destination)return true;
-    for (const to of tiles) {
-      if(seen.has(to))continue;
-      const phases=(room.hands||[]).some(id=>id===from.id||id===to.id)?[0,1.8,4.9,6.2]:[0];
-      if(!phases.some(t=>{
-        for(const id of room.hands||[])movingHand(w.platforms[id],t);
-        return canHop(from,to,tiles,room);
-      }))continue;
-      queue.push(to);seen.add(to);
-    }
-  }
-  return false;
-}
 test('按机关的实际顺序，从上一个落点走到下一个机关和出口',()=>{
   for (const stage of stages) for (const seed of [1,2]) {
     const w=createRoomWorld(seed,stage),s=newRoomState(w);

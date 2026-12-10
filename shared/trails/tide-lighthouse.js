@@ -92,5 +92,5 @@ export const tideLighthouse={id:'beach-tide-lights',theme:'beach',title:'潮汐�
   story:'看岸边的水尺。海水退下会露出贝壳，涨起来会把木筏送到高处。',landmark:'island-lighthouse',
   monsters:['crab','fish','sandcastle'],arena:'岬角灯塔',chapters(random){
     const middle=[['潮汐码头',wharf],['蓝镜潮池',glassCove]];if(random()<.5)middle.reverse();
-    return [['初见潮纹',inlet],...middle,['礁石哨口',null],['灯芯海蚀洞',cave],['双浮标传信',buoys],['远航灯廊',lantern]];
+    return [['初见潮纹',inlet],...middle,['礁石哨口',null],['贝壳小摊',null,'shop'],['灯塔回廊',null,1],['灯芯海蚀洞',cave],['双浮标传信',buoys],['远航灯廊',lantern],['守塔人鱼',null,'elite'],['潮汐藏宝箱',null,'puzzle']];
   }};

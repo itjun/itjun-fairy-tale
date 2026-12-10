@@ -1,5 +1,7 @@
 import { LEVEL_COLLECTIBLES } from './collectibles.js';
 import { placeEnemy } from './room-terrain.js';
+import { ELITE_TRAITS, applyElite } from './monster-roles.js';
+import { buildChestRoom, buildShopRoom, roomReward, roomTraps } from './trails/battle-room.js';
 
 // Positions in each chapter are local. Doors join chapters, while landmarks and
 // the routes between them are one continuous piece of playable terrain.
@@ -330,16 +332,50 @@ function penguin(p) {
   treasure(bridge[4]);treasure(shelf[5]);finish(shelf[0],tile(123,12,12,'ice'));
 }
 
-function sentries(p,theme) {
+// 哨所战斗房有两条走法：高低和转弯都不一样，紧挨着的两间不会长得像。
+const SENTRY_TRAILS={
+  a:{points:[[0,0,14],[15,0,12],[29,1.2,12],[43,0,12],[57,0,12],[71,1.6,12],[85,0,12],[99,0,12],[113,0,12]],
+     relief:[4, 1, -2, -5, -2, 1, 4, 1, -2], high:[[30,3.8],[38,6.2],[47,5],[68,4.2],[77,6.6],[86,5.2]],
+     homes:[1,'h0',3,5,'h4',7], ends:[3,8]},
+  b:{points:[[0,0,13],[14,-1,12],[28,-2,12],[42,-1.4,12],[56,0,12],[70,1.4,12],[84,2.2,12],[98,1.2,12],[112,0,12]],
+     relief:[3, -1, -4, -2, 1, 3, 5, 2, -1], high:[[24,3.2],[34,5.6],[46,4.2],[62,3.4],[74,5.8],[92,4.4]],
+     homes:[1,'h1',3,5,'h3',8], ends:[3,8]},
+};
+export function sentries(p,theme,variant=0) {
   const {tile,trail,enemy,treasure,finish,room}=p;
-  const path=p.contour([[0,0,14],[15,0,12],[29,1.2,12],[43,0,12],[57,0,12],[71,1.6,12],[85,0,12],[99,0,12],[113,0,12]],theme==='snow'?'ice':plank,[4, 1, -2, -5, -2, 1, 4, 1, -2]);
-  const high=trail([[30,3.8],[38,6.2],[47,5],[68,4.2],[77,6.6],[86,5.2]],theme==='snow'?'rock':roof);
-  for (const [i,home] of [path[1],high[0],path[3],path[5],high[4],path[7]].entries()) {
-    const guard = enemy(home,theme==='snow'?['puff','snowball','jelly'][i%3]:['puff','flowerpot','jelly'][i%3]);
-    if (i>=3) Object.assign(guard,{wave:1,isDormant:true});
-  }
-  room.waves=2;room.encounters=[{endId:path[3].id,lastWave:0},{endId:path[8].id,lastWave:1}];
+  const layout=SENTRY_TRAILS[variant==='elite'?'a':variant%2?'b':'a'];
+  const path=p.contour(layout.points,theme==='snow'?'ice':plank,layout.relief);
+  const high=trail(layout.high,theme==='snow'?'rock':roof);
+  const spot=key=>typeof key==='string'?high[Number(key.slice(1))]:path[key];
+  const pool=theme==='snow'?['puff','snowball','jelly']:['puff','flowerpot','jelly'];
+  const heavy=theme==='snow'?'penguin':'bell';
+  const isElite=variant==='elite';
+  layout.homes.forEach((key,i)=>{
+    const guard=enemy(spot(key),isElite&&i===5?heavy:pool[i%3]);
+    if(i>=3) Object.assign(guard,{wave:1,isDormant:true});
+    if(isElite&&i===5) {
+      applyElite(guard,p.stage,Object.keys(ELITE_TRAITS)[Math.floor(p.random()*4)]);
+      room.trait=guard.trait;
+    }
+  });
+  room.waves=2;room.encounters=[{endId:spot(layout.ends[0]).id,lastWave:0},{endId:spot(layout.ends[1]).id,lastWave:1}];
   treasure(high[2]);treasure(high[4]);finish(path[0],tile(127,0,12));
+}
+// 小店房：进门先上两级台阶，台面上四个摊位，站到摊位前按上买东西。
+export function sentryShop(p) {
+  const {tile,treasure,finish,room}=p;
+  const start=tile(0,0,13,'plank');
+  const built=buildShopRoom(room,(x,y,width,extra)=>tile(x,y,width,'plank',extra),{x:10,y:0});
+  treasure(built.ledge);
+  finish(start,built.exit);
+}
+// 宝箱房：没有怪，跳起来翻牌配对，台面上还摆着宝贝。
+export function sentryChest(p) {
+  const {tile,treasure,finish,room}=p;
+  const start=tile(0,0,13,'plank');
+  const built=buildChestRoom(room,(x,y,width,extra)=>tile(x,y,width,'plank',extra),p.random,{x:10,y:0});
+  treasure(built.ledge);
+  finish(start,built.exit);
 }
 function arena(world,stage,builder,placeBoss) {
   const p=storyRoom(world,stage,builder,stage.themeId==='snow'?'雪山守望台':'广场钟庭','boss');
@@ -360,16 +396,25 @@ export function buildStoryWorld(world,stage,builder,placeBoss) {
   const chapters=snow ? [
     ['松林放雪球',p=>snowChute(p,{label:'山脚的薄冰碎开了'})],['双晶冰湖',glacierLake],
     ['岔轨雪沟',p=>snowChute(p,{spur:true,label:'雪沟出口通了'})],['冰川哨站',null],
+    ['雪地小铺',null,'shop'],['冰脊回廊',null,1],
     ['寻找小企鹅',penguin],['回望星灯岭',starPass],
-    ['双崖接力',relay]
+    ['双崖接力',relay],['冰冠守卫',null,'elite'],['冰川藏宝屋',null,'puzzle']
   ] : [
     ['街口学搭针',towerSchool],['屋顶与暗巷',rooftops],['双针齿轮房',twinHands],['报时街守卫',null],
-    ['回声钟廊',echoGallery],['登楼放吊桥',belfry],['屋脊大巡游',clockParade]
+    ['钟楼小铺',null,'shop'],['钟摆回廊',null,1],
+    ['回声钟廊',echoGallery],['登楼放吊桥',belfry],['屋脊大巡游',clockParade],
+    ['大钟守卫',null,'elite'],['钟楼藏宝阁',null,'puzzle']
   ];
   if (builder.random()<.5) [chapters[1],chapters[2]]=[chapters[2],chapters[1]];
-  for (const [name,build] of chapters) {
-    const p=storyRoom(world,stage,builder,name,build?'mechanism':'battle',build?null:'upgrade');
-    if(build) build(p); else sentries(p,stage.themeId);
+  for (const [name,build,variant] of chapters) {
+    const kind=build?'mechanism':variant==='elite'?'elite':variant==='shop'?'shop':variant==='puzzle'?'puzzle':'battle';
+    const battleIndex=world.rooms.filter(item=>item.kind==='battle').length;
+    const p=storyRoom(world,stage,builder,name,kind,roomReward(kind,battleIndex));
+    if(kind==='shop') sentryShop(p);
+    else if(kind==='puzzle') sentryChest(p);
+    else if(build) build(p);
+    else sentries(p,stage.themeId,variant==='elite'?'elite':(variant||0));
+    roomTraps(world,p.room,builder,kind==='battle'||kind==='elite'?2:kind==='mechanism'?3:0);
   }
   arena(world,stage,builder,placeBoss);
   for(const room of world.rooms.slice(0,-1)) {

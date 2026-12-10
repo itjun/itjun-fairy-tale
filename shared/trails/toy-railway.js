@@ -84,5 +84,5 @@ function express(p) {
 export const toyRailway={id:'cartoon-toy-rail',theme:'cartoon',title:'玩具列车',subtitle:'扳岔道、修轨桥，把礼物送往积木镇',story:'列车会在站台等你。跳上车顶出发，看见岔道可以先下车扳一下。',landmark:'rail-depot',
   monsters:['toy','bell','puff'],arena:'积木总站',chapters(random){
     const middle=[['高低分轨',switches],['红灯检修桥',bridge]];if(random()<.5)middle.reverse();
-    return [['玩具邮车',first],...middle,['货场守卫',null],['往返老车站',depot],['吊机装车台',crane],['庆典双车接力',express]];
+    return [['玩具邮车',first],...middle,['货场守卫',null],['积木小铺',null,'shop'],['传送带回廊',null,1],['往返老车站',depot],['吊机装车台',crane],['庆典双车接力',express],['发条大机器',null,'elite'],['玩具藏宝屋',null,'puzzle']];
   }};
