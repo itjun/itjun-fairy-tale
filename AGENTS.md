@@ -462,5 +462,5 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - 宝箱房是六张牌三对的翻牌谜题（爱心／星星／彩虹）：跳起来头顶到牌面才翻，走过不翻；牌子立在台面上、牌顶就是判定高度、牌下画向上的箭头、牌子画在角色后面不挡人；三对配完房间过关、门变亮、拿 3 颗星、画册点亮 1 块。
 - 奖励节奏不变：仍然只在打通一小关之后给一次选卡，途中击杀／精英／区域完成都不弹卡。
 - 蘑菇森林是例外：只有一间救援大厅（房间编号写死 0），不加新房型，改为两条支路末尾各加一只带特点的精英怪、树冠支路加 3 处不动的荆棘障碍、机关种类到 2 种，门口不挂门牌。
-- `ADVENTURE_GENERATION_VERSION` 13 → 14：读档时进行中的旧冒险会被删掉（重新出发），成绩本里的历史积分全部保留、旧地图版本的成绩只查格式不再重算；想保留旧局要另做地图迁移。
+- `ADVENTURE_GENERATION_VERSION` 13 → 14：读档时进行中的旧冒险会被删掉（重新出发），成绩本里的历史积分全部保留、旧地图版本的成绩只查格式不再重算。2026-12-10 用户确认维持第 14 版、清掉旧局，不做地图迁移；以后再升地图版本，旧存档怎么处理仍然要先问用户。
 - 共享工具在 `shared/trails/battle-room.js`（`buildShopRoom`／`buildChestRoom`／`roomReward`／`roomTraps`／`SHOP_STALLS`）和 `shared/monster-roles.js` 的 `applyElite`；测试见 `tests/room-content.test.mjs` 与 `tests/helpers/reach.js`；设计说明见 `docs/design/room-content/README.md`。
