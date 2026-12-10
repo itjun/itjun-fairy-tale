@@ -15,6 +15,7 @@ import { ARENAS, LAYER, ROOM_SHAPES, addTraps, createBuilder, homesOf, patternsF
 import { buildDesertRoute, finishTraversal } from './room-traversal.js';
 import { expandDesertExpedition } from './desert-expedition.js';
 import { SHOP_STALLS } from './trails/battle-room.js';
+import { assignRegions } from './regions.js';
 
 export const ROOM_KINDS = Object.freeze({
   intro: { name: '开场房', hint: '先熟悉这个世界的机关' },
@@ -350,7 +351,7 @@ export function createRoomWorld(seed, selected, cycle = 1) {
     version: ADVENTURE_GENERATION_VERSION, seed, levelId: stage.id, stageId: stage.id, themeId: theme.id, route: stage.structure,
     platforms: [], treasures: [], enemies: [], springs: [], lifts: [], switches: [], zones: [],
     decorations: [], mainPath: [], hazards: [], supplies: [], bossArenas: [],
-    rooms: [], doors: [],
+    rooms: [], doors: [], regions: [],
   };
   const builder = createBuilder(world, theme, random, !!stage.baseId);
   const base = stage.baseId ? WORLD_MAPS.find(map => map.id === stage.baseId) : stage;
@@ -362,6 +363,7 @@ export function createRoomWorld(seed, selected, cycle = 1) {
     if (stage !== FLOWER_VALLEY) addTrailEnemies(world, stage, random);
     placeBalloons(world);
     applyCycleHealth(world, cycle);
+    assignRegions(world);
     return world;
   }
   const layers = [[{ kind: 'intro', reward: null }], ...planDoors(stage, random), [{ kind: 'boss', reward: null }]];
@@ -459,6 +461,7 @@ export function createRoomWorld(seed, selected, cycle = 1) {
   if (theme.id === 'desert') expandDesertExpedition(world, appendRoomPlatform);
   placeBalloons(world);
   applyCycleHealth(world, cycle);
+  assignRegions(world);
   return world;
 }
 
