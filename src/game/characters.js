@@ -1,4 +1,5 @@
-export const INITIAL_LIVES = 3;
+// 2026-12-11 用户确认：血瓶默认 5 条，奖励里可以一直叠加，不设上限（999 只是存档格式上限）。
+export const INITIAL_LIVES = 5;
 export const CHARACTERS = Object.freeze({
   dad: { name: '爸爸', image: 'dad-player', attack: 'dad-attack', height: 2.65, talent: '彩虹护盾', icon: 'collectible-rainbow', hint: '抵挡一次伤害，游玩 20 秒后恢复。', detail: '护盾挡不住掉坑。' },
   mom: { name: '妈妈', image: 'mom-player', attack: 'mom-attack', height: 2.5, talent: '花朵缠绕', icon: 'flower', hint: '每攻击四次，花朵让小怪慢下来。', detail: '命中时开花，让附近小怪减速 2 秒。' },
@@ -7,24 +8,30 @@ export const CHARACTERS = Object.freeze({
 });
 export const INITIAL_HP = 100;
 export function newSurvival(character = 'sister') {
-  return { version: 4, character, lives: INITIAL_LIVES, hp: INITIAL_HP, maxHp: INITIAL_HP, phase: 'alive', shieldRemaining: 0, attacks: 0, revision: 0 };
+  return { version: 5, character, lives: INITIAL_LIVES, hp: INITIAL_HP, maxHp: INITIAL_HP, phase: 'alive', shieldRemaining: 0, attacks: 0, revision: 0 };
 }
 export function isValidSurvival(s) {
-  if (!s || ![1,2,3,4].includes(s.version) || !CHARACTERS[s.character] || !['alive','fallen','over'].includes(s.phase)) return false;
+  if (!s || ![1,2,3,4,5].includes(s.version) || !CHARACTERS[s.character] || !['alive','fallen','over'].includes(s.phase)) return false;
   if (!Number.isInteger(s.lives) || s.lives < 0 || s.lives > 999 || (s.phase === 'over' ? s.lives !== 0 : s.lives === 0)) return false;
   if (![s.shieldRemaining,s.attacks,s.revision].every(Number.isFinite) || s.shieldRemaining < 0 || s.shieldRemaining > 20 || !Number.isInteger(s.attacks) || s.attacks < 0 || s.attacks >= 4 || !Number.isSafeInteger(s.revision) || s.revision < 0) return false;
-  if (s.version === 4) return Number.isInteger(s.maxHp) && s.maxHp >= 100 && s.maxHp <= 2100 && Number.isInteger(s.hp) && s.hp >= 0 && s.hp <= s.maxHp && (s.phase === 'alive' ? s.hp > 0 : s.hp === 0);
+  if (s.version >= 4) return Number.isInteger(s.maxHp) && s.maxHp >= 100 && s.maxHp <= 2100 && Number.isInteger(s.hp) && s.hp >= 0 && s.hp <= s.maxHp && (s.phase === 'alive' ? s.hp > 0 : s.hp === 0);
   if (s.version === 1) return s.lives <= 9 && Number.isInteger(s.hp) && s.hp >= 0 && s.hp <= 3 && (s.phase === 'alive' ? s.hp > 0 : s.hp === 0);
   return s.hp === undefined && (s.version === 2 ? s.lives <= 9 : Number.isInteger(s.maxLives) && s.maxLives >= 9 && s.maxLives <= 99 && s.lives <= s.maxLives);
 }
 export function migrateSurvival(s) {
   const migrated = structuredClone(s);
-  if (s.version === 4) return migrated;
+  if (s.version === 5) return migrated;
+  if (s.version === 4) {
+    // 旧存档命数不足 5 条时补到 5 条（只补这一次，之后按实际命数保存，不会反复刷命）。
+    if (migrated.phase === 'alive' && migrated.lives < INITIAL_LIVES) migrated.lives = INITIAL_LIVES;
+    migrated.version = 5;
+    return migrated;
+  }
   migrated.maxHp = Math.min(2100, INITIAL_HP + Math.max(0, (s.maxLives || 9) - 9) * 20);
   migrated.hp = s.phase === 'alive' ? Math.max(1, Math.round(migrated.maxHp * (s.version === 1 ? s.hp / 3 : s.version === 2 ? 1 : s.lives / (s.maxLives || 9)))) : 0;
   migrated.lives = s.version === 3 ? (s.phase === 'over' ? 0 : INITIAL_LIVES) : s.lives;
   delete migrated.maxLives;
-  migrated.version = 4;
+  migrated.version = 5;
   return migrated;
 }
 export function addLife(s, amount = 1) {

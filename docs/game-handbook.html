@@ -45,7 +45,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <section id="play">
 <header class="section-head"><h2>玩法与操作</h2><p>主线是面向 6～8 岁孩子的单人 3D 横版探险。Xbox 手柄、键盘和触屏使用同一套战斗规则。</p></header>
 <ol class="flow">
-<li><span class="step">第 1 步</span><b>选世界出发</b><span>选难度、家人和初始搭配。</span></li>
+<li><span class="step">第 1 步</span><b>选世界出发</b><span>选家人和初始搭配，难度固定为标准。</span></li>
 <li><span class="step">第 2 步</span><b>探索与开路</b><span>收宝物、解机关、通过守卫。</span></li>
 <li><span class="step">第 3 步</span><b>中途领奖</b><span>守卫区或森林救援后选本领。</span></li>
 <li><span class="step">第 4 步</span><b>打首领</b><span>看预告换层，打赢后到终点领奖。</span></li>
@@ -56,7 +56,11 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <tr><th scope="row">移动</th><td><kbd>A</kbd> <kbd>D</kbd> 或方向键左右</td><td>左摇杆或十字键</td></tr>
 <tr><th scope="row">跳跃／二段跳</th><td><kbd>空格</kbd>，也可用 <kbd>W</kbd> 或 <kbd>↑</kbd></td><td><kbd>A</kbd>，空中再按一次</td></tr>
 <tr><th scope="row">穿过单向台／松开抓点</th><td><kbd>S</kbd> 或 <kbd>↓</kbd> ＋ <kbd>空格</kbd></td><td>下 ＋ <kbd>A</kbd></td></tr>
-<tr><th scope="row">三种自选攻击</th><td><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></td><td><kbd>X</kbd>（或 <kbd>RT</kbd>） <kbd>Y</kbd> <kbd>B</kbd></td></tr>
+<tr><th scope="row">攻击（当前手上那把）</th><td><kbd>J</kbd></td><td><kbd>X</kbd>（或 <kbd>RT</kbd>）</td></tr>
+<tr><th scope="row">技能（当前选中的技能）</th><td><kbd>K</kbd></td><td><kbd>Y</kbd></td></tr>
+<tr><th scope="row">选技能（换 K 放的技能）</th><td>点右上角积分栏旁的「选技能」，或 <kbd>Esc</kbd> 进暂停页后点它</td><td><kbd>View</kbd> 一键打开「选技能」面板</td></tr>
+<tr><th scope="row">互动（进门、买东西、贴画片）</th><td><kbd>L</kbd></td><td><kbd>B</kbd></td></tr>
+<tr><th scope="row">换下一把武器（循环）</th><td><kbd>Q</kbd>，<kbd>LB</kbd> 往回换</td><td><kbd>RB</kbd>，<kbd>LB</kbd> 往回换</td></tr>
 <tr><th scope="row">买东西或进出洞</th><td>靠近并按 <kbd>W</kbd> 或 <kbd>↑</kbd></td><td>靠近并推上</td></tr>
 <tr><th scope="row">进发光的门</th><td colspan="2">站到发光门所在的位置，自动进入下一段。</td></tr>
 <tr><th scope="row">暂停／菜单返回</th><td><kbd>Esc</kbd> 或 <kbd>P</kbd> 暂停</td><td><kbd>Menu</kbd> 暂停，菜单内 <kbd>B</kbd> 返回一层</td></tr>
@@ -131,7 +135,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <p><strong>推荐</strong> 圆月弯刀／轻羽缓落／安稳落脚</p></div></article></div>
 <h3>移动与受伤</h3>
 <div class="table-box" tabindex="0" role="region" aria-label="角色共用参数"><table><thead><tr><th scope="col">参数</th><th scope="col">初始值或公式</th><th scope="col">体验</th></tr></thead><tbody>
-<tr><th scope="row">命数与当前血量</th><td>3 命，100 / 100 血</td><td>3 条命包含正在使用的一条。血条归零才扣命并暂停等待选择。</td></tr>
+<tr><th scope="row">命数与当前血量</th><td>5 命，100 / 100 血</td><td>5 条命包含正在使用的一条。血条归零才扣命并暂停等待选择；奖励里的血瓶可以一直叠加，没有上限。</td></tr>
 <tr><th scope="row">继续与重来</th><td>继续后满血，保护 3 秒</td><td>有余命才能继续，尽量在死亡处或附近安全平台恢复。掉坑回最后站稳的位置。重来使用原角色与出发搭配，从第 1 轮重新计算成长。</td></tr>
 <tr><th scope="row">水平速度、起跳与重力</th><td><span class="nowrap">6 单位/秒</span>、<span class="nowrap">12.6 单位/秒</span>、<span class="nowrap">23 单位/秒²</span></td><td>四人均可二段跳。妹妹二段的起跳速度约 14.62 单位/秒。普通平地二段跳安全。</td></tr>
 <tr><th scope="row">高处落地</th><td><code>min(100, ceil(max(0, 高差 − 8.5) × 4))</code></td><td>再套用难度减伤。安稳落脚再减半，软网免伤。抓稳岩壁或轻羽缓落会中断高差累计。</td></tr>
@@ -143,7 +147,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 </section>
 
 <section id="arsenal">
-<header class="section-head"><h2>武器与大招</h2><p>已获得的武器和大招可在暂停页「武器搭配」分配到 X、Y、B。每个键控制绑定的那一件。</p></header>
+<header class="section-head"><h2>武器与大招</h2><p>只留一个武器键：<kbd>J</kbd> 打当前手上那把，按 <kbd>Q</kbd> 在本局武器库里按获得顺序循环换武器，游玩中随时可换，不用进菜单。<kbd>K</kbd> 是唯一的技能键，放「当前选中的技能」：点 HUD 右上角积分栏旁的「选技能」，或按 <kbd>Esc</kbd> 进暂停页后点它，就能打开选择面板；玩手柄时按 <kbd>View</kbd> 一键打开。面板里列出学会的大招、本领和攻法，点一下就换，选好一直有效；面板底部还有「看看本领」，可以看这一局的本领一览。</p></header>
 <div class="rule"><p>远程弹道可穿过平台，命中敌人、盾或离开有效范围后结束。不同武器可以同时用。弯刀还在飞时，按另一个键就能发光刃。按住几把武器，每把各自等本轮弹道或挥斩结束、冷却走完后再发。只有近战光刀能主动砍碎敌方攻击，每刀最多一发。</p></div>
 <h3>武器参数表</h3>
 <div class="toolrow" id="weapon-controls" hidden>
@@ -170,7 +174,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <p class="fine">伤害为 1 级、未叠加天赋或本领的单次命中。间隔是冷却下限，不等于实战连发节拍。底层倍数还会受格挡、破绽及首领承伤上限影响。</p>
 <div class="rule"><p><strong>重复获得武器</strong>每升 1 级，基础出手数量 +1，单枚伤害多出基础值的 20%。武器等级上限 99。基础数量还可由满天星雨、萤火接力或双重发射改变。</p><p><strong>伤害计算</strong>基础伤害 ×（1 ＋ 攻击成长次数 × 10% ＋ 武器额外等级 × 20% ＋ 力量套装加成），取整。每级轻快连发让飞行速度乘数增加 0.18，冷却除以相同乘数。</p></div>
 <h3>大招参数表</h3>
-<p>武器实际造成伤害时，每次命中为已获得的大招增加 1.5 能量。充满后按绑定键施放。大招之间至少间隔 2.5 秒，施放期间锁住其他攻击。重复获得提升至多 3 级，每升 1 级增加基础伤害的 20%。</p>
+<p>武器实际造成伤害时，每次命中为已获得的大招增加 1.5 能量。充满后按 <kbd>K</kbd> 施放当前选中的技能。大招之间至少间隔 2.5 秒，施放期间锁住其他攻击。重复获得提升至多 3 级，每升 1 级增加基础伤害的 20%。</p>
 <div class="table-box" tabindex="0" role="region" aria-label="大招参数"><table><thead><tr><th scope="col">大招</th><th scope="col">有效命中</th><th scope="col">基础伤害／持续</th><th scope="col">主要作用</th><th scope="col">传奇效果</th></tr></thead><tbody><tr><th scope="row">暖阳火环</th><td class="number">12 次</td><td class="number">32／4 秒</td><td>火环跟随，约每 0.5 秒伤害附近敌人，挡一次伤害。每升一级多持续 1 秒。</td><td>火环格挡后，向附近敌人反击 45 伤害。</td></tr>
 <tr><th scope="row">雪花风暴</th><td class="number">15 次</td><td class="number">44／3 秒</td><td>雪幕冻普通小怪、减速首领。小怪冻结 1 秒，免疫窗 4 秒。</td><td>结束时追加半伤冰晶。</td></tr>
 <tr><th scope="row">彩虹雷链</th><td class="number">14 次</td><td class="number">52／1.4 秒</td><td>每 0.3 秒优先跳向尚未被击中的目标。一次施法每个目标最多两击。</td><td>结束时回击首个仍存活的目标。</td></tr>
@@ -186,7 +190,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <tr><th scope="row">守护花环</th><td>生存</td><td class="number">1</td><td>清空一片区域，获得一次护罩</td></tr>
 <tr><th scope="row">彩笔回收</th><td>资源</td><td class="number">1</td><td>放弃本次奖励，可换 3 片彩笔碎片</td></tr>
 <tr><th scope="row">重复变宝</th><td>资源</td><td class="number">1</td><td>重复本领可回收为 5 片碎片</td></tr>
-<tr><th scope="row">补给口袋</th><td>资源</td><td class="number">1</td><td>通关时额外得到 2 片碎片</td></tr>
+<tr><th scope="row">补给口袋</th><td>资源</td><td class="number">1</td><td>通关时额外得到 4 片碎片</td></tr>
 <tr><th scope="row">节约巧手</th><td>资源</td><td class="number">1</td><td>休息点回血 25，只花 3 片碎片</td></tr>
 <tr><th scope="row">备用点心</th><td>资源</td><td class="number">1</td><td>满血时存一份点心，非致命受伤后回血 25</td></tr>
 <tr><th scope="row">探路奖励</th><td>资源</td><td class="number">1</td><td>通关时，每条探索过的分路多得 1 片碎片，最多 3 片</td></tr>
@@ -220,7 +224,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 </section>
 
 <section id="balance">
-<header class="section-head"><h2>战斗与难度</h2><p>难度在出发前选定并随本次冒险保留。轮回改变敌人强度，主题机关和掉坑规则继续按所选难度运行。</p></header>
+<header class="section-head"><h2>战斗与难度</h2><p>难度固定为标准：出发前不再选难度，轻松与挑战只留在旧档里（旧档按原难度继续）。轮回改变敌人强度，主题机关和掉坑规则照旧。</p></header>
 <div class="table-box" tabindex="0" role="region" aria-label="难度对照表"><table><thead><tr><th scope="col">参数</th><th scope="col">轻松（默认）</th><th scope="col">标准</th><th scope="col">挑战</th></tr></thead><tbody>
 <tr><th scope="row">受伤倍率</th><td>0.5</td><td>1</td><td>1</td></tr>
 <tr><th scope="row">首领预告</th><td>2.6 秒</td><td>2 秒</td><td>2 秒</td></tr>
@@ -230,7 +234,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 </tbody></table></div>
 <h3>一场首领战怎么打</h3>
 <p>首领先移动与预告，再出招，随后露出约 1 秒破绽。这时命中伤害翻倍。半血后开始轮换第二招。每个 1.5 秒承伤窗口最多扣最大血量的 12%，多武器高伤仍会受到这个上限限制。</p>
-<p class="fine">第一轮首领基础生命为 <code>1200 ＋ 68 × 世界序号（从 0 起）</code>。开战时按已绑定武器中最高的单招理论输出确定血量加成，最多 1.8 倍。战斗中换装不会重新计算。</p>
+<p class="fine">第一轮首领基础生命为 <code>1200 ＋ 68 × 世界序号（从 0 起）</code>。开战时按本局武器库里最高的单招理论输出确定血量加成，最多 1.8 倍；血瓶每多 1 条再加 2%，最多加 30%（默认 5 条不加厚）。战斗中换装或加减命数不会重新计算。</p>
 <div class="calculator" id="cycle-calculator">
 <h3>轮回数值查看器</h3>
 <div class="toolrow" id="cycle-controls" hidden>
@@ -258,7 +262,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <section id="progress">
 <header class="section-head"><h2>成长与存档</h2><p>本局成长跟着角色跨关、跨轮。画册解锁与成绩本属于长期记录。</p></header>
 <div class="split">
-<article class="panel"><h3>本局怎么成长</h3><ul><li>每捡 4 件地图宝物，血量上限与当前血量各 +20，攻击成长 +10%。血量上限最高 2,100，攻击成长最多叠加 100 次。</li><li>打赢首领到终点，获得同样一次成长、6 片彩笔碎片（补给口袋额外 +2）和一次选卡。</li><li>补给分别恢复当前血量、提升血量上限或加命。小怪补给一世界最多一份，从合格击败第 12 只起抽取，到第 18 只保底。</li><li>补给三选一为回血 +25、上限及当前血量 +20、备用补给（下次非致命受伤后回血 +25）。生命血瓶另加 1 条命。</li></ul></article>
+<article class="panel"><h3>本局怎么成长</h3><ul><li>每捡 4 件地图宝物，血量上限与当前血量各 +20，攻击成长 +10%。血量上限最高 2,100，攻击成长最多叠加 100 次。</li><li>打赢首领到终点，获得同样一次成长、12 片彩笔碎片（补给口袋额外 +4）和一次选卡。</li><li>补给分别恢复当前血量、提升血量上限或加命。小怪补给每打倒 5 只普通小怪掉一份，一章最多 4 份，靠近才弹面板。</li><li>补给五选一为回血药包（+50）、血量长大（上限与当前血量 +20）、生命血瓶（+1 条命，可以一直叠加、不设上限）、备用补给（下次非致命受伤后回血 +50）、彩笔本领（当场学会一个生存、辅助或加强的本领）。</li></ul></article>
 <article class="panel"><h3>奖励品质与碎片</h3><p><span class="chip">普通 +0</span> <span class="chip chip-mint">稀有 +1</span> <span class="chip chip-purple">史诗 +3</span> <span class="chip chip-gold">传奇 +5</span></p><ul><li>数字为选卡随附的彩笔碎片。首领选卡有传奇，旧局精英选卡有史诗保底。普通随机卡的史诗／稀有／普通抽取权重为 12%／33%／55%，挑战档为 32%／33%／35%。</li><li>可放弃本次选卡换 1 片碎片。学会彩笔回收时换 3 片。</li><li>旧局小店标价：回血 50 花 4 片，随机本领 8 片，重抽券 5 片，下一次奖励统一升档 10 片。</li><li>房间连击每 3 个连续击败奖励 1 片。两次击败之间须少于 3 秒。</li></ul></article>
 </div>
 <h3>同系本领组合</h3>

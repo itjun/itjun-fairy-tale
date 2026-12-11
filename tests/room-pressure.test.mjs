@@ -130,7 +130,7 @@ test('真实引擎受伤路径：轻松与标准扣血、短暂无敌、血条�
     game.enemyShots = [{ id: 'test', x: player.x, y: player.y + 0.8, vx: 0, vy: 0, gravity: 0, age: 0, damage: 20, kind: 'bubble', isActive: true }];
     game.tick(); assert.equal(game.survival.hp, hp - (difficulty === 'easy' ? 10 : 20));
     game.survival.hp = 1; game.hurt(false, 28);
-    assert.deepEqual([game.survival.hp, game.survival.lives, game.survival.phase, game.isPaused], [0, 2, 'fallen', true]);
-    game.hurt(false, 28); assert.equal(game.survival.lives, 2, '等待选择期间不重复扣命');
+    assert.deepEqual([game.survival.hp, game.survival.lives, game.survival.phase, game.isPaused], [0, 4, 'fallen', true]);
+    game.hurt(false, 28); assert.equal(game.survival.lives, 4, '等待选择期间不重复扣命');
   }
 });

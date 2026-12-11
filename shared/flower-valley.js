@@ -8,6 +8,8 @@ export function newWaterState() {
   return { demo: null, flower: null, pond: null, bridge: null, flow: null };
 }
 
+import { REGION_STEP, regionIndexOfRoom } from './regions.js';
+
 export function buildFlowerValley(world, stage, builder, placeBoss, extended = false) {
   if (extended) world.expedition = true;
   let offset = 0;
@@ -18,11 +20,15 @@ export function buildFlowerValley(world, stage, builder, placeBoss, extended = f
   function begin(kind, name, reward = null) {
     const id = world.rooms.length;
     builder.state.zoneId = id;
+    // 每个区域是一层楼：区域之间抬高一层的楼高，区域内部照旧。
+    builder.state.yOffset = regionIndexOfRoom(id) * REGION_STEP;
     room = { id, depth: id, name, kind, reward, path: [], enemyIds: [], childIds: [], platformIds: [], waves: 0 };
+    room.yOffset = builder.state.yOffset;
     world.rooms.push(room);
   }
   function land(x, y, width, extra = {}) {
     const p = builder.add(x + offset, y, width, { roomId: room.id, ...extra });
+    if (!extra.channel) p.isTrail = true;
     room.platformIds.push(p.id);
     room.path.push(p.id);
     return p;

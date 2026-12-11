@@ -29,32 +29,34 @@ test('四位角色推荐搭配有区别，自选组合按实际武器和本领�
 
 function dropped(seed=42) {
   const world=createRoomWorld(seed,WORLD_ACTS[0]),loot=newCombatLoot(),player={x:world.start.x,y:world.start.y,safe:world.start};
+  const adventure=starterAdventure(seed,recommendedStarter('sister'));
   const defeated=[];
-  for(const e of world.enemies.filter(e=>!e.isBoss&&!e.parentId&&!e.isSummoned)){defeated.push(e.id);e.hp=0;e.isDefeated=true;rollCombatLoot(loot,world,e,player);}
-  return {world,loot,player,defeated};
+  for(const e of world.enemies.filter(e=>!e.isBoss&&!e.parentId&&!e.isSummoned)){defeated.push(e.id);e.hp=0;e.isDefeated=true;rollCombatLoot(loot,world,e,player,adventure);}
+  return {world,loot,player,defeated,adventure};
 }
-test('小怪补给一章最多一份，前十一只不掉，打满十八只还没有才给，BOSS 和召唤物不掉',()=>{
-  const a=dropped(),b=dropped();assert.deepEqual(a.loot,b.loot);assert.equal(a.loot.drops.length,1);assert.ok(isValidCombatLoot(a.loot,a.world,a.defeated));
-  assert.ok(a.defeated.indexOf(a.loot.drops[0].enemyId)>=11);assert.ok(a.defeated.indexOf(a.loot.drops[0].enemyId)<18);
+test('小怪补给每五只掉一份，一章最多四份，BOSS 和召唤物不掉',()=>{
+  const a=dropped(),b=dropped();assert.deepEqual(a.loot,b.loot);
+  assert.equal(a.loot.drops.length,Math.min(4,Math.floor(a.defeated.length/5)));assert.ok(isValidCombatLoot(a.loot,a.world,a.defeated));
+  assert.equal(a.defeated.indexOf(a.loot.drops[0].enemyId),4,'第五只小怪第一次掉落');
   assert.notDeepEqual(a.loot.drops,dropped(137).loot.drops);
-  const before=structuredClone(a.loot);for(const e of [{id:999,isBoss:true},{id:1000,parentId:1},{id:1001,isSummoned:true}])assert.equal(rollCombatLoot(a.loot,a.world,e,a.player),null);assert.deepEqual(a.loot,before);
-  for(const d of a.loot.drops){const p=lootPosition(a.world,d);assert.ok(Math.abs(p.x-a.world.platforms[d.platformId].x)<a.world.platforms[d.platformId].width/2);assert.equal(nearbyLoot(a.loot,a.world,{x:p.x,y:p.y-1})?.enemyId,d.enemyId);}
+  const before=structuredClone(a.loot);for(const e of [{id:999,isBoss:true},{id:1000,parentId:1},{id:1001,isSummoned:true}])assert.equal(rollCombatLoot(a.loot,a.world,e,a.player,a.adventure),null);assert.deepEqual(a.loot,before);
+  for(const d of a.loot.drops){const p=lootPosition(a.world,d);assert.ok(Math.abs(p.x-a.world.platforms[d.platformId].x)<a.world.platforms[d.platformId].width/2);assert.ok(d.skill,'每份补给都带一个本领');}
 });
 
 test('点选补给立即领取，回血与加长血条分别生效，不能重复领取或满血浪费',()=>{
-  const {loot}=dropped(),a=starterAdventure(1,recommendedStarter('sister')),s=newSurvival(),id=loot.drops[0].enemyId;
+  const {loot,adventure:a}=dropped(),s=newSurvival(),id=loot.drops[0].enemyId;
   s.hp=50;assert.equal(chooseLifeLoot(loot,a,s,id,'heal'),false);loot.pendingId=id;
-  assert.ok(chooseLifeLoot(loot,a,s,id,'heal'));assert.equal(s.hp,75);assert.equal(s.maxHp,100);assert.equal(chooseLifeLoot(loot,a,s,id,'heart'),false);
+  assert.ok(chooseLifeLoot(loot,a,s,id,'heal'));assert.equal(s.hp,100);assert.equal(s.maxHp,100);assert.equal(chooseLifeLoot(loot,a,s,id,'heart'),false);
   const other=newCombatLoot();other.drops=[{enemyId:2,choice:null}];other.pendingId=2;s.hp=100;
   assert.equal(chooseLifeLoot(other,a,s,2,'heal'),false);assert.ok(chooseLifeLoot(other,a,s,2,'heart'));assert.equal(s.maxHp,120);assert.equal(s.hp,120);
 });
 
 test('备用补给保留到下次实际受伤，暂停和普通更新不消耗，无法复活零血玩家',()=>{
   const a=starterAdventure(1,{weapons:['blade'],upgrades:[]}),s=newSurvival(),loot={drops:[{enemyId:1,choice:null}],pendingId:1};s.hp=50;
-  assert.ok(chooseLifeLoot(loot,a,s,1,'reserve'));assert.equal(a.resources.reserveHearts,25);
-  for(let i=0;i<20;i++)assert.equal(useRecovery(a,s,{}),false);assert.equal(s.hp,50);assert.equal(a.resources.reserveHearts,25);
-  assert.equal(damageWithBuild(a,s,{},'rainbow:1',0),'hurt');assert.equal(s.hp,65);assert.equal(a.resources.reserveHearts,0);
-  s.lives=1;s.hp=5;a.resources.reserveHearts=25;assert.equal(damageWithBuild(a,s,{},'rainbow:1',0),'death');assert.equal(s.lives,0);assert.equal(s.phase,'over');
+  assert.ok(chooseLifeLoot(loot,a,s,1,'reserve'));assert.equal(a.resources.reserveHearts,50);
+  for(let i=0;i<20;i++)assert.equal(useRecovery(a,s,{}),false);assert.equal(s.hp,50);assert.equal(a.resources.reserveHearts,50);
+  assert.equal(damageWithBuild(a,s,{},'rainbow:1',0),'hurt');assert.equal(s.hp,90);assert.equal(a.resources.reserveHearts,0);
+  s.lives=1;s.hp=5;a.resources.reserveHearts=50;assert.equal(damageWithBuild(a,s,{},'rainbow:1',0),'death');assert.equal(s.lives,0);assert.equal(s.phase,'over');
 });
 
 test('掉落、待选择、领取结果与自选初始装备保存恢复，非法掉落拒绝，没有掉落记录的存档仍可读',()=>{
@@ -110,20 +112,22 @@ test('引擎只能在近处打开掉落，待选时不能解除暂停，领取�
   assert.equal(g.configureStarter(recommendedStarter('mom')),false);assert.ok(g.chooseLifeLoot(drop.enemyId,'heart'));assert.equal(g.chooseLifeLoot(drop.enemyId,'heart'),false);assert.equal(g.survival.maxHp,120);g.pause(false);assert.equal(g.isPaused,false);
 });
 
-test('打败普通小怪不会马上掉补给，一章打满才有一份，同一只和首领不加', () => {
+test('打败普通小怪每五只掉一份补给，一章最多四份，首领和召唤物不加', () => {
   const world = createRoomWorld(42, WORLD_ACTS[0]);
   const game = Object.assign(Object.create(GardenEngine.prototype), {
     world, combatLoot: newCombatLoot(), players: [{ safe: world.start }], adventure: newAdventure(42), survival: newSurvival(), journey: newJourney(),
     roomState: { combo: 0, comboLeft: 0 }, levelKey: `${WORLD_ACTS[0].id}:42`, elapsed: 1, defeatedIds: [], pickups: [], enemyShots: [], callbacks: { onSound() {} }, publish() {},
   });
   const normals = world.enemies.filter(enemy => !enemy.isBoss && !enemy.parentId && !enemy.isSummoned);
-  for (const enemy of normals.slice(0, 11)) { enemy.isDefeated = true; game.rewardEnemy(enemy); }
-  assert.equal(game.combatLoot.drops.length, 0, '打十一只还不该弹补给');
-  for (const enemy of normals.slice(11, 18)) { enemy.isDefeated = true; game.rewardEnemy(enemy); game.rewardEnemy(enemy); }
+  for (const enemy of normals.slice(0, 4)) { enemy.isDefeated = true; game.rewardEnemy(enemy); }
+  assert.equal(game.combatLoot.drops.length, 0, '前四只还不该弹补给');
+  for (const enemy of normals.slice(4, 9)) { enemy.isDefeated = true; game.rewardEnemy(enemy); }
   assert.equal(game.combatLoot.drops.length, 1);
-  for (const enemy of normals.slice(18, 24)) { enemy.isDefeated = true; game.rewardEnemy(enemy); }
-  assert.equal(game.combatLoot.drops.length, 1, '这一章已经掉过就不再掉');
+  for (const enemy of normals.slice(9, 19)) { enemy.isDefeated = true; game.rewardEnemy(enemy); }
+  assert.equal(game.combatLoot.drops.length, 3);
+  for (const enemy of normals.slice(19, 29)) { enemy.isDefeated = true; game.rewardEnemy(enemy); }
+  assert.equal(game.combatLoot.drops.length, 4, '一章最多四份');
   const boss = world.enemies.find(enemy => enemy.isBoss);
   boss.isDefeated = true; game.rewardEnemy(boss);
-  assert.equal(game.combatLoot.drops.length, 1);
+  assert.equal(game.combatLoot.drops.length, 4);
 });

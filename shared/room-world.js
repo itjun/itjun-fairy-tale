@@ -15,6 +15,7 @@ import { ARENAS, LAYER, ROOM_SHAPES, addTraps, createBuilder, homesOf, patternsF
 import { buildDesertRoute, finishTraversal } from './room-traversal.js';
 import { expandDesertExpedition } from './desert-expedition.js';
 import { SHOP_STALLS } from './trails/battle-room.js';
+import { assignRegions, computeRegionLinks, shiftRoomData } from './regions.js';
 
 export const ROOM_KINDS = Object.freeze({
   intro: { name: '开场房', hint: '先熟悉这个世界的机关' },
@@ -88,6 +89,8 @@ function planDoors(stage, random) {
 
 function beginRoom(world, builder, depth, kind, reward, left) {
   builder.state.zoneId = depth;
+  // 旧版章节世界保持原来的地形，不抬层、不加回廊。
+  builder.state.yOffset = 0;
   builder.state.firstId = world.platforms.length;
   const start = builder.add(left + 4, 0, 8, { isCheckpoint: true, isOneWay: false });
   builder.state.cursor = start;
@@ -350,7 +353,7 @@ export function createRoomWorld(seed, selected, cycle = 1) {
     version: ADVENTURE_GENERATION_VERSION, seed, levelId: stage.id, stageId: stage.id, themeId: theme.id, route: stage.structure,
     platforms: [], treasures: [], enemies: [], springs: [], lifts: [], switches: [], zones: [],
     decorations: [], mainPath: [], hazards: [], supplies: [], bossArenas: [],
-    rooms: [], doors: [],
+    rooms: [], doors: [], regions: [],
   };
   const builder = createBuilder(world, theme, random, !!stage.baseId);
   const base = stage.baseId ? WORLD_MAPS.find(map => map.id === stage.baseId) : stage;
@@ -362,6 +365,9 @@ export function createRoomWorld(seed, selected, cycle = 1) {
     if (stage !== FLOWER_VALLEY) addTrailEnemies(world, stage, random);
     placeBalloons(world);
     applyCycleHealth(world, cycle);
+    shiftRoomData(world);
+    assignRegions(world);
+    computeRegionLinks(world);
     return world;
   }
   const layers = [[{ kind: 'intro', reward: null }], ...planDoors(stage, random), [{ kind: 'boss', reward: null }]];
@@ -459,6 +465,9 @@ export function createRoomWorld(seed, selected, cycle = 1) {
   if (theme.id === 'desert') expandDesertExpedition(world, appendRoomPlatform);
   placeBalloons(world);
   applyCycleHealth(world, cycle);
+  shiftRoomData(world);
+  assignRegions(world);
+  computeRegionLinks(world);
   return world;
 }
 

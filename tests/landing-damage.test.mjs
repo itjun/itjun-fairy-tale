@@ -36,7 +36,7 @@ test('落地按实际高度扣血，轻松档减半，同一次落地只结算�
   assert.equal(normal.game.survival.hp, 48);
   run(normal.game, 1);
   assert.equal(normal.game.survival.hp, 48);
-  assert.equal(normal.game.survival.lives, 3);
+  assert.equal(normal.game.survival.lives, 5);
   assert.equal(normal.game.roomState.isHurt, true);
   assert.equal(normal.game.roomState.isFallen, false);
 
@@ -52,10 +52,10 @@ test('血条扣空只少一条命，在实际落地处继续', () => {
   game.survival.hp = 10;
   drop(18);
   assert.equal(game.survival.phase, 'fallen');
-  assert.equal(game.survival.lives, 2);
+  assert.equal(game.survival.lives, 4);
   assert.equal(game.revival.platformId, game.world.start.id);
   run(game, 1);
-  assert.equal(game.survival.lives, 2);
+  assert.equal(game.survival.lives, 4);
   assert.ok(game.revive());
   assert.equal(game.survival.hp, 100);
   assert.equal(player.y, game.world.start.y);

@@ -5,6 +5,8 @@ import { monsterVitality } from './monster-roles.js';
 export const LAYER = 2.4;
 export const MIN_GAP = 1.1;
 const LAYER_SLACK = 0.2;
+// 层高可以按世界改：world.layerHeight 没给就用默认的 2.4。
+export function layerHeight(world) { return world?.layerHeight ?? LAYER; }
 const SURFACES = { rainbow: 'bank', family: 'roof', sweet: 'cookie', beach: 'rock', meadow: 'bank', snow: 'ice', forest: 'root', cartoon: 'blocks', desert: 'sand' };
 // 补进房间的陷阱都贴着地面。钟摆要一整座桥才摆得开，只留在家人小镇自己的屋顶机关里。
 const TRAPS = { rainbow: 'thorns', family: 'thorns', sweet: 'steam', beach: 'geyser', meadow: 'thorns', snow: 'icicle', forest: 'thorns', cartoon: 'steam', desert: 'steam' };
@@ -25,9 +27,9 @@ function extent(platform) {
 }
 
 // 两块平台是不是贴得太近。接成一整块地面的不算，移动台只看有没有别的平台伸进它的路。
-export function isCrowding(a, b) {
+export function isCrowding(a, b, height = LAYER) {
   const first = extent(a), second = extent(b);
-  if (Math.max(first.bottom - second.top, second.bottom - first.top) >= LAYER - LAYER_SLACK) return false;
+  if (Math.max(first.bottom - second.top, second.bottom - first.top) >= height - LAYER_SLACK) return false;
   const gap = Math.max(first.left, second.left) - Math.min(first.right, second.right);
   if (a.isMoving || b.isMoving) return gap < -0.05;
   if (gap >= MIN_GAP - 0.01) return false;
@@ -37,11 +39,11 @@ export function isCrowding(a, b) {
 }
 
 // 分岔在同一小段交会时先收短台边；两路几乎叠在一起时，将后来的支路放在最近的空层。
-function fitLanding(p, others) {
+function fitLanding(p, others, height = LAYER) {
   if (p.isMoving || p.slope || p.snowDepth) return;
   const near = others.filter(q => q.roomId === p.roomId && q.caveId === p.caveId && !q.isMoving && !q.slope && !q.snowDepth
     && Math.abs(q.x - p.x) < (q.width + p.width) / 2 + MIN_GAP - 1e-6);
-  const overlaps = y => near.filter(q => Math.abs(q.y - y) < LAYER - 1e-6);
+  const overlaps = y => near.filter(q => Math.abs(q.y - y) < height - 1e-6);
   const touching = overlaps(p.y);
   if (!touching.length) return;
   const width = Math.min(...touching.map(q => 2 * (Math.abs(p.x-q.x)-MIN_GAP) - q.width));
@@ -49,16 +51,20 @@ function fitLanding(p, others) {
     p.width = width;
     return;
   }
-  const heights = near.flatMap(q => [q.y + LAYER,q.y - LAYER]);
+  const heights = near.flatMap(q => [q.y + height,q.y - height]);
   heights.sort((a,b) => Math.abs(a-p.y)-Math.abs(b-p.y) || b-a);
   p.y = heights.find(y => !overlaps(y).length);
 }
 
 export function createBuilder(world, theme, random, isLayered = false) {
-  const state = { zoneId: 0, cursor: null, firstId: 0, lastShape: '', lastArena: '' };
+  // yOffset：区域之间一层层抬高的楼高。加进来的台都跟着抬高，房间内部的高低差不变。
+  const state = { zoneId: 0, cursor: null, firstId: 0, lastShape: '', lastArena: '', yOffset: 0 };
+  const height = layerHeight(world);
   const add = (x, y, width = 6, extra = {}) => {
     const platform = { id: world.platforms.length, x, y, width, isOneWay: true, zone: state.zoneId, progress: state.zoneId, skin: SURFACES[theme.id], ...extra };
-    if (isLayered) fitLanding(platform, world.platforms);
+    platform.y += state.yOffset;
+    if (platform.baseY !== undefined) platform.baseY += state.yOffset;
+    if (isLayered) fitLanding(platform, world.platforms, height);
     world.platforms.push(platform);
     return platform;
   };
@@ -81,8 +87,8 @@ export function createBuilder(world, theme, random, isLayered = false) {
   // 主路以外的平台都从这里放：和这间房已有的平台贴得太近就抬高一层，还放不下就不放。
   const place = (x, y, width, extra = {}) => {
     const others = world.platforms.slice(state.firstId);
-    for (const layerY of [y, y + LAYER]) {
-      if (others.every(other => !isCrowding({ x, y: layerY, width }, other))) return add(x, layerY, width, extra);
+    for (const layerY of [y, y + height]) {
+      if (others.every(other => !isCrowding({ x, y: layerY, width }, other, height))) return add(x, layerY, width, extra);
     }
     return null;
   };

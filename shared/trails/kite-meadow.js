@@ -20,6 +20,16 @@ function mill(p) {
   wind(p,72,-2,13,11,1.1,8,'turn');
   const crown=p.path([[75,9.4,10],[91,11],[104,12],[119,10]]);
   p.station('flag',crown[2],tail,'在风车顶系飘带',{after:['turn'],goal:true,keep:true});
+  // 回廊（单向）：从主路 floor[2] 掉到回廊底，沿回廊往右走，再一级一级爬回 floor[4]。
+  // 回廊底比 floor[2] 低 8.6，四个角色里跳得最高的妹妹（二段跳最高 7.98）也够不回去，
+  // 所以从另一头倒着走会卡在回廊底，回廊只走通一个方向。
+  const loop=[p.tile(45,-13.6,8,{isShelf:true,isLoop:true}),p.tile(54.1,-13.6,8,{isShelf:true,isLoop:true})];
+  // 台阶每级正好一层（2.4），最后一级离主路 floor[4] 也差一层。
+  const steps=[p.tile(63.2,-11.2,8,{isShelf:true,isLoop:true}),p.tile(72.3,-8.8,8,{isShelf:true,isLoop:true}),
+    p.tile(81.4,-6.4,8,{isShelf:true,isLoop:true})];
+  // 绕这一趟给足：两枚彩虹、一颗爱心，外加一条命和一个回血包。
+  p.prize(loop[0],'rainbow');p.supply('life',loop[1]);p.prize(steps[0],'heart');
+  p.supply('medkit',steps[1]);p.prize(steps[2],'rainbow');
   kiteStand(p,crown[2]);p.prize(loft[3]);p.prize(crown[1]);p.enemy(floor[4],'squirrel');p.finish(floor[0],floor[6]);
 }
 function span(p) {

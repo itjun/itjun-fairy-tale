@@ -1,5 +1,6 @@
 import { LEVEL_COLLECTIBLES } from './collectibles.js';
 import { placeEnemy } from './room-terrain.js';
+import { REGION_STEP, regionIndexOfRoom } from './regions.js';
 import { ELITE_TRAITS, applyElite } from './monster-roles.js';
 import { buildChestRoom, buildShopRoom, roomReward, roomTraps } from './trails/battle-room.js';
 
@@ -12,6 +13,9 @@ export function storyRoom(world, stage, builder, name, kind = 'mechanism', rewar
     path: [], platformIds: [], goals: [], stations: [], hands: [], runs: [], frames: [] };
   world.rooms.push(room);
   builder.state.zoneId = id;
+  // 每个区域是一层楼：区域之间抬高一层的楼高，区域内部照旧。
+  builder.state.yOffset = regionIndexOfRoom(id) * REGION_STEP;
+  room.yOffset = builder.state.yOffset;
   const tag = key => id + '/' + key;
   function tile(x, y, width, skin, props = {}) {
     const p = builder.add(origin + x, y, width, { roomId: id, ...(skin ? { skin } : {}), ...(skin === 'ice' ? { isIce:true } : {}), ...props });
@@ -19,7 +23,10 @@ export function storyRoom(world, stage, builder, name, kind = 'mechanism', rewar
     room.path.push(p.id);
     return p;
   }
-  function trail(points, skin) { return points.map(([x,y,w=7]) => tile(x,y,w,skin)); }
+  function trail(points, skin) {
+    // 主路标一下：后面算捷径要分清主路和支路。
+    return points.map(([x,y,w=7]) => Object.assign(tile(x,y,w,skin), { isTrail: true }));
+  }
   function contour(points, skin, heights) {
     return trail(stage.baseId ? points.map(([x,,w],i)=>[x,heights[i],w]) : points,skin);
   }

@@ -6,7 +6,7 @@ import { setLevel } from './sets.js';
 import { DIFFICULTIES } from './difficulty.js';
 import { addLife } from './characters.js';
 import { newMagic, isValidMagic, CHARGE_PER_HIT } from './magic.js';
-import { attackBindings, isValidAttackBindings } from './attack-bindings.js';
+import { attackBindings, isValidAttackBindings, ownedWeapons, currentWeapon } from './attack-bindings.js';
 import { isValidPaintings } from './painting.js';
 export { WEAPONS, UPGRADES };
 
@@ -21,7 +21,7 @@ export function weaponShotCount(weapon,powers={}) { return ((powers.weaponRank |
 export function weaponPressure(adventure, index = 0) {
   if (!adventure) return 1;
   let dps = 0;
-  for (const id of attackBindings(adventure)) {
+  for (const id of ownedWeapons(adventure)) {
     const weapon = WEAPONS[id];
     if (!weapon?.interval) continue;
     const powers = upgradePower(adventure, index, id);
@@ -38,11 +38,22 @@ export function migrateAdventure(adventure) {
   adventure.cycle ??= 1;
   adventure.growth ||= newGrowth();
   adventure.qualities ||= {}; adventure.magic ||= newMagic(); adventure.revivalWaves ||= 0; adventure.counterShield ||= 0;
+  // 旧档没有「当前技能」，按第一个学会的大招补上。
+  if (adventure.magic.selected === undefined) adventure.magic.selected = adventure.magic.equipped?.[0] || null;
   if (adventure.version !== 2) {
     adventure.version = 2; adventure.effects = {};
     for (const loadout of adventure.loadouts) { loadout.weapons = [...adventure.weapons]; loadout.upgrades = Object.keys(adventure.upgrades); }
   }
   adventure.attackBindings ??= attackBindings(adventure);
+  // 旧的第二、三格武器收进本局武器库（现在按 Q 循环切换），只留当前武器在第一格。
+  const loadout = adventure.loadouts?.[0];
+  if (loadout) {
+    const extra = (adventure.attackBindings || []).slice(1).filter(id => WEAPONS[id] && adventure.weapons.includes(id));
+    loadout.weapons = [...new Set([...(loadout.weapons || []), ...adventure.weapons, ...extra])].filter(id => WEAPONS[id] && adventure.weapons.includes(id));
+  }
+  const owned = ownedWeapons(adventure);
+  const bound = adventure.attackBindings?.[0];
+  adventure.attackBindings = [owned.includes(bound) ? bound : (owned[0] || adventure.weapons?.[0] || 'moonblade'), null, null];
   adventure.paintings ||= {};
   return adventure;
 }
@@ -93,7 +104,10 @@ function applyReward(adventure, pending, choice, survival) {
   if(choice.type==='spell') {
     const magic=adventure.magic ||= newMagic();magic.ranks[choice.id]=Math.min(3,(magic.ranks[choice.id] || 0)+1);
     if(!magic.equipped.includes(choice.id))magic.equipped.push(choice.id);
-    magic.charges[choice.id] ||= 0;return;
+    magic.charges[choice.id] ||= 0;
+    // 学会第一个大招时自动成为当前技能，免得按 K 没反应。
+    if (!magic.selected) magic.selected = choice.id;
+    return;
   }
   if(choice.type==='legend'){adventure.counterShield=1;return;}
 
@@ -110,8 +124,8 @@ function applyReward(adventure, pending, choice, survival) {
     grow(adventure,survival,choice.id,2);
   } else if (choice.type === 'supply') {
     if(choice.id==='life'){addLife(survival);if(choice.rarity==='epic')heal(survival,25);if(choice.rarity==='legendary')adventure.revivalWaves=(adventure.revivalWaves || 0)+1;}
-    else if (choice.id === 'heal') { if (!survival || !heal(survival,choice.rarity==='epic'?50:25)) return false; }
-    else resourcesFor(adventure).balance += 3;
+    else if (choice.id === 'heal') { if (!survival || !heal(survival,choice.rarity==='epic'?100:50)) return false; }
+    else resourcesFor(adventure).balance += 5;
   } else if (choice.type === 'salvage') {
     resourcesFor(adventure).balance += upgradePower(adventure, pending.player).duplicate ? 5 : 2;
   } else {

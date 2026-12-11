@@ -96,8 +96,8 @@ test('跳到门上进下一间：人到新房间起点，镜头只看这一间�
 
 test('掉在门边的爱心、碎片和贴纸各有各的用处', () => {
   for (const [kind, check] of [
-    ['heart', ({ game }) => assert.equal(game.survival.hp, 90)],
-    ['fragments', ({ game }) => assert.equal(resourcesFor(game.adventure).balance, 6)],
+    ['heart', ({ game }) => assert.equal(game.survival.hp, 100)],
+    ['fragments', ({ game }) => assert.equal(resourcesFor(game.adventure).balance, 12)],
     ['sticker', ({ log }) => assert.deepEqual(log.album.filter(event => event.type === 'gift'), [{ type: 'gift' }])],
   ]) {
     let found = null;

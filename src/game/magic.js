@@ -1,8 +1,10 @@
 import { SPELLS } from '../../shared/combat-catalog.js';
+import { UPGRADES } from '../../shared/adventure-catalog.js';
 import { damageEnemy } from './combat.js';
 import { heal } from './expedition.js';
 
-export function newMagic() { return {ranks:{},equipped:[],charges:{},ready:[],active:[],gap:0,shield:0,counterCooldown:0}; }
+// selected 是「当前选中的技能」：按 K 放的就是它（2026-12-11 用户确认）。
+export function newMagic() { return {ranks:{},equipped:[],charges:{},ready:[],active:[],gap:0,shield:0,counterCooldown:0,selected:null}; }
 export function isValidMagic(m) {
   if(m===undefined)return true;
   const finite=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;
@@ -12,6 +14,7 @@ export function isValidMagic(m) {
     && Object.entries(m.charges).every(([id,v])=>m.ranks[id]&&finite(v,SPELLS[id].charge))
     && new Set(m.ready).size===m.ready.length && m.ready.every(id=>m.ranks[id]&&m.charges[id]===SPELLS[id].charge)
     && finite(m.gap,2.5) && [0,1].includes(m.shield) && finite(m.counterCooldown,6)
+    && (m.selected === undefined || m.selected === null || !!SPELLS[m.selected] || !!UPGRADES[m.selected])
     && m.active.length<=4 && new Set(m.active.map(e=>e.id)).size===m.active.length
     && m.active.every(e=>m.ranks[e.id]&&finite(e.age,6)&&finite(e.nextTick,7)&&finite(e.duration,6)&&[e.x,e.y].every(Number.isFinite)&&typeof e.isShield==='boolean'&&Array.isArray(e.hitIds)&&e.hitIds.length<=20&&e.hitIds.every(Number.isSafeInteger));
 }

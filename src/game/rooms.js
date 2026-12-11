@@ -17,7 +17,7 @@ function newPuzzle(room) {
   return null;
 }
 export function newRoomState(world) {
-  return { ...(world.field ? { field:{} } : {}), ...(world.expedition ? { story:newStoryState() } : {}), ...(world.valley ? { water: newWaterState() } : {}), ...(world.forest ? { forest: newForestProgress(world) } : {}), roomId: 0, wave: 0, path: [0], cleared: [], stars: {}, isHurt: false, isFallen: false, downs: 0, combo: 0, comboLeft: 0, drops: [], bought: [], puzzle: newPuzzle(world.rooms[0]) };
+  return { ...(world.field ? { field:{} } : {}), ...(world.expedition ? { story:newStoryState() } : {}), ...(world.valley ? { water: newWaterState() } : {}), ...(world.forest ? { forest: newForestProgress(world) } : {}), roomId: 0, regionId: world.rooms?.[0]?.regionId ?? 0, wave: 0, path: [0], cleared: [], stars: {}, isHurt: false, isFallen: false, downs: 0, combo: 0, comboLeft: 0, drops: [], bought: [], puzzle: newPuzzle(world.rooms[0]) };
 }
 export function currentRoom(world, state) { return world.rooms[state.roomId]; }
 export function isRoomCleared(state, roomId = state.roomId) { return state.cleared.includes(roomId); }
@@ -156,7 +156,7 @@ export function enterDoor(world, state, door) {
     const enemy = world.enemies[id - 1];
     if (enemy.isReinforcement && enemy.wave === 0 && !enemy.isDefeated) enemy.isDormant = false;
   }
-  Object.assign(state, { roomId: room.id, wave: 0, isHurt: false, isFallen: false, downs: 0, puzzle: newPuzzle(room) });
+  Object.assign(state, { roomId: room.id, regionId: room.regionId ?? state.regionId, wave: 0, isHurt: false, isFallen: false, downs: 0, puzzle: newPuzzle(room) });
   state.path.push(room.id);
   return room;
 }
@@ -177,6 +177,8 @@ export function isValidRoomState(state, world) {
   if (world.forest && !isValidForestProgress(state.forest)) return false;
   const room = world.rooms[state.roomId];
   if (!room || state.path[0] !== 0 || state.path.at(-1) !== state.roomId || state.path.length > world.zones.length) return false;
+  // 区域是推进的骨架：存档里的区域必须和当前这间房对得上。
+  if (state.regionId !== undefined && (!Number.isInteger(state.regionId) || state.regionId !== (room.regionId ?? 0))) return false;
   if (state.path.some((id, index) => world.rooms[id]?.depth !== index)) return false;
   if (new Set(state.cleared).size !== state.cleared.length || state.cleared.some(id => !state.path.includes(id))) return false;
   // 只有当前这间可以还没清完。

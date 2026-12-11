@@ -1,4 +1,5 @@
 import { LAYER, MIN_GAP, placeEnemy } from '../room-terrain.js';
+import { REGION_STEP, regionIndexOfRoom } from '../regions.js';
 import { LEVEL_COLLECTIBLES } from '../collectibles.js';
 import { fieldThemes } from './themes.js';
 import { ELITE_TRAITS, applyElite, monsterVitality } from '../monster-roles.js';
@@ -14,6 +15,9 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
     reward:roomReward(kind, battleIndex), stops:[], gates:[], props:[], moving:[], field:theme.theme };
   world.rooms.push(room);
   builder.state.zoneId = id;
+  // 每个区域是一层楼：区域之间抬高一层的楼高，区域内部照旧。
+  builder.state.yOffset = regionIndexOfRoom(id) * REGION_STEP;
+  room.yOffset = builder.state.yOffset;
   function tile(x, y, width=8, extra={}) {
     const p = builder.add(origin+x, y, width, {roomId:id, ...(theme.theme==='beach' ? {skin:'sand'} : {}), ...extra});
     room.platformIds.push(p.id); room.path.push(p.id);
@@ -70,8 +74,9 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
   }
   // 断岸之间由本房间的高路、洞窟、风筒或载具接通。
   function mainTrail(nodes, heights, breaks=[], extra={}) {
-    if (!stage.baseId) return path(nodes, extra);
-    return path(nodes.map(([x,,width], i) => [x, heights[i], width]), extra, breaks);
+    // 主路标一下：后面算捷径要分清主路和支路。
+    const trail = { ...extra, isTrail: true };
+    return stage.baseId ? path(nodes.map(([x,,width], i) => [x, heights[i], width]), trail, breaks) : path(nodes, trail);
   }
   function station(key,p,icon,label,options={}) {
     const stop={key,platformId:p.id,icon,label,after:[],...options};
@@ -84,10 +89,16 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
   function prop(icon,p,width,height,dx=0,dy=0) {
     room.props.push({icon,x:p.x+dx,y:p.y+dy,width,height});
   }
-  function prize(p) {
+  // 宝物：不指定种类就按主题随机挑一个；指定种类时只认本主题列表里有的（贴图才画得出来）。
+  function prize(p,kind) {
     const options=LEVEL_COLLECTIBLES[stage.themeId];
     world.treasures.push({id:world.treasures.length+1,roomId:id,platformId:p.id,
-      kind:options[Math.floor(builder.random()*options.length)],x:p.x,y:p.y+1.3});
+      kind:options.includes(kind)?kind:options[Math.floor(builder.random()*options.length)],x:p.x,y:p.y+1.3});
+  }
+  // 补给：命数点、回血包这类，站在旁边就捡起来。
+  // 编号带上房间与台子的号，别和首领场写死的 medkit:0 撞上。
+  function supply(kind,p,offsetX=0) {
+    world.supplies.push({id:`${kind}:${id}:${p.id}`,kind,platformId:p.id,roomId:id,x:p.x+offsetX,y:p.y+1.1});
   }
   function enemy(p,kind,wave=0) {
     const guard=placeEnemy(world,stage,p,kind,builder.random);
@@ -134,7 +145,7 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
     world.zones.push({id,kind,name,isBoss:kind==='boss',roomIds:[id],startId:start.id,exitId:exit.id,
       platformIds:room.platformIds,minX:room.left,maxX:room.right,baseY:0});
   }
-  return {room,world,builder,stage,id,origin,random:builder.random,tile,path,mainTrail,station,gate,move,prop,prize,enemy,shopRoom,chestRoom,finish};
+  return {room,world,builder,stage,id,origin,random:builder.random,tile,path,mainTrail,station,gate,move,prop,prize,supply,enemy,shopRoom,chestRoom,finish};
 }
 
 // 战斗房的两种走法：同一片地形换高低和转弯，孩子不会连着遇到一样的房间。

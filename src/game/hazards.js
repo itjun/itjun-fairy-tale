@@ -63,7 +63,7 @@ export function takeRoomSupply(world,claimed,player,survival,adventure,powers={}
     adventure.revision++;
     Object.assign(player, { grip: null, launch: null, ground: null, isGrounded: false,
       vy: 0, coyote: 0, buffer: 0, fallPeak: player.y });
-  } else if(item.kind==='medkit'){if(!heal(survival,25)){if(!adventure||!powers.snack||resourcesFor(adventure).snack)return null;adventure.resources.snack=1;}}else if(!addLife(survival))return null;
+  } else if(item.kind==='medkit'){if(!heal(survival,50)){if(!adventure||!powers.snack||resourcesFor(adventure).snack)return null;adventure.resources.snack=1;}}else if(!addLife(survival))return null;
   claimed.push(item.id);return item;
 }
 export function mechanismSave(world) {

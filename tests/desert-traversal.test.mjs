@@ -169,7 +169,7 @@ test('摇杆向下可退过横向抓点，半途松手按当前位置到落脚�
     assert.ok(player.isGrounded);
     const lost = 100 - game.survival.hp;
     assert.equal(lost, landingDamage(releaseY - player.y));
-    assert.equal(game.survival.lives, 3);
+    assert.equal(game.survival.lives, 5);
     damage.push(lost);
   }
   assert.ok(damage[0] > damage[1] && damage[1] > damage[2]);

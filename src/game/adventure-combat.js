@@ -3,14 +3,15 @@ import { upgradePower, weaponShotCount } from './adventure.js';
 import { WEAPONS } from '../../shared/adventure-catalog.js';
 import { weaponDamage } from './growth.js';
 import { placeLightblade, stepLightblade } from './melee.js';
-import { attackBindings } from './attack-bindings.js';
+import { currentWeapon } from './attack-bindings.js';
 
 export function attackSource(wave) {
   return WEAPONS[wave.firingWeapon] ? wave.firingWeapon : wave.source || wave.kind;
 }
 
-export function fireLoadout(player, elapsed, bounds, adventure, index = 0, activeWaves = player.weaponWaves || [], weapon = attackBindings(adventure)[0]) {
-  if (!WEAPONS[weapon] || !attackBindings(adventure).includes(weapon)
+// 只发射当前手上那把武器；换武器由 Q 在游玩中即时切换。
+export function fireLoadout(player, elapsed, bounds, adventure, index = 0, activeWaves = player.weaponWaves || [], weapon = currentWeapon(adventure)) {
+  if (!WEAPONS[weapon] || weapon !== currentWeapon(adventure)
       || adventure.magic?.active.length || adventure.magic?.gap > 0
       || elapsed < (player.weaponShots?.[weapon] || 0)
       || activeWaves.some(wave => wave.isActive && (wave.ownerIndex ?? 0) === index && attackSource(wave) === weapon)) return [];

@@ -12,7 +12,7 @@ export function isValidResources(r) {
   const lists = ['armorZones', 'clearedZones', 'courageLevels', 'camps', 'routes', 'rewardedEnemies'];
   return counters.every(k => Number.isSafeInteger(r[k]) && r[k] >= 0 && r[k] <= 100000)
     && ['rerolls','tierUp'].every(k => r[k] === undefined || Number.isInteger(r[k]) && r[k] >= 0 && r[k] <= 9)
-    && r.snack <= 1 && r.wreathShield <= 1 && (r.reserveHearts===undefined||[0,2,25].includes(r.reserveHearts))
+    && r.snack <= 1 && r.wreathShield <= 1 && (r.reserveHearts===undefined||[0,2,25,50].includes(r.reserveHearts))
     && ['bindCooldown', 'lureCooldown', 'cleanseCooldown'].every(k => Number.isFinite(r[k]) && r[k] >= 0 && r[k] <= 8)
     && lists.every(k => Array.isArray(r[k]) && r[k].length <= 10000 && new Set(r[k]).size === r[k].length && r[k].every(id => typeof id === 'string' && id.length < 120));
 }
