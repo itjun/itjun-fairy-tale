@@ -10,6 +10,14 @@ export const ATTACK_KEYS = Object.freeze([
 ]);
 export const SWITCH_KEY = Object.freeze({ pad: 'RB', keyboard: 'Q', code: 'KeyQ', action: 'switch' });
 
+// 键盘上真正会被游戏接住的键只有这一张清单：方向、空格、WASD、J/K/L、Q、Esc/P。
+// 清单之外的键一律不响应，也不多加键——孩子记不住多余的键。
+export const HANDLED_KEYS = Object.freeze([
+  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space',
+  'KeyA', 'KeyD', 'KeyW', 'KeyS',
+  'KeyJ', 'KeyK', 'KeyL', 'KeyQ', 'Escape', 'KeyP',
+]);
+
 export function attackItem(id) {
   if (Object.hasOwn(WEAPONS, id)) return WEAPONS[id];
   return Object.hasOwn(SPELLS, id) ? SPELLS[id] : undefined;

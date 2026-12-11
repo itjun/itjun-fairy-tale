@@ -31,7 +31,7 @@ import { newCombatLoot, rollCombatLoot, lootPosition, nearbyLoot, chooseLifeLoot
 import { MONSTERS, WEAPONS } from '../../shared/adventure-catalog.js';
 import { newAdventure, newJourney, upgradePower, activeWeapons, weaponRank, weaponShotCount, migrateAdventure, tickEffects, chooseReward, recycleReward } from './adventure.js';
 import { fireLoadout, stepAdventureWave, areaAttack, attackSource } from './adventure-combat.js';
-import { ATTACK_KEYS, SWITCH_KEY, currentWeapon, switchWeapon } from './attack-bindings.js';
+import { ATTACK_KEYS, HANDLED_KEYS, SWITCH_KEY, currentWeapon, switchWeapon } from './attack-bindings.js';
 import { skillOptions, selectSkill as pickSkill, selectedSkillId, skillUnavailableMessage } from './skill-selection.js';
 import { SPELLS } from '../../shared/combat-catalog.js';
 import { stepAdventureEnemies, releaseCandyChildren } from './adventure-enemies.js';
@@ -411,7 +411,7 @@ export class GardenEngine {
       return;
     }
     if (this.isPaused || event.repeat && !this.keys.has(event.code)) return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'KeyQ', 'Escape', 'KeyP'].includes(event.code)) event.preventDefault();
+    if (HANDLED_KEYS.includes(event.code)) event.preventDefault();
     if (event.code === 'Escape' || event.code === 'KeyP') { if (!event.repeat) this.requestPause(); return; }
     if (!this.keys.has(event.code)) {
       this.attackPresses.add(event.code);
