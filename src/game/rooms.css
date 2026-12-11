@@ -45,8 +45,11 @@
 
 .room-hud-keys { right:24px; bottom:24px; display:flex; align-items:flex-end; gap:12px; }
 .room-hud-keys>span { display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 14px; font-size:21px; }
-.room-hud-keys>button.room-hud-skill-open { display:flex; align-items:center; min-height:44px; padding:8px 14px; font-size:19px; color:#5c4327; border:2px solid transparent; border-image:var(--paper-button) 128 fill / 14px / 0 stretch; background:transparent; }
+.room-hud-keys>button.room-hud-skill-open { display:flex; align-items:center; gap:6px; min-height:52px; padding:10px 16px; font-size:23px; color:#5c4327; border:2px solid transparent; border-image:var(--paper-button) 128 fill / 14px / 0 stretch; background:transparent; }
+.room-hud-keys>button.room-hud-skill-open svg { width:26px; height:26px; }
 .room-hud-keys>button.room-hud-skill-open:hover { background:#ffe9c4; }
+#root .room-touch-attacks button.room-touch-skill-open { min-width:64px; }
+.room-touch-attacks button.room-touch-skill-open svg { width:24px; height:24px; color:#8a5bb0; }
 .room-hud-keys img { width:32px; height:32px; object-fit:contain; }
 .room-hud-keys>span>span { display:grid; gap:2px; }
 .room-hud-keys progress,.room-touch-attacks progress { width:44px; height:7px; accent-color:#aa75bf; }

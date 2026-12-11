@@ -56,34 +56,17 @@ test('选中被动本领时按 K 会说明它一直生效', () => {
   assert.ok(messages.some(message => message.includes('被动')), '告诉孩子它一直生效');
 });
 
-test('按住 K 打开技能面板并暂停，短按只放技能', () => {
+test('按住 K 不会打开面板（6 岁的孩子按不住长按），按钮入口才打开', () => {
   const game = headless('room');
   let opened = 0;
   game.callbacks.onSkillPicker = () => { opened++; };
   game.keyDown({ code: 'KeyK', preventDefault() {} });
-  run(game, .3);
-  assert.equal(opened, 0, '按住不到 0.6 秒不打开');
-  run(game, .5);
-  assert.equal(opened, 1, '按住 0.6 秒打开面板');
+  run(game, 1.2);
+  assert.equal(opened, 0, '按住 K 不弹面板');
+  assert.equal(game.isPaused, false, '游戏照常继续');
+  assert.equal(game.openSkillPicker(), true, '按钮入口能打开面板');
+  assert.equal(opened, 1);
   assert.equal(game.isPaused, true, '打开时暂停，选完再回');
-});
-
-test('技能已经放出去时，按住 K 不再弹面板打断；放不出来时按住就打开面板', () => {
-  const game = headless('room'), adventure = game.adventure, magic = adventure.magic;
-  grant(adventure, 'spell', 'fire', 'epic');
-  magic.charges.fire = SPELLS.fire.charge;
-  magic.ready.push('fire');
-  let opened = 0;
-  game.callbacks.onSkillPicker = () => { opened++; };
-  game.keyDown({ code: 'KeyK', preventDefault() {} });
-  run(game, .1);
-  assert.equal(magic.active.length, 1, '短按就把技能放出去了');
-  run(game, .8);
-  assert.equal(opened, 0, '已经放出来了，继续按住也不打断战斗');
-  game.keys.delete('KeyK'); // 松开
-  game.keyDown({ code: 'KeyK', preventDefault() {} });
-  run(game, .8);
-  assert.equal(opened, 1, '这次放不出来，按住就打开选技能面板');
 });
 
 test('选中的技能随存档保留，旧档没有就按第一个大招算', () => {

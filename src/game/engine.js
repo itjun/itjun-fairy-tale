@@ -50,8 +50,6 @@ import { COLLECTIBLES, LEVEL_COLLECTIBLES } from './collectibles.js';
 import { ensurePainting, collectPiece, placePiece, paintingProgress, pieceCounts, convertSparePieces, wantedKinds, paintingForTheme, boardAt, boardSpot, BOARD_REACH } from './painting.js';
 
 const STEP = 1 / 120;
-// 按住 K 超过这么久就打开技能选择面板（短按仍然立刻放技能）。
-const SKILL_HOLD_SECONDS = 0.6;
 // 平台素材只取画着台面的那一截。前一张表是上下两条边占图高的比例，后一张是像素框：左、上、右、下。
 // 叠在别的落脚面上方的平台，贴图最厚画到这么多。一层高 2.4，下面还剩 1.5，普通小怪站得进去。
 export const THIN_ART = 0.9;
@@ -126,7 +124,7 @@ export class GardenEngine {
     const options = { signal: this.abort.signal };
     window.addEventListener('keydown', event => this.keyDown(event), options);
     this.heldKeys = new Set();
-    window.addEventListener('keyup', event => {this.keys.delete(event.code);this.heldKeys.delete(event.code);if(event.code==='KeyK')this.skillHoldSince=null;}, options);
+    window.addEventListener('keyup', event => {this.keys.delete(event.code);this.heldKeys.delete(event.code);}, options);
     const releasePointer = () => { for (const key of this.heldKeys) if (key.startsWith('touch:')) this.heldKeys.delete(key); };
     window.addEventListener('pointerup', releasePointer, options);
     window.addEventListener('pointercancel', releasePointer, options);
@@ -417,8 +415,6 @@ export class GardenEngine {
     if (event.code === 'Escape' || event.code === 'KeyP') { if (!event.repeat) this.requestPause(); return; }
     if (!this.keys.has(event.code)) {
       this.attackPresses.add(event.code);
-      // 按住 K 稍长一点就打开技能选择面板；这次如果已经把技能放出去，就不打断。
-      if (event.code === 'KeyK') { this.skillHoldSince = this.elapsed; this.skillHoldCast = false; }
       // 站在摊位前，“上”用来买东西，不跳。门是跳上去就进。
       const player = this.players[0];
       const isFlying = !!this.adventure.effects?.hotAirBalloon;
@@ -448,7 +444,7 @@ export class GardenEngine {
     for (const { action } of ATTACK_KEYS) {
       const padAction = action === 'use' ? 'back' : action;
       if (actions.has(padAction) && !this.gamepad.has(padAction)) this.attackPresses.add(action);
-      if (action === 'spell' && actions.has('spell') && !this.gamepad.has('spell')) { this.skillHoldSince = this.elapsed; this.skillHoldCast = false; }
+
     }
     // 肩键换武器：RB 下一把，LB 上一把；B 键互动。
     if (actions.has('next') && !this.gamepad.has('next')) this.switchWeapon(1);
@@ -902,14 +898,6 @@ export class GardenEngine {
     if (this.isPaused) return;
     if (this.survival.phase !== 'alive') return;
     if (this.updateLifeLoot()) return;
-    // 按住技能键不放就打开「选技能」面板；这次已经放出技能的话就不再打断。
-    if (this.skillHoldSince !== null && this.skillHoldSince !== undefined
-        && (this.keys.has('KeyK') || this.gamepad.has('spell')) && this.elapsed - this.skillHoldSince >= SKILL_HOLD_SECONDS) {
-      this.skillHoldSince = null;
-      const castDuringHold = this.skillHoldCast;
-      this.skillHoldCast = false;
-      if (!castDuringHold && this.openSkillPicker()) return;
-    }
     this.survival.shieldRemaining = Math.max(0, this.survival.shieldRemaining - STEP);
     moveCampaignPlatforms(this.world.lifts, this.elapsed);
     stepMechanisms(this.world, this.players[0], this.elapsed, STEP, this.isReducedMotion);
@@ -1098,7 +1086,7 @@ export class GardenEngine {
       const inFlight = Object.values(player.weaponShots || {}).some(time => time > this.elapsed);
       const canCast = isSpell && magic.ready.includes(selected) && magic.gap <= STEP && !this.waves.length && !inFlight
         && !player.grip && !player.crawl && !magic.active.length;
-      if (canCast) { castId = selected; this.skillHoldCast = true; }
+      if (canCast) castId = selected;
       else this.publish(skillUnavailableMessage(adventure, { isBusy: this.waves.length > 0 || inFlight, isCasting: magic.active.length > 0 }));
     }
     this.attackPresses.clear();
