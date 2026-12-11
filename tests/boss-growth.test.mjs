@@ -91,7 +91,7 @@ test('首领没打倒不能通关，也不能伪造通关成绩；打倒后走�
   boss.hp=0;boss.isDefeated=true;game.defeatedIds.push(boss.id);rescue(game.players[0],game.world.finish);game.tick();
   assert.ok(game.isCompleted);assert.equal(game.journey.pending.id,`finish:${game.levelKey}`);assert.equal(game.journey.pending.tier,'boss');
   assert.ok(game.journey.pending.choices.some(choice=>choice.rarity==='legendary'),'首领保底一张传奇');
-  assert.equal(game.adventure.resources.balance,before.balance+6);assert.equal(game.survival.maxHp,before.maxHp+20);assert.equal(game.adventure.growth.power,before.power+1);
+  assert.equal(game.adventure.resources.balance,before.balance+12);assert.equal(game.survival.maxHp,before.maxHp+20);assert.equal(game.adventure.growth.power,before.power+1);
   // 领完奖励还站在出口上，不会再发第二份。
   assert.ok(game.selectReward(0,game.journey.pending.id,0));const claimed=structuredClone(game.adventure.growth),balance=game.adventure.resources.balance;
   game.isPaused=false;game.tick();assert.equal(game.journey.pending,null);assert.deepEqual(game.adventure.growth,claimed);assert.equal(game.adventure.resources.balance,balance);

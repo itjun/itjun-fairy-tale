@@ -24,7 +24,7 @@ test('击杀和精英不弹奖励，通关可选补命，领取与回收不能�
   assert.equal(a.resources.kills,15);
   assert.deepEqual(j.queued,[]);assert.equal(j.pending,null);
   s.hp=50; j.pending={id:'finish:forest:42',family:'nature',title:'选一份',player:0,choices:[{type:'supply',id:'heal',rarity:'common'}],rewardVersion:1};
-  assert.ok(chooseReward(a,j,[0],s)); assert.equal(s.hp,75);assert.equal(s.lives,3);
+  assert.ok(chooseReward(a,j,[0],s)); assert.equal(s.hp,100);assert.equal(s.lives,3);
   assert.equal(chooseReward(a,j,[0],s),false); assert.ok(j.claimed.includes('finish:forest:42'));
   j.pending={id:'finish:forest:43',family:'nature',title:'选一份',player:0,choices:[{type:'supply',id:'fragments',rarity:'common'}],rewardVersion:1};
   const balance=a.resources.balance;

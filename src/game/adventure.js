@@ -119,8 +119,8 @@ function applyReward(adventure, pending, choice, survival) {
     grow(adventure,survival,choice.id,2);
   } else if (choice.type === 'supply') {
     if(choice.id==='life'){addLife(survival);if(choice.rarity==='epic')heal(survival,25);if(choice.rarity==='legendary')adventure.revivalWaves=(adventure.revivalWaves || 0)+1;}
-    else if (choice.id === 'heal') { if (!survival || !heal(survival,choice.rarity==='epic'?50:25)) return false; }
-    else resourcesFor(adventure).balance += 3;
+    else if (choice.id === 'heal') { if (!survival || !heal(survival,choice.rarity==='epic'?100:50)) return false; }
+    else resourcesFor(adventure).balance += 5;
   } else if (choice.type === 'salvage') {
     resourcesFor(adventure).balance += upgradePower(adventure, pending.player).duplicate ? 5 : 2;
   } else {

@@ -25,13 +25,20 @@ function pools(adventure, survival) {
   const spells = Object.keys(SPELLS).filter(id => (adventure.magic?.ranks[id] || 0) < 3 && isOpen(adventure, 'spell', id)).map(id => ({ type: 'spell', id }));
   const legends = [...weapons, ...Object.keys(SPELLS).filter(id => isOpen(adventure, 'spell', id) && ((adventure.magic?.ranks[id] || 0) < 3 || adventure.qualities?.[`spell:${id}`] !== 'legendary')).map(id => ({ type: 'spell', id })),
     ...(!survival || survival.lives < 999 ? [{ type: 'supply', id: 'life' }] : []), ...(!adventure.counterShield ? [{ type: 'legend', id: 'counterShield' }] : [])];
-  return { weapons, upgrades, spells, legends };
+  // 2026-12-11：成长材料与生存补给也放进奖励池，游玩中就能拿到加强与血瓶。
+  const growth = [{ type: 'growth', id: 'power' }, { type: 'growth', id: 'heart' }];
+  const supplies = [
+    ...(!survival || survival.lives < 999 ? [{ type: 'supply', id: 'life' }] : []),
+    ...(!survival || survival.phase !== 'alive' || survival.hp < survival.maxHp ? [{ type: 'supply', id: 'heal' }] : []),
+    { type: 'supply', id: 'fragments' },
+  ];
+  return { weapons, upgrades, spells, legends, growth, supplies };
 }
 
 // rarityBonus 是挑战难度多出来的好运；tierUp 是小店买的“升一档”。
 export function doorChoices(adventure, eventId, tier, survival, { rarityBonus = 0, salt = 0, isTierUp = false } = {}) {
   const random = randomGenerator((adventure.seed ^ hash(`${eventId}:${salt}`) ^ adventure.revision) >>> 0);
-  const { weapons, upgrades, spells, legends } = pools(adventure, survival);
+  const { weapons, upgrades, spells, legends, growth, supplies } = pools(adventure, survival);
   const result = [];
   const roll = () => { const value = random() - rarityBonus; return value < 0.12 ? 'epic' : value < 0.45 ? 'rare' : 'common'; };
   function pick(pool, rarity = roll()) {
@@ -47,8 +54,9 @@ export function doorChoices(adventure, eventId, tier, survival, { rarityBonus = 
   if (tier === 'door-weapon') fill(weapons, upgrades);
   if (tier === 'door-upgrade') { pick(favored); fill(upgrades, weapons); }
   if (tier === 'door-spell') { pick(spells); pick(spells); fill(upgrades, weapons); }
-  if (tier === 'elite') { pick([...weapons, ...spells], 'epic') || pick(upgrades, 'epic'); pick(favored); fill(upgrades, weapons); }
-  if (tier === 'boss') { pick(legends, 'legendary'); pick(upgrades, 'epic') || pick(weapons, 'epic'); pick([...weapons, ...spells], 'rare'); fill(upgrades, weapons); }
+  if (tier === 'elite') { pick([...weapons, ...spells], 'epic') || pick(upgrades, 'epic'); pick(favored); fill(upgrades, weapons, growth, supplies); }
+  // 首领四张卡：传奇保底、史诗本领、成长材料、再加一张稀有攻法。
+  if (tier === 'boss') { pick(legends, 'legendary'); pick(upgrades, 'epic') || pick(weapons, 'epic'); pick(growth, 'epic'); pick([...weapons, ...spells], 'rare'); fill(upgrades, weapons, supplies); }
   if (!result.length) result.push({ type: 'supply', id: 'fragments', rarity: 'common' });
   if (isTierUp) for (const choice of result) choice.rarity = RARITY_ORDER[Math.min(3, RARITIES[choice.rarity].rank + 1)];
   return result;

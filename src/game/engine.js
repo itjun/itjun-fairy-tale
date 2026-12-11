@@ -668,8 +668,8 @@ export class GardenEngine {
     this.callbacks.onLifeChange?.(this.snapshot());
   }
   takeDrop(kind, player) {
-    if (kind === 'heart') this.publish(heal(this.survival, 50) ? '爱心回血 +50！' : '血是满的，爱心先收下啦。');
-    if (kind === 'fragments') { resourcesFor(this.adventure).balance += 6; this.publish('捡到 6 片彩笔碎片！'); }
+    if (kind === 'heart') this.publish(heal(this.survival, 100) ? '爱心回血 +100！' : '血是满的，爱心先收下啦。');
+    if (kind === 'fragments') { resourcesFor(this.adventure).balance += 12; this.publish('捡到 12 片彩笔碎片！'); }
     if (kind === 'sticker') { this.callbacks.onAlbum?.({ type: 'gift' }); this.publish('拿到一张画册贴纸！'); }
     this.adventure.revision++;
     this.skillEffects.burst(player.x, player.y + 1, this.elapsed, true); this.callbacks.onSound('skill');
@@ -1044,10 +1044,10 @@ export class GardenEngine {
     if (isAtFinish && !this.isCompleted && areBossesDefeated(this.world)) {
       this.visited = new Set(this.world.zones.map(z => z.id + 1)); this.furthestPlatform = this.world.zones.length;
       this.isCompleted = true; this.pause(true); this.callbacks.onSound('checkpoint');
-      // 首领保底一张传奇。过完一章血量上限和攻击各长一点，再给 6 片碎片。
+      // 首领保底一张传奇。过完一章血量上限和攻击各长一点，再给 12 片碎片。
       grow(this.adventure,this.survival,'heart');grow(this.adventure,this.survival,'power');
       openRoomReward(this.adventure,this.journey,this.survival,`finish:${this.levelKey}`,'boss','power',this.difficulty.rarityBonus);
-      resourcesFor(this.adventure).balance += 6 + (upgradePower(this.adventure).pocket ? 2 : 0);
+      resourcesFor(this.adventure).balance += 12 + (upgradePower(this.adventure).pocket ? 4 : 0);
       this.publish('关卡完成啦！宝物和勇气，都是你的收获。'); this.callbacks.onComplete?.(this.snapshot());
     }
   }
@@ -1124,12 +1124,12 @@ export class GardenEngine {
     if (this.defeatedIds.includes(enemy.id)) return;
     this.defeatedIds.push(enemy.id); enemy.defeatedAt=this.elapsed;
     // 普通小怪低频掉一份补给，靠近后才弹出选择；首领、分裂出来的和召唤出来的不掉。
-    rollCombatLoot(this.combatLoot ||= newCombatLoot(), this.world, enemy, this.players[0]);
+    rollCombatLoot(this.combatLoot ||= newCombatLoot(), this.world, enemy, this.players[0], this.adventure);
     if(enemy.isBoss)for(const shot of this.enemyShots)if(shot.bossId===enemy.id)shot.isActive=false;
     if (enemy.kind === 'candy' || enemy.trait === 'split') releaseCandyChildren(enemy, this.world.enemies);
     // 打倒小怪留下一片画片，就是它自己的样子。
     const piece = this.givePaintingPiece(enemy);
-    if (recordCombo(this.roomState)) { resourcesFor(this.adventure).balance++; this.comboNotice = `连击 ${this.roomState.combo}，得到 1 片碎片！`; }
+    if (recordCombo(this.roomState)) { resourcesFor(this.adventure).balance += 2; this.comboNotice = `连击 ${this.roomState.combo}，得到 2 片碎片！`; }
     if (enemy.isBoss) this.callbacks.onAlbum?.({ type: 'boss', themeId: this.world.themeId });
     else if (!enemy.parentId) this.callbacks.onAlbum?.({ type: 'kill', kind: enemy.kind });
     const powers = upgradePower(this.adventure);
@@ -1239,6 +1239,7 @@ export class GardenEngine {
       adventure: structuredClone(this.adventure), pendingReward: this.journey.pending ? structuredClone(this.journey.pending) : null,
       busyAttacks: [...new Set([...this.adventure.magic.active.map(effect => effect.id), ...this.waves.map(attackSource)])],
       pendingLifeLoot:this.combatLoot?.pendingId??null,
+      pendingLifeSkill:this.combatLoot?.drops.find(drop=>drop.enemyId===this.combatLoot?.pendingId)?.skill??null,
       rooms: this.roomSnapshot(),
       enemyGuide: this.players[0].safe?.isCave ? null : roomEnemyGuide(this.world, this.roomState, this.players[0], project, this.difficulty.isExtraWave, { width: this.host.clientWidth, height: this.host.clientHeight }),
       guide: treasure ? { ...project(treasure.x, treasure.y), direction: treasure.x < this.players[0].x ? '左边有宝物' : '右边有宝物' } : null,
