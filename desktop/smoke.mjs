@@ -134,7 +134,7 @@ export async function runSmoke({ win, requestClose }) {
   await writeFile(join(profile, 'room.png'), (await capture()).toPNG());
   await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".pause-actions button"), button => button.textContent.trim())'), ['换世界', '回花园', '武器搭配', '本领一览', '选项']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".pause-actions button"), button => button.textContent.trim())'), ['换世界', '回花园', '本领一览', '选项']);
   assert.equal(await evaluate('document.activeElement.dataset.pauseAction'), 'resume');
   // 模拟本机存档写满。离开关卡的两个入口都必须留在画册里，让孩子可以重试。
   await evaluate(`(() => {

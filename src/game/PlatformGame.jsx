@@ -11,7 +11,6 @@ import { LifeLootPanel } from './LifeLootPanel.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, House, Trophy, Check } from '@phosphor-icons/react';
 import { RoomHud, RunOverview } from './RoomHud.jsx';
-import { WeaponBindingsPage } from './WeaponBindingsPage.jsx';
 import { OptionsPage } from '../OptionsPage.jsx';
 import { getPlaySettings } from './difficulty.js';
 import { readAlbum, writeAlbum, recordAlbum, lockedItems } from '../album/album.js';
@@ -316,7 +315,7 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
   const isCycleComplete = isResult && isLastAdventureWorld(level);
   const isPickingWorld = status === 'ready' || status === 'worlds';
   const isPauseBook = status === 'paused';
-  const isAdventureDialog = isPickingWorld || isPauseBook || ['reward','camp','life-loot','painting','fallen','ended','overview','options','weapon-bindings'].includes(status);
+  const isAdventureDialog = isPickingWorld || isPauseBook || ['reward','camp','life-loot','painting','fallen','ended','overview','options'].includes(status);
   const isGamepad = gamepadState.mode === 'gamepad';
   const locked = lockedItems(readAlbum());
   const starterBuild = [...starterBuilds[character].weapons.map(id => `weapon:${id}`), ...starterBuilds[character].upgrades.map(id => `upgrade:${id}`)].some(id => locked.includes(id)) ? recommendedStarter(character) : starterBuilds[character];
@@ -337,10 +336,6 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     if (from === 'playing') persist(engine.current.snapshot(), 'paused');
   }
   function closeOverview() { if (overviewFrom.current === 'playing') start(); else returnToPause('overview'); }
-  function equipWeapon(slot, id) {
-    const game = engine.current;
-    if (statusRef.current === 'weapon-bindings' && game?.equipAttack(slot, id)) persist(game.snapshot(), 'paused');
-  }
   function recyclePending(id, player) {
     if (!engine.current.recyclePending(id, player)) return;
     persist(engine.current.snapshot(), 'paused');
@@ -372,7 +367,7 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
   }
   return <div className="platform-game" data-game-status={status} data-adventure={!!stats.adventure} data-rooms data-level={level.id} data-player-positions={JSON.stringify(stats.positions)} data-platform-count={stats.platforms} data-route={level.id} data-enemy-count={stats.enemies} data-boss-active={!!stats.boss}>
     <div className="game-canvas" ref={host} />
-    {stats.rooms && stats.survival && !isPauseBook && !['loading','ready','worlds','camp','error','overview','options','weapon-bindings'].includes(status) && <RoomHud stats={stats} person={person} isGamepad={isGamepad} isPlaying={status === 'playing'} warning={!sync.isSaved && !sync.message.startsWith('正在') ? sync.message : ''} onPause={pause} touchProps={touchProps} />}
+    {stats.rooms && stats.survival && !isPauseBook && !['loading','ready','worlds','camp','error','overview','options'].includes(status) && <RoomHud stats={stats} person={person} isGamepad={isGamepad} isPlaying={status === 'playing'} warning={!sync.isSaved && !sync.message.startsWith('正在') ? sync.message : ''} onPause={pause} touchProps={touchProps} />}
     {!isPauseBook && albumNotice && <div key={albumNotice.id} className="album-toast" role="status"><img src="./assets/flower.webp" alt="" />{albumNotice.text}</div>}
     <div className="score-popups" aria-hidden="true">{stats.pickups?.map(pickup=><span key={pickup.id} className="score-popup" style={{left:`${Math.max(12,Math.min(88,pickup.x))}%`,top:`${Math.max(30,Math.min(75,pickup.y))}%`,animationPlayState:status==='playing'?'running':'paused'}}><img src={`./assets/${pickup.kind ? COLLECTIBLES[pickup.kind].image : "enemy-burst"}.webp`} alt=""/>+{pickup.points} 分</span>)}</div>
     {!isPauseBook && stats.boss && <aside className="boss-health" aria-label="BOSS 生命"><div><strong>{stats.boss.name}</strong><span>{stats.boss.hp} / {stats.boss.maxHp}</span><small className={stats.boss.isWeak ? 'is-weak' : ''}>{stats.boss.isWeak ? '露出破绽了，快打！伤害翻倍' : stats.boss.isEnraged ? '首领着急了，多了一招' : '这一章的首领'}</small></div><progress aria-label={`${stats.boss.name}生命`} value={stats.boss.hp} max={stats.boss.maxHp}/></aside>}
@@ -386,14 +381,13 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     {status === 'painting' && stats.painting && <PaintingPanel painting={stats.painting} onPlace={placePaintingPiece} onConvert={convertPaintingSpare} onClose={closePainting}/>}
     {isPickingWorld && <WorldPicker levelIndex={levelIndex} isSwitching={status === 'worlds'} freshOnly={entry === 'new' && status === 'ready'} onChoose={chooseWorld} onLaunchGame={landmark => onLaunchGame ? onLaunchGame(landmark) : false} onBack={backFromWorldPicker} />}
     {status === 'camp' && <CharacterCamp character={character} build={starterBuild} locked={locked} isSound={isSound} onBuild={build=>setStarterBuilds(previous=>({...previous,[character]:build}))} onSelect={id => { setCharacter(id); engine.current.selectCharacter(id); }} onBack={() => { enterCamp.current = false; if (!pickerOrigin.current && picked && onBackToWorlds) onBackToWorlds(level.themeId); else changeStatus(pickerOrigin.current ? 'worlds' : 'ready'); }} onStart={()=>{if(engine.current.configureStarter(starterBuild,getPlaySettings().difficulty,locked))start();}}/>}
-    {status==='life-loot'&&stats.pendingLifeLoot!==null&&<LifeLootPanel key={stats.pendingLifeLoot} enemyId={stats.pendingLifeLoot} adventure={stats.adventure} survival={stats.survival} onChoose={chooseLifeLoot} onLeave={leaveLifeLoot} onExit={exit}/>}
+    {status==='life-loot'&&stats.pendingLifeLoot!==null&&<LifeLootPanel key={stats.pendingLifeLoot} enemyId={stats.pendingLifeLoot} skill={stats.pendingLifeSkill} adventure={stats.adventure} survival={stats.survival} onChoose={chooseLifeLoot} onLeave={leaveLifeLoot} onExit={exit}/>}
     {['fallen','ended'].includes(status) && stats.survival && <DeathPanel survival={stats.survival} heldKeys={engine.current?.heldKeys || []} onContinue={()=>{if(!engine.current.revive())return false;start();return true;}} onRestart={restartAdventure}/>}
     {isPauseBook && <PauseBook game={engine.current} focusOnOpen={pauseFocus}
       hasAdventure={!!stats.adventure} error={pauseSaveError} onResume={start} onWorlds={openWorldPicker}
       onAtlas={onBackToWorlds ? returnToAtlas : undefined}
       onGarden={() => { if (savePausedAdventure()) onExit(); }} onRestart={restartAdventure} onTool={openPauseTool} />}
     {status === 'overview' && stats.adventure && <RunOverview stats={stats} onBack={closeOverview} backLabel={overviewFrom.current === 'playing' ? '继续玩' : '返回暂停'} />}
-    {status === 'weapon-bindings' && stats.adventure && <WeaponBindingsPage adventure={stats.adventure} isGamepad={isGamepad} onBind={equipWeapon} onBack={() => returnToPause('weapon-bindings')} />}
     {status === 'options' && <OptionsPage category={optionsCategory} onCategory={setOptionsCategory} onBack={() => returnToPause('options')} backLabel="返回暂停" isSound={isSound} onSound={toggleSound} runDifficulty={stats.adventure?.difficulty || 'normal'} />}
     {status !== 'playing' && !isAdventureDialog && <div className="adventure-overlay"><section ref={menu} onKeyDown={trapMenuFocus} className="adventure-menu" role="dialog" aria-modal="true" aria-labelledby="adventure-heading">
       <span className="adventure-kicker">带着画里的自己，去看更大的世界</span>

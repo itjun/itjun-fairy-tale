@@ -6,7 +6,7 @@ import { setLevel } from './sets.js';
 import { DIFFICULTIES } from './difficulty.js';
 import { addLife } from './characters.js';
 import { newMagic, isValidMagic, CHARGE_PER_HIT } from './magic.js';
-import { attackBindings, isValidAttackBindings } from './attack-bindings.js';
+import { attackBindings, isValidAttackBindings, ownedWeapons, currentWeapon } from './attack-bindings.js';
 import { isValidPaintings } from './painting.js';
 export { WEAPONS, UPGRADES };
 
@@ -21,7 +21,7 @@ export function weaponShotCount(weapon,powers={}) { return ((powers.weaponRank |
 export function weaponPressure(adventure, index = 0) {
   if (!adventure) return 1;
   let dps = 0;
-  for (const id of attackBindings(adventure)) {
+  for (const id of ownedWeapons(adventure)) {
     const weapon = WEAPONS[id];
     if (!weapon?.interval) continue;
     const powers = upgradePower(adventure, index, id);
@@ -43,6 +43,15 @@ export function migrateAdventure(adventure) {
     for (const loadout of adventure.loadouts) { loadout.weapons = [...adventure.weapons]; loadout.upgrades = Object.keys(adventure.upgrades); }
   }
   adventure.attackBindings ??= attackBindings(adventure);
+  // 旧的第二、三格武器收进本局武器库（现在按 Q 循环切换），只留当前武器在第一格。
+  const loadout = adventure.loadouts?.[0];
+  if (loadout) {
+    const extra = (adventure.attackBindings || []).slice(1).filter(id => WEAPONS[id] && adventure.weapons.includes(id));
+    loadout.weapons = [...new Set([...(loadout.weapons || []), ...adventure.weapons, ...extra])].filter(id => WEAPONS[id] && adventure.weapons.includes(id));
+  }
+  const owned = ownedWeapons(adventure);
+  const bound = adventure.attackBindings?.[0];
+  adventure.attackBindings = [owned.includes(bound) ? bound : (owned[0] || adventure.weapons?.[0] || 'moonblade'), null, null];
   adventure.paintings ||= {};
   return adventure;
 }

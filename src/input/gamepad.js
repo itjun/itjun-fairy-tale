@@ -146,23 +146,20 @@ export function startGamepad() {
     const isPlaying = !!gameplay?.isActive();
     const isPractice = !isPlaying && document.activeElement?.hasAttribute('data-gamepad-practice');
     const isStamp = !isPlaying && document.activeElement?.hasAttribute('data-gamepad-stamps');
-    const isBindings = scope.dataset.gamepadPage === 'weapon-bindings';
     const key = isPlaying ? 'playing' : isPractice ? 'practice' : isStamp ? 'stamps' : `${document.querySelector('.platform-game')?.dataset.gameStatus || ''}:${scope.dataset.gamepadPage || ''}:${scope.querySelector('h1,h2')?.textContent || ''}`;
     if (context !== scope || contextKey !== key) {
       release(); context = scope; contextKey = key;
-      publish({ context: isPlaying ? 'playing' : isPractice ? 'practice' : isStamp ? 'stamps' : isBindings ? 'bindings' : 'menu' });
+      publish({ context: isPlaying ? 'playing' : isPractice ? 'practice' : isStamp ? 'stamps' : 'menu' });
       describedAt = 0;
     }
-    if (!isPlaying && !isBindings && time - describedAt > 250) { describedAt = time; describe(scope); }
-    if (isBindings && !input.faceX) input.actions.delete('attack');
+    if (!isPlaying && time - describedAt > 250) { describedAt = time; describe(scope); }
     const step = gate.step(input, time);
     if (!step.isReady) return;
     if (
       step.navigation ||
       step.pressed.size ||
       input.scroll ||
-      (isPlaying && (Math.abs(input.direction) > 0 || Math.abs(input.vertical) > 0 || input.actions.size > 0)) ||
-      (isBindings && Math.hypot(input.stick.x, input.stick.y) >= 0.52)
+      (isPlaying && (Math.abs(input.direction) > 0 || Math.abs(input.vertical) > 0 || input.actions.size > 0))
     )
       publish({ mode: 'gamepad', notice: '' });
     if (isPlaying) {
@@ -171,10 +168,6 @@ export function startGamepad() {
       if (step.pressed.has('interact')) { gameplay.interact(); return; }
       const secondInput = secondPad ? readXboxPad(secondPad, state.deadzone) : null;
       gameplay.input(input, secondInput);
-      return;
-    }
-    if (isBindings) {
-      scope.dispatchEvent(new CustomEvent('garden:bindings-input', { detail: { stick: input.stick, pressed: step.pressed } }));
       return;
     }
     if ((isPractice || isStamp) && (step.pressed.has('previous') || step.pressed.has('next'))) {

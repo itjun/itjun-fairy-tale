@@ -20,7 +20,6 @@ import { roomEnemyGuide } from './room-guide.js';
 import { openRoomReward, rerollReward, buyStall, SHOP_ITEMS } from './room-rewards.js';
 import { DOOR_REWARDS, ROOM_KINDS, PUZZLES, createRoomWorld } from '../../shared/room-world.js';
 import { LAYER } from '../../shared/room-terrain.js';
-import { SPELLS } from '../../shared/combat-catalog.js';
 import { setCounts, setLevel } from './sets.js';
 import { DIFFICULTIES, DEFAULT_DIFFICULTY, difficultyOf, getPlaySettings } from './difficulty.js';
 import { RoomViews, ROOM_IMAGES } from './room-view.js';
@@ -32,7 +31,7 @@ import { newCombatLoot, rollCombatLoot, lootPosition, nearbyLoot, chooseLifeLoot
 import { MONSTERS, WEAPONS } from '../../shared/adventure-catalog.js';
 import { newAdventure, newJourney, upgradePower, activeWeapons, weaponRank, weaponShotCount, migrateAdventure, tickEffects, chooseReward, recycleReward } from './adventure.js';
 import { fireLoadout, stepAdventureWave, areaAttack, attackSource } from './adventure-combat.js';
-import { ATTACK_KEYS, attackBindings, bindAttack } from './attack-bindings.js';
+import { ATTACK_KEYS, SWITCH_KEY, currentWeapon, switchWeapon } from './attack-bindings.js';
 import { stepAdventureEnemies, releaseCandyChildren } from './adventure-enemies.js';
 import { createPlayer, landingDamage, rescue, revivalPoint } from './physics.js';
 import { createFrameClock } from '../frame-clock.js';
@@ -403,15 +402,21 @@ export class GardenEngine {
   }
   keyDown(event) {
     this.heldKeys.add(event.code);
+    // 换武器随时可用：暂停或弹窗里按 Q 一样能换，不用进搭配页。
+    if (event.code === SWITCH_KEY.code) {
+      event.preventDefault();
+      if (!event.repeat) this.switchWeapon(1);
+      return;
+    }
     if (this.isPaused || event.repeat && !this.keys.has(event.code)) return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'Escape', 'KeyP'].includes(event.code)) event.preventDefault();
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'KeyQ', 'Escape', 'KeyP'].includes(event.code)) event.preventDefault();
     if (event.code === 'Escape' || event.code === 'KeyP') { if (!event.repeat) this.requestPause(); return; }
     if (!this.keys.has(event.code)) {
       this.attackPresses.add(event.code);
       // 站在摊位前，“上”用来买东西，不跳。门是跳上去就进。
       const player = this.players[0];
       const isFlying = !!this.adventure.effects?.hotAirBalloon;
-      if ((isFlying ? event.code === 'Space' : ['KeyW', 'ArrowUp'].includes(event.code)) && this.canInteract()) this.isInteracting = true;
+      if (event.code === 'KeyL' || (isFlying ? event.code === 'Space' : ['KeyW', 'ArrowUp'].includes(event.code)) && this.canInteract()) this.isInteracting = true;
       else if (event.code === 'Space' || !player.grip && !player.launch?.isDrop && (event.code === 'KeyW' || this.players.length === 1 && event.code === 'ArrowUp')) this.jumps[0] = true;
     }
     this.keys.add(event.code);
@@ -421,6 +426,8 @@ export class GardenEngine {
     if (this.isPaused) return;
     if(isPressed)this.heldKeys?.add(`touch:${action}`);
     if (isPressed && action === 'enter') { this.isInteracting = true; return; }
+    if (isPressed && action === 'use') { this.isInteracting = true; return; }
+    if (isPressed && action === 'switch') { this.switchWeapon(1); return; }
     if (isPressed) {
       if (!this.touch.has(action)) this.attackPresses.add(action);
       const player = this.players[0];
@@ -433,8 +440,13 @@ export class GardenEngine {
     if (this.isPaused) return;
     const actions = input?.actions || new Set();
     for (const { action } of ATTACK_KEYS) {
-      if (actions.has(action) && !this.gamepad.has(action)) this.attackPresses.add(action);
+      const padAction = action === 'use' ? 'back' : action;
+      if (actions.has(padAction) && !this.gamepad.has(padAction)) this.attackPresses.add(action);
     }
+    // 肩键换武器：RB 下一把，LB 上一把；B 键互动。
+    if (actions.has('next') && !this.gamepad.has('next')) this.switchWeapon(1);
+    if (actions.has('previous') && !this.gamepad.has('previous')) this.switchWeapon(-1);
+    if (actions.has('back') && !this.gamepad.has('back')) this.isInteracting = true;
     if (actions.has('confirm') && !this.gamepad.has('jump')) this.jumps[0] = true;
     const isFlying = !!this.adventure?.effects?.hotAirBalloon;
     if (actions.has(isFlying ? 'confirm' : 'up') && !this.gamepad.has(isFlying ? 'jump' : 'up') && this.canInteract()) this.isInteracting = true;
@@ -461,11 +473,13 @@ export class GardenEngine {
     if(!adventure)return false;
     this.adventure=adventure;this.applyRoomRules(difficulty,locked);this.players.forEach(p=>{p.weaponShots={};});this.publish();return true;
   }
-  equipAttack(slot, id) {
-    if (!this.isPaused || this.survival.phase !== 'alive' || this.isCompleted
-        || this.journey.pending || this.combatLoot.pendingId !== null) return false;
-    if (!bindAttack(this.adventure, slot, id)) return false;
-    this.publish();
+  // 游玩中随时换武器：按一下换到下一把（循环），不进菜单、不用暂停。
+  switchWeapon(direction = 1) {
+    if (this.survival.phase !== 'alive' || this.isCompleted) return false;
+    const id = switchWeapon(this.adventure, direction);
+    if (!id) return false;
+    this.callbacks.onSound?.('skill');
+    this.publish(`换上了${WEAPONS[id].name}！`);
     return true;
   }
   openLifeLoot(enemyId) {
@@ -985,7 +999,7 @@ export class GardenEngine {
         this.supplyViews.get(supply.id).visible = false;
         this.skillEffects.burst(supply.x,supply.y,this.elapsed,true);
         if (supply.kind === 'hotAirBalloon') this.callbacks.onSound('skill');
-        this.publish({ hotAirBalloon: '坐上热气球啦！上下左右飞，松开就停。', medkit: '回血 +25！', life: '血瓶 +1 条命！' }[supply.kind]);
+        this.publish({ hotAirBalloon: '坐上热气球啦！上下左右飞，松开就停。', medkit: '回血 +50！', life: '血瓶 +1 条命！' }[supply.kind]);
         this.callbacks.onLifeChange?.(this.snapshot());
       }
       for (const sw of this.world.switches) if (!sw.isOpen && player.ground?.id === sw.platformId && Math.abs(player.x-sw.x)<1) {
@@ -1038,21 +1052,19 @@ export class GardenEngine {
     }
   }
   stepPlayerAttack(player, index, powers) {
-    const adventure = this.adventure, bindings = attackBindings(adventure), magic = adventure.magic;
+    const adventure = this.adventure, magic = adventure.magic, weapon = currentWeapon(adventure);
     const bounds = { left: this.cameraX - this.camera.right, right: this.cameraX + this.camera.right,
       bottom: this.cameraY - (this.camera.top || 18), top: this.cameraY + (this.camera.top || 18) };
     let castId = null;
     if (!player.grip && !player.crawl && !magic.active.length) {
-      for (const [slot, { code, action }] of ATTACK_KEYS.entries()) {
-        const id = bindings[slot];
-        const isPressed = this.attackPresses.has(code) || this.attackPresses.has(action);
-        if (WEAPONS[id] && (isPressed || this.keys.has(code) || this.hasControl(action))) {
-          this.firePlayerWeapon(player, index, powers, bounds, id);
-        } else if (SPELLS[id] && isPressed && magic.ready.includes(id) && magic.gap <= STEP
-            && !this.waves.length && !Object.values(player.weaponShots || {}).some(time => time > this.elapsed)) {
-          castId = id;
-          break;
-        }
+      // J 打当前手上那把武器（按住连发），K 放已经蓄满的大招。
+      const attackPressed = this.attackPresses.has('KeyJ') || this.attackPresses.has('attack');
+      const attackHeld = this.keys.has('KeyJ') || this.hasControl('attack');
+      if (WEAPONS[weapon] && (attackPressed || attackHeld)) this.firePlayerWeapon(player, index, powers, bounds, weapon);
+      const spellPressed = this.attackPresses.has('KeyK') || this.attackPresses.has('spell');
+      if (spellPressed && magic.ready.length && magic.gap <= STEP
+          && !this.waves.length && !Object.values(player.weaponShots || {}).some(time => time > this.elapsed)) {
+        castId = magic.ready.find(id => id === adventure.attackBindings?.[1]) || magic.ready[0];
       }
     }
     this.attackPresses.clear();
@@ -1223,7 +1235,7 @@ export class GardenEngine {
     this.damageNumbers=this.damageNumbers.filter(hit=>this.elapsed-hit.at<1.1).slice(-24);
     const boss=bossStatus(this.world,this.elapsed);
     const paintingGuide=this.paintingGuide();
-    return { ...score, boss, bossTarget:boss?.warning?project(boss.warningX,boss.warningY):null, damageNumbers:this.damageNumbers.map(hit=>({...hit,...project(hit.x,hit.y+(this.elapsed-hit.at)*1.4)})), weaponStats:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponDamage(id,this.adventure.growth?.power || 0,weaponRank(this.adventure,id))])), weaponCounts:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponShotCount(id,upgradePower(this.adventure,0,id))])), activeWeapons:activeWeapons(this.adventure), timedEffects:{...this.adventure.effects}, hazards:(this.world.hazards || []).filter(h=>Math.abs(h.x-this.players[0].x)<12).map(h=>({...h,...hazardState(h,this.elapsed),...project(h.x,h.y+3)})), survival: structuredClone(this.survival), skill:this.adventure.loadouts[0].weapon, skillRevision:this.adventure.revision,
+    return { ...score, boss, bossTarget:boss?.warning?project(boss.warningX,boss.warningY):null, damageNumbers:this.damageNumbers.map(hit=>({...hit,...project(hit.x,hit.y+(this.elapsed-hit.at)*1.4)})), weaponStats:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponDamage(id,this.adventure.growth?.power || 0,weaponRank(this.adventure,id))])), weaponCounts:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponShotCount(id,upgradePower(this.adventure,0,id))])), activeWeapons:activeWeapons(this.adventure), timedEffects:{...this.adventure.effects}, hazards:(this.world.hazards || []).filter(h=>Math.abs(h.x-this.players[0].x)<12).map(h=>({...h,...hazardState(h,this.elapsed),...project(h.x,h.y+3)})), survival: structuredClone(this.survival), skill:this.adventure.loadouts[0].weapon, currentWeapon:currentWeapon(this.adventure), skillRevision:this.adventure.revision,
       adventure: structuredClone(this.adventure), pendingReward: this.journey.pending ? structuredClone(this.journey.pending) : null,
       busyAttacks: [...new Set([...this.adventure.magic.active.map(effect => effect.id), ...this.waves.map(attackSource)])],
       pendingLifeLoot:this.combatLoot?.pendingId??null,
@@ -1311,7 +1323,7 @@ export class GardenEngine {
         pad.scale.y=sw.isOpen?.27:.55;pad.position.y=sw.y+(sw.isOpen?.04:.18);
       }
       this.skillEffects.update(this.waves,this.players,this.elapsed,this.cameraX,this.camera.right,
-        [this.waves[0]?.firingWeapon || attackBindings(this.adventure).find(id => WEAPONS[id]) || 'blade']);
+        [this.waves[0]?.firingWeapon || currentWeapon(this.adventure)]);
       this.skillEffects.updateMagic(this.adventure.magic?.active || []);
       for(const supply of this.world.supplies || [])if(supply.bossId)this.supplyViews.get(supply.id).visible=!this.claimedSupplies.includes(supply.id)&&this.world.enemies[supply.bossId-1].isDefeated;
       for (const [shot, view] of this.enemyShotViews) if (!this.enemyShots.includes(shot)) { this.scene.remove(view); this.enemyShotViews.delete(shot); }

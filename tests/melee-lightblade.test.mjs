@@ -5,6 +5,7 @@ import { fireAdventureWeapon, fireLoadout, stepAdventureWave } from '../src/game
 import { saveProjectiles, restoreProjectiles, isValidProjectiles } from '../src/game/projectile-state.js';
 import { recommendedStarter, starterAdventure } from '../src/game/starter-build.js';
 import { headless, run } from './helpers/headless-engine.mjs';
+import { switchWeapon } from '../src/game/attack-bindings.js';
 
 const bounds = { left: -30, right: 30 };
 const owner = (facing = 1) => ({ x: 0, y: 0, facing });
@@ -12,7 +13,7 @@ const target = (id, x, extra = {}) => ({ id, x, y: 0, width: .4, height: 2, hp: 
 function build(weapons = ['lightblade'], upgrades = {}, rank = 1) {
   const a = newAdventure(42);
   a.weapons = [...weapons]; a.weaponRanks = { lightblade: rank }; a.upgrades = upgrades;
-  a.attackBindings = [weapons[0], weapons[1] ?? null, null];
+  a.attackBindings = [weapons[0], null, null];
   a.loadouts[0] = { weapon: weapons[0], weapons: [...weapons], upgrades: Object.keys(upgrades) };
   return a;
 }
@@ -130,15 +131,16 @@ test('近战存档拒绝损坏范围和时序，最高 99 级双重连斩仍可�
   assert.equal(fireLoadout(p, 16.2, bounds, a, 0, restored.waves).length, 198);
 });
 
-test('近战与远程独立绑定，远程在途时可再次挥刀', () => {
+test('换成光刀就能接着挥斩，弯刀那发仍在飞也不挡', () => {
   const p = owner(), a = build(['moonblade', 'lightblade']), waves = fireLoadout(p, 0, bounds, a);
   assert.deepEqual(waves.map(w => w.kind), ['moonblade']);
   step(waves, [], p, .45);
   assert.equal(waves[0].isActive, true);
-  const slash = fireLoadout(p, .45, bounds, a, 0, waves, 'lightblade');
+  switchWeapon(a);
+  const slash = fireLoadout(p, .45, bounds, a, 0, waves);
   assert.deepEqual(slash.map(w => w.kind), ['lightblade']);
   step(slash, [], p, .5, .45);
-  const next = fireLoadout(p, .95, bounds, a, 0, [...waves, ...slash], 'lightblade');
+  const next = fireLoadout(p, .95, bounds, a, 0, [...waves, ...slash]);
   assert.deepEqual(next.map(w => w.kind), ['lightblade']);
   assert.deepEqual(activeWeapons(a), ['moonblade', 'lightblade']);
   assert.ok(isValidAdventure(a, 1));
@@ -174,10 +176,13 @@ test('真实引擎手柄长按、暂停和恢复遵循同一挥斩轮次', () =>
   restored.setGamepadInput({ actions: new Set(['attack', 'spell']), direction: 0 });
   run(restored, .08);
   assert.equal(restored.waves.filter(w => w.kind === 'lightblade').length, 1, '恢复后不能叠出额外一刀');
-  assert.equal(restored.waves.filter(w => w.kind === 'moonblade').length, 1);
-  assert.deepEqual(after, ['moonblade:fire']);
+  assert.equal(restored.waves.filter(w => w.kind === 'moonblade').length, 0, '手上只有一把武器');
+  assert.deepEqual(after, [], '恢复的是在途挥斩，不算新出手');
+  restored.setGamepadInput({ actions: new Set(['next']), direction: 0 });
+  run(restored, .1);
+  restored.setGamepadInput({ actions: new Set(['attack']), direction: 0 });
   run(restored, .5);
-  assert.ok(after.includes('lightblade:fire'), '按住光刀会在收招后继续挥斩');
+  assert.ok(after.includes('moonblade:fire'), '换到下一把武器后接着打');
 });
 
 test('真实引擎派生攻击音效保留原武器归属', () => {

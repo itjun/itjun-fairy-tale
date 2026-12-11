@@ -103,7 +103,7 @@ try {
     app.exit(0);
     return;
   }
-  if (process.env.GARDEN_GAMEPAD_CASE === 'bindings') { await checkWeaponBindings(); console.log('手柄圆环换装通过'); app.exit(0); return; }
+  if (process.env.GARDEN_GAMEPAD_CASE === 'switch') { await checkWeaponSwitch(); console.log('手柄换武器通过'); app.exit(0); return; }
   await evaluate('choose(".home-play")');
   await until(() => evaluate('!!document.querySelector(".atlas-sheet")'), '选地图');
   win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Left' });
@@ -510,56 +510,30 @@ try {
     assert.deepEqual(next.state.adventure.attackBindings, adventure.attackBindings);
     assert.deepEqual(next.state.adventure.weaponRanks, adventure.weaponRanks);
   }
-  async function checkWeaponBindings() {
+  async function checkWeaponSwitch() {
     win.setContentSize(1280, 720);
     const fixture = roomFixture('boss'), adventure = fixture.state.adventure;
     adventure.weapons = ['lightblade', 'bubble', 'moonblade', 'stars', 'seed'];
     adventure.loadouts[0].weapon = 'lightblade'; adventure.loadouts[0].weapons = [...adventure.weapons];
-    adventure.magic.ranks.snow = 1; adventure.magic.equipped = ['snow']; adventure.magic.charges.snow = 16;
-    adventure.attackBindings = ['lightblade', 'moonblade', 'snow'];
+    adventure.attackBindings = ['lightblade', null, null];
     const save = `JSON.parse(localStorage.getItem(${JSON.stringify(saveKey)})).state`;
     await loadFixture(fixture);
     await until(status('paused'), '测试局暂停');
     await evaluate('tap(9)'); await until(status('playing'), '手柄继续探险');
-    await evaluate('testPad.buttons[3]={pressed:true,value:1};waitPadFrames()');
+    await evaluate('testPad.buttons[2]={pressed:true,value:1};waitPadFrames()');
     try {
-      await evaluate('testPad.buttons[2]={pressed:true,value:1};waitPadFrames()');
-      await until(() => evaluate('document.querySelectorAll(".room-hud-keys > .is-busy").length === 2'), '按住 Y 发弯刀时，X 也能挥光刀');
+      await until(() => evaluate('document.querySelectorAll(".room-hud-keys > .is-busy").length === 1'), '按住 X 时当前武器在出招');
     } finally {
-      await evaluate('testPad.buttons[2]=testPad.buttons[3]={pressed:false,value:0};waitPadFrames()');
+      await evaluate('testPad.buttons[2]={pressed:false,value:0};waitPadFrames()');
     }
+    await evaluate('tap(5)');
+    await until(() => evaluate('document.querySelector(".room-hud-keys").innerText.includes("泡泡")'), 'RB 换到下一把武器');
+    await evaluate('tap(4)');
+    await until(() => evaluate('document.querySelector(".room-hud-keys").innerText.includes("光刀")'), 'LB 换回上一把武器');
     await evaluate('tap(9)'); await until(status('paused'), 'Menu 暂停');
-    await evaluate('choose("[data-pause-action=weapon-bindings]")');
-    await until(status('weapon-bindings'), '暂停菜单打开圆环');
-    const elapsed = await evaluate(`${save}.elapsed`);
-    await evaluate('tap(1)');
-    assert.equal(await evaluate('document.querySelector(".weapon-wheel button[aria-pressed=true]")'), null);
-    await evaluate('testPad.axes[0]=Math.sqrt(3)/2;testPad.axes[1]=-.5;waitPadFrames()');
-    await evaluate('testPad.axes[0]=0;testPad.axes[1]=0;waitPadFrames()');
-    assert.equal(await evaluate('document.querySelector(".weapon-wheel button[aria-pressed=true]").getAttribute("aria-label")'), '魔法泡泡');
-    await writeFile(join(process.env.GARDEN_DESKTOP_PROFILE, 'weapon-wheel.png'), (await win.webContents.capturePage()).toPNG());
-    await evaluate('tap(7)');
-    assert.deepEqual(await evaluate(`${save}.adventure.attackBindings`), ['lightblade', 'moonblade', 'snow'], 'RT 在圆环里不会替 X 绑定');
-    await evaluate('tap(3)');
-    assert.deepEqual(await evaluate(`${save}.adventure.attackBindings`), ['lightblade', 'bubble', 'snow']);
-    await evaluate('tap(12);');
-    await evaluate('tap(1)');
-    assert.deepEqual(await evaluate(`${save}.adventure.attackBindings`), ['snow', 'bubble', 'lightblade'], 'B 绑定并交换两格');
-    assert.equal(await evaluate(`${save}.elapsed`), elapsed, '换装全程继续暂停');
-    await evaluate('tap(9)');
-    await until(() => evaluate('document.activeElement.dataset.pauseAction === "weapon-bindings"'), 'Menu 返回暂停并选中武器搭配');
+    assert.equal(await evaluate('!!document.querySelector("[data-pause-action=weapon-bindings]")'), false, '暂停页不再有武器搭配');
     await evaluate('tap(9)'); await until(status('playing'), '暂停菜单继续探险');
-    await evaluate('tap(9)'); await until(status('paused'), '重新暂停');
-
-    fixture.state.adventure.weapons = Object.keys(WEAPONS);
-    await loadFixture(fixture); await until(status('paused'), '读取多武器测试存档');
-    await evaluate('choose("[data-pause-action=weapon-bindings]")');
-    await until(status('weapon-bindings'), '打开多页圆环');
-    assert.equal(await evaluate('document.querySelectorAll(".weapon-wheel button").length'), 8);
-    await evaluate('tap(5)');
-    assert.equal(await evaluate('document.querySelectorAll(".weapon-wheel button").length'), 2);
-    await evaluate('tap(5)');
-    assert.equal(await evaluate('document.querySelectorAll(".weapon-wheel button").length'), 8);
+    assert.deepEqual(await evaluate(`${save}.adventure.attackBindings`), ['lightblade', null, null], '换武器只改第一格');
   }
   await checkCompletion();
   await checkWorldSwitch();

@@ -38,14 +38,16 @@ test('各武器独立发射，按各自伤害扣真实血量',()=>{
   }
   assert.deepEqual(a.weapons.map(id=>weaponDamage(id)),[30,55,32,34,72,22]);
   const enemy={id:1,x:3,y:0,width:2,height:3,hp:100,maxHp:100,combatVersion:2};
-  a.attackBindings=['blade','firefly',null];
+  a.attackBindings=['blade',null,null];
   const p={x:0,y:0,facing:1},[blade]=fireLoadout(p,0,bounds,a);
   const result=stepAdventureWave(blade,[enemy],[],.2,.2);
   assert.equal(enemy.hp,64);assert.equal(result.hits[0].damage,36);
   assert.equal(stepAdventureWave(blade,[enemy],[],.01,.21).hits.length,0);
   assert.deepEqual(fireLoadout(p,.29,bounds,a,0,[blade],'blade'),[], '光刃命中后仍有自己的出手间隔');
+  a.attackBindings=['firefly',null,null];
   const fireflies=fireLoadout(p,.29,bounds,a,0,[blade],'firefly');
   assert.deepEqual(fireflies.map(s=>s.kind),['firefly']);
+  a.attackBindings=['blade',null,null];
   assert.deepEqual(fireLoadout(p,.41,bounds,a,0,fireflies,'blade').map(s=>s.kind),['blade']);
 });
 
@@ -162,7 +164,7 @@ test('叠厚的武器开战才加厚首领，最多 1.8 倍；单把弯刀保持
   assert.ok(weaponPressure(plain)<=1);assert.equal(boss.maxHp,baseline);
   const stacked=newAdventure(7);
   stacked.growth.power=5;stacked.weapons=['blade','boomerang','stars','seed','firefly','bubble','moonblade'];stacked.weaponRanks={blade:2,moonblade:6};stacked.upgrades={double:1,fan:1};
-  stacked.attackBindings=['blade','moonblade','stars'];
+  stacked.attackBindings=['blade',null,null];
   stacked.loadouts[0].weapons=[...stacked.weapons];stacked.loadouts[0].weapon='blade';stacked.loadouts[0].upgrades=['double','fan'];
   const world=createRoomWorld(42,act),enemy=bossOf(world),half=Math.floor(baseline/2),target=bossTargetHp(act,weaponPressure(stacked));
   enemy.hp=half;stepBosses(world,{x:arena.left+2,y:arena.y},1/60,1,[],stacked);
