@@ -8,7 +8,8 @@ import { WORLD_ACTS } from '../../shared/levels.js';
 import { DIFFICULTIES } from './difficulty.js';
 import { SETS, SET_STEPS } from './sets.js';
 import { currentWeapon, ownedWeapons } from './attack-bindings.js';
-import { WeaponSlot, SpellSlot, SwitchSlot } from './AttackSlots.jsx';
+import { WeaponSlot, SkillSlot, SwitchSlot } from './AttackSlots.jsx';
+import { skillOptions } from './skill-selection.js';
 import { formatPlaytime } from '../playtime.js';
 import './rooms.css';
 import './painting.css';
@@ -30,12 +31,14 @@ function roomLine(rooms) {
 }
 
 // 第 9 版游玩中的界面：左上命和血，中间这一章的房间，右上碎片和连击，右下三个键。
-export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause, touchProps }) {
+export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause, onOpenSkills, touchProps }) {
   const rooms = stats.rooms, survival = stats.survival, magic = stats.adventure?.magic;
   const weapon = currentWeapon(stats.adventure);
   const cycle = ownedWeapons(stats.adventure);
   const nextWeapon = cycle.length > 1 ? cycle[(cycle.indexOf(weapon) + 1) % cycle.length] : weapon;
-  const spellId = magic?.ready?.[0] || magic?.equipped?.[0];
+  // K 是唯一的技能键：这里显示的就是当前选中的技能。
+  const skillOption = skillOptions(stats.adventure).find(option => option.id === stats.selectedSkill) || null;
+  const skillReady = !!skillOption && !!magic?.ready?.includes(skillOption.id);
   const firingClass = id => !id ? '' : stats.busyAttacks?.includes(id) ? 'is-busy' : magic?.ready.includes(id) ? 'is-ready' : '';
   const talent = person.name === '爸爸' ? (survival.shieldRemaining > 0 ? `护盾 ${Math.ceil(survival.shieldRemaining)} 秒后好` : '护盾准备好了') : ['妈妈', '姐姐'].includes(person.name) ? `${person.talent} ${survival.attacks || 0}/4` : '';
   const line = roomLine(rooms);
@@ -82,8 +85,9 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
       <span>{isGamepad ? <PadKey name="stick" /> : <kbd>WASD</kbd>}移动</span>
       {flightSeconds ? <span>{isGamepad ? <PadKey name="stick" /> : <kbd>WASD</kbd>}飞行</span> : <span>{isGamepad ? <PadKey name="A" /> : <kbd>空格</kbd>}跳</span>}
       <span className={firingClass(weapon)}><WeaponSlot id={weapon} isGamepad={isGamepad} /></span>
-      <span className={spellId && magic?.ready?.includes(spellId) ? 'is-ready' : ''}><SpellSlot id={spellId} magic={magic} isGamepad={isGamepad} /></span>
+      <span className={skillReady ? 'is-ready' : ''}><SkillSlot option={skillOption} magic={magic} isGamepad={isGamepad} /></span>
       {cycle.length > 1 && <span><SwitchSlot id={nextWeapon} isGamepad={isGamepad} /></span>}
+      <button className="room-hud-skill-open" onClick={onOpenSkills}>选技能</button>
     </aside>
     {isPlaying && <div className="touch-controls room-touch" aria-label="触屏操作">
       <div><button aria-label={flightSeconds ? '向左飞' : '向左走'} {...touchProps('left')}><ArrowLeft size={30} /></button><button aria-label={flightSeconds ? '向右飞' : '向右走'} {...touchProps('right')}><ArrowRight size={30} /></button>{(flightSeconds > 0 || rooms.isClimbing || rooms.isDroppingFromGrip) && <button aria-label={flightSeconds ? '向上飞' : rooms.isClimbing ? '往上爬' : '抓住岩壁'} {...touchProps('up')}><ArrowUp size={27} /></button>}<button aria-label={flightSeconds ? '向下飞' : rooms.isOnLightBridge ? '沿光桥下滑' : rooms.isClimbing || rooms.canDescend ? '往下爬' : '向下跳台'} {...touchProps('drop')}><ArrowDown size={27} /></button></div>
@@ -92,9 +96,10 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
         <button className={firingClass(weapon)} aria-label={`攻击 ${weapon}`} {...touchProps('attack')}>
           <WeaponSlot id={weapon} isGamepad />
         </button>
-        <button className={spellId && magic?.ready?.includes(spellId) ? 'is-ready' : ''} aria-label="放大招" {...touchProps('spell')}>
-          <SpellSlot id={spellId} magic={magic} isGamepad />
+        <button className={skillReady ? 'is-ready' : ''} aria-label="放当前技能" {...touchProps('spell')}>
+          <SkillSlot option={skillOption} magic={magic} isGamepad />
         </button>
+        <button aria-label="选技能" onClick={onOpenSkills}><span>选技能</span></button>
         <button aria-label="换下一把武器" disabled={cycle.length < 2} {...touchProps('switch')}>
           <SwitchSlot id={nextWeapon} isGamepad />
         </button>

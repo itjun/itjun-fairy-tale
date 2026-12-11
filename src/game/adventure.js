@@ -38,6 +38,8 @@ export function migrateAdventure(adventure) {
   adventure.cycle ??= 1;
   adventure.growth ||= newGrowth();
   adventure.qualities ||= {}; adventure.magic ||= newMagic(); adventure.revivalWaves ||= 0; adventure.counterShield ||= 0;
+  // 旧档没有「当前技能」，按第一个学会的大招补上。
+  if (adventure.magic.selected === undefined) adventure.magic.selected = adventure.magic.equipped?.[0] || null;
   if (adventure.version !== 2) {
     adventure.version = 2; adventure.effects = {};
     for (const loadout of adventure.loadouts) { loadout.weapons = [...adventure.weapons]; loadout.upgrades = Object.keys(adventure.upgrades); }
@@ -102,7 +104,10 @@ function applyReward(adventure, pending, choice, survival) {
   if(choice.type==='spell') {
     const magic=adventure.magic ||= newMagic();magic.ranks[choice.id]=Math.min(3,(magic.ranks[choice.id] || 0)+1);
     if(!magic.equipped.includes(choice.id))magic.equipped.push(choice.id);
-    magic.charges[choice.id] ||= 0;return;
+    magic.charges[choice.id] ||= 0;
+    // 学会第一个大招时自动成为当前技能，免得按 K 没反应。
+    if (!magic.selected) magic.selected = choice.id;
+    return;
   }
   if(choice.type==='legend'){adventure.counterShield=1;return;}
 
