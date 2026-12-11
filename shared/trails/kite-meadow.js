@@ -57,9 +57,6 @@ function letters(p) {
   p.station('stamp',branch[3],tail,'让风车盖个印',{reaction:'stamp',after:['mail']});
   const perch=p.path([[110,9],[125,10],[139,9]]);
   wind(p,103,0,16,9,2.4,8,'stamp');p.station('post',perch[1],'meadow-letter','送到山脊信箱',{after:['stamp'],goal:true,keep:true});
-  // 捷径：山上新开的"信风道"和高路。集齐邮袋后从风道横滑到高路，比回主路再乘一次风快。
-  wind(p,72,8,16,5,6,0,'stamp');
-  p.tile(82,8,10,{isHighway:true});p.tile(96,8,8,{isHighway:true});
   kiteStand(p,branch[3]);p.prize(lower[4]);p.prize(perch[0]);p.finish(lower[0],lower.at(-1));
 }
 function skyFair(p) {

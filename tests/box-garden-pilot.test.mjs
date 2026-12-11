@@ -130,31 +130,6 @@ test('风车机房的回廊：从主路绕一圈回到主路，走得通而且�
   }
 });
 
-test('草地邮局的信风道：横着滑到山脊信箱，比回地面再乘风更快', () => {
-  for (const seed of SEEDS) {
-    const { state, room, tiles, trail } = meadow(seed);
-    const post = room('草地邮局'), list = tiles(post), road = trail(post);
-    const origin = road[0].x;
-    const local = p => ({ x: p.x - origin, y: p.y - post.yOffset });
-    const perch = list.filter(p => !p.isTrail && local(p).x > 100);
-    const stamp = list.find(p => Math.abs(local(p).x - 56) < 0.6 && Math.abs(local(p).y - 9) < 0.6);
-    const mail = perch.find(p => Math.abs(local(p).x - 110) < 0.6);
-    const box = perch.find(p => Math.abs(local(p).x - 125) < 0.6);
-    const highway = list.filter(p => p.isHighway).sort((a, b) => a.x - b.x);
-    assert.equal(highway.length, 2, '草地邮局要有两块高路台');
-    state.field[post.id + '/mail'] = 1;
-    state.field[post.id + '/stamp'] = 1;
-    const shortcut = route(list, post, state, [stamp, ...highway, mail, box]);
-    assert.ok(isFinite(shortcut.time), `信风道走不通（种子 ${seed}）`);
-    const main = fastest(list, post, state, stamp, box, p => !p.isHighway);
-    assert.ok(main, '主路要能走到信箱');
-    assert.ok(shortcut.time < main.time, `信风道 ${shortcut.time.toFixed(2)} 秒要比主路 ${main.time.toFixed(2)} 秒更快`);
-    const quickest = fastest(list, post, state, stamp, box);
-    assert.ok(quickest.time <= main.time + 1e-6, '主路仍然是最快的');
-    assert.deepEqual(clearanceIssues(list), [], '高路不能贴着别的台');
-  }
-});
-
 test('新地形没有新增主路断点：主路的台仍按顺序走得到', () => {
   // 改地形之前就有的断点：草地邮局主路 32 和 140 两处（与箱庭试点无关）。
   for (const seed of SEEDS) {
