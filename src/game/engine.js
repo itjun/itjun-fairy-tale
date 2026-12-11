@@ -904,7 +904,7 @@ export class GardenEngine {
       allEnemies: this.world.enemies, lure: this.lure, attackGate: this.attackGate, warningBonus: this.world.warningBonus,
     });
     const previousBoss=currentBoss(this.world),previousStage=previousBoss?.attackStage;
-    stepBosses(this.world,this.players[0],STEP,this.elapsed,this.enemyShots,this.adventure);
+    stepBosses(this.world,this.players[0],STEP,this.elapsed,this.enemyShots,this.adventure,this.survival.lives);
     const nextBoss=currentBoss(this.world);if(nextBoss?.attackStage==='warning'&&previousStage!=='warning')this.callbacks.onSound('boss-warning');
     const spawned = [];
     const icicles = this.waves.length ? icicleTargets(this.world, this.roomState.roomId, this.elapsed) : [];

@@ -1,5 +1,5 @@
 import { findStage } from '../../shared/levels.js';
-import { bossBaseline, bossTargetHp } from '../../shared/boss-health.js';
+import { bossBaseline, bossTargetHp, BOSS_LIVES_BASE } from '../../shared/boss-health.js';
 import { weaponPressure } from './adventure.js';
 
 export const BOSS_WARNINGS = {
@@ -55,16 +55,16 @@ function releaseBossSkill(boss, arena, skill, shots) {
   // 远处或高台上的玩家也要躲开冲锋时甩出的主题弹道。
   if(skill.kind==='charge') aim(0,{size:1.4});
 }
-export function applyBossToughness(boss, stage, pressure, cycle = 1) {
+export function applyBossToughness(boss, stage, pressure, cycle = 1, lives = BOSS_LIVES_BASE) {
   if (!boss?.isBoss || boss.isDefeated || boss.isDormant) return;
   const baseline = bossBaseline(stage, cycle);
-  const target = bossTargetHp(stage, pressure, cycle);
+  const target = bossTargetHp(stage, pressure, cycle, lives);
   if (boss.maxHp !== baseline || target === baseline) return;
   const ratio = baseline > 0 ? Math.min(1, boss.hp / boss.maxHp) : 1;
   boss.maxHp = target;
   boss.hp = Math.max(0, Math.ceil(ratio * target));
 }
-export function stepBosses(world, player, dt, elapsed, shots, adventure) {
+export function stepBosses(world, player, dt, elapsed, shots, adventure, lives = BOSS_LIVES_BASE) {
   const stage=findStage(world.stageId);
   for (const arena of world.bossArenas || []) {
     const boss=world.enemies[arena.bossId-1];
@@ -75,7 +75,7 @@ export function stepBosses(world, player, dt, elapsed, shots, adventure) {
       if (previous && !world.enemies[previous.bossId-1].isDefeated || player.x < arena.left || player.x > arena.right || Math.abs(player.y-arena.y)>9) continue;
       boss.isDormant=false;boss.attackTime=0;
     }
-    if (stage && !boss.elapsed) applyBossToughness(boss, stage, weaponPressure(adventure), world.cycle);
+    if (stage && !boss.elapsed) applyBossToughness(boss, stage, weaponPressure(adventure), world.cycle, lives);
     boss.elapsed+=dt;
     // 已经预告的招式先放完，换阶段不取消蓄力，也不重新开始休息。
     if (boss.isWorldBoss && !boss.isEnraged && boss.hp <= boss.maxHp/2 && boss.attackStage === 'rest') boss.isEnraged=true;

@@ -3,7 +3,7 @@ import { isValidProjectiles } from './projectile-state.js';
 import { isValidSurvival, migrateSurvival } from './characters.js';
 import { createRoomWorld } from '../../shared/room-world.js';
 import { isValidAdventure, isValidJourney, migrateAdventure, migratePendingReward } from './adventure.js';
-import { bossBaseline, bossTargetHp } from '../../shared/boss-health.js';
+import { bossBaseline, bossMaxHp } from '../../shared/boss-health.js';
 import { ADVENTURE_GENERATION_VERSION, WEAPONS } from '../../shared/adventure-catalog.js';
 import { isValidBossState } from './bosses.js';
 import { isValidCombatLoot } from './combat-loot.js';
@@ -111,8 +111,8 @@ function readSave(key, storage) {
     if(!isIds(state.collectedIds,world.treasures.length)||!isIds(state.defeatedIds,world.enemies.length)||!isIds(state.visited,world.zones.length)||!isIds(state.switches,world.switches.length-1,0))return null;
     if (state.brokenIcicles !== undefined && (!isIds(state.brokenIcicles, world.hazards.length - 1, 0) || state.brokenIcicles.some(id => world.hazards[id].kind !== 'icicle'))) return null;
     if(!Array.isArray(state.enemies)||state.enemies.length!==world.enemies.length||state.enemies.some((e,i)=>e.id!==i+1||![e.x,e.y,e.hp,e.elapsed,e.direction].every(Number.isFinite)))return null;
-    // 首领开战时按当时的武器加厚过，存下来的血量上限只能在单武器血量和最多加厚之间。
-    const thickest=bossTargetHp(stage,100,cycle);
+    // 首领开战时按当时的武器与命数加厚过，存下来的血量上限只能在单武器血量和最多加厚之间。
+    const thickest=bossMaxHp(stage,cycle);
     for(const enemy of state.enemies) {
       if(!world.enemies[enemy.id-1].isBoss)continue;
       enemy.maxHp ??= bossBaseline(stage,cycle);
