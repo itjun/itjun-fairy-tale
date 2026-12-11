@@ -534,3 +534,13 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
   这一屏只读，不做绑定或切换操作。技能切换走游玩中的选择面板。
 - 决定与依据见 docs/design/weapon-switch-rewards/DECISION_LOG.md（D-014 ~ D-016）。
 
+## 开发工作流（2026-12-11 用户确认）
+
+- **改动直接落在 `main` 分支的主目录，不再新建工作树**。用户 2026-12-11 说「直接在 main 分支上修改就好了」。
+  之前用的 `.worktrees/box-garden-stage0`（分支 `feature/box-garden-stage0`）已在 2026-12-11 用一次不快进合并并入 `main`（合并提交 `759073d`），
+  分支与工作树本身保留但不再作为开发入口。
+- 合并要**保留每一个原子提交**：用 `git merge --no-ff`，不压成一个提交、不 rebase 改写历史。
+- 主目录里有未提交改动或未跟踪文件时，先备份再看差异；确认两边内容互为补充就都保留（更新的一方直接覆盖，旧稿另存为 `*.pre-merge-draft.md` 之类留档），
+  实在处理不了就停下来报告，不覆盖也不丢弃。
+- 跑测试仍要**限并发**：`node --test --test-concurrency=2`（性能测试用 `--test-concurrency=1`），不要全开并发跑 `tests/` 全部测试。
+
