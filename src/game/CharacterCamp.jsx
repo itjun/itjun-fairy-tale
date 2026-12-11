@@ -117,6 +117,15 @@ function DepartureSettings({ character, build, locked, isSound, onBuild, onBack 
           <button className="departure-secondary" onClick={() => onBuild(recommendedStarter(character))}>自动搭配</button>
           <button ref={buildButton} className="departure-secondary" onClick={() => { setTrying(false); setPicking(true); }}>自己选择</button>
         </div>
+        <h3>这次出发带什么</h3>
+        <ul className="departure-preview" aria-label="出发预览">
+          <li><strong>血瓶</strong> {INITIAL_LIVES} 条，血量 {INITIAL_HP} / {INITIAL_HP}</li>
+          <li><strong>难度</strong> {DIFFICULTIES.normal.name}（固定，{DIFFICULTY_NOTE}）</li>
+          <li><strong>武器</strong> {build.weapons.map(id => WEAPONS[id].name).join('、')}，游玩中按 Q 随时换</li>
+          <li><strong>本领</strong> {build.upgrades.length ? build.upgrades.map(id => UPGRADES[id].name).join('、') : '这次不带'}</li>
+          <li><strong>大招</strong> 打中怪就蓄能，蓄满按 K 放</li>
+          <li><strong>天赋</strong> {person.talent}：{person.hint}</li>
+        </ul>
       </section>
     </div>
   </DeparturePage>;

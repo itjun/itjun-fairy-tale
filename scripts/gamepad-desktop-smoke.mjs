@@ -130,6 +130,8 @@ try {
   await evaluate('tap(3)');
   await until(() => evaluate('document.querySelector(".loadout-options h3")?.textContent.includes("妹妹")'), 'Y 为高亮的妹妹打开设置');
   assert.equal(await evaluate('!!document.querySelector(".departure-difficulty")'), false, '出发设置不再选难度');
+  assert.equal(await evaluate('document.querySelector(".departure-preview")?.textContent.includes("标准")'), true, '出发预览写明标准难度');
+  assert.equal(await evaluate('document.querySelector(".departure-preview")?.textContent.includes("5 条")'), true, '出发预览写明五条血瓶');
   await evaluate('choose(".starter-actions button:last-child")');
   await until(() => evaluate('!!document.querySelector(".starter-picker")'), '装备选择');
   await evaluate('tap(1)');

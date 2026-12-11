@@ -204,6 +204,9 @@ body:has(.atlas-page, .family-page, .saves-page) .gamepad-guide { display: none;
 .loadout-items span { display: inline-flex; align-items: center; font-size: 19px; }
 .loadout-items img { width: 34px; height: 34px; object-fit: contain; }
 #root .departure-difficulty button[aria-pressed=true] { background: #ffcea9; }
+.departure-preview { margin: .2em 0 0; padding-left: 1.1em; display: grid; gap: 6px; font-size: 18px; line-height: 1.45; color: #4a3b2a; }
+.departure-preview li { margin: 0; }
+.departure-preview strong { margin-right: .4em; color: #2f2418; }
 .platform-game > .starter-picker-overlay { background: #fff7e8; }
 @media (max-width: 720px) {
   .atlas-location { display: grid; gap: 1px; }

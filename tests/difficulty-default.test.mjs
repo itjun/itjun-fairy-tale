@@ -9,6 +9,8 @@ test('默认普通难度，选角与出发页不再选难度', () => {
   assert.equal(DIFFICULTIES.normal.name, '标准');
   const camp = readFileSync(new URL('../src/game/CharacterCamp.jsx', import.meta.url), 'utf8');
   assert.ok(!camp.includes('departure-difficulty'), '选角页不再有难度按钮');
+  assert.ok(camp.includes('departure-preview'), '出发前有只读预览');
+  assert.ok(camp.includes('INITIAL_LIVES'), '预览写明血瓶数');
   const options = readFileSync(new URL('../src/OptionsPage.jsx', import.meta.url), 'utf8');
   assert.ok(!options.includes('setPlaySettings({ difficulty'), '选项页也不改难度');
   const platform = readFileSync(new URL('../src/game/PlatformGame.jsx', import.meta.url), 'utf8');
