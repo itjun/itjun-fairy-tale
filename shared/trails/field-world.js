@@ -96,8 +96,9 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
       kind:options.includes(kind)?kind:options[Math.floor(builder.random()*options.length)],x:p.x,y:p.y+1.3});
   }
   // 补给：命数点、回血包这类，站在旁边就捡起来。
+  // 编号带上房间与台子的号，别和首领场写死的 medkit:0 撞上。
   function supply(kind,p,offsetX=0) {
-    world.supplies.push({id:`${kind}:${world.supplies.length}`,kind,platformId:p.id,roomId:id,x:p.x+offsetX,y:p.y+1.1});
+    world.supplies.push({id:`${kind}:${id}:${p.id}`,kind,platformId:p.id,roomId:id,x:p.x+offsetX,y:p.y+1.1});
   }
   function enemy(p,kind,wave=0) {
     const guard=placeEnemy(world,stage,p,kind,builder.random);

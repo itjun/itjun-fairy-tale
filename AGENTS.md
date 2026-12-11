@@ -495,3 +495,5 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
   docs/design/box-garden-map/box-garden-map-draft.png，说明见同目录 MAP-DRAFT.md。区域怎么叠、层怎么分、
   已探索/未探索怎么区分、孩子在哪儿、怎么旋转都画在里面了。
 - **本轮不铺其它世界**：只动了「风车机房」一间房，其余八个世界的回环等用户试玩后再说。
+- 补给编号规矩：`shared/trails/field-world.js` 的 `supply(kind, p)` 用 `${kind}:${房间号}:${台号}`，不和别处写死的 `medkit:0`／`life:0` 撞号。
+  engine 用 `supply.id` 当贴图缓存键、存档用它判重，撞号会让领走一个补给另一个也一起消失（见 DECISION_LOG D-032）。
