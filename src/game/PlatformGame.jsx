@@ -247,7 +247,7 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
   function chooseSkill(id) {
     if (!engine.current?.selectSkill(id)) return false;
     persist(engine.current.snapshot(), 'paused');
-    closeSkills();
+    start(); // 选完即回游戏
     return true;
   }
   function openPauseTool(tool) {

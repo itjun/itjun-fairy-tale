@@ -68,6 +68,24 @@ test('按住 K 打开技能面板并暂停，短按只放技能', () => {
   assert.equal(game.isPaused, true, '打开时暂停，选完再回');
 });
 
+test('技能已经放出去时，按住 K 不再弹面板打断；放不出来时按住就打开面板', () => {
+  const game = headless('room'), adventure = game.adventure, magic = adventure.magic;
+  grant(adventure, 'spell', 'fire', 'epic');
+  magic.charges.fire = SPELLS.fire.charge;
+  magic.ready.push('fire');
+  let opened = 0;
+  game.callbacks.onSkillPicker = () => { opened++; };
+  game.keyDown({ code: 'KeyK', preventDefault() {} });
+  run(game, .1);
+  assert.equal(magic.active.length, 1, '短按就把技能放出去了');
+  run(game, .8);
+  assert.equal(opened, 0, '已经放出来了，继续按住也不打断战斗');
+  game.keys.delete('KeyK'); // 松开
+  game.keyDown({ code: 'KeyK', preventDefault() {} });
+  run(game, .8);
+  assert.equal(opened, 1, '这次放不出来，按住就打开选技能面板');
+});
+
 test('选中的技能随存档保留，旧档没有就按第一个大招算', () => {
   const game = headless('room'), adventure = game.adventure;
   grant(adventure, 'spell', 'fire', 'epic');
