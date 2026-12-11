@@ -411,10 +411,8 @@ export class GardenEngine {
       return;
     }
     if (this.isPaused || event.repeat && !this.keys.has(event.code)) return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'KeyQ', 'KeyR', 'Escape', 'KeyP'].includes(event.code)) event.preventDefault();
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'KeyQ', 'Escape', 'KeyP'].includes(event.code)) event.preventDefault();
     if (event.code === 'Escape' || event.code === 'KeyP') { if (!event.repeat) this.requestPause(); return; }
-    // 纯键盘的一键入口：按一下 R 就打开选技能面板（2026-12-11 用户确认）。
-    if (event.code === 'KeyR') { if (!event.repeat) this.openSkillPicker(); return; }
     if (!this.keys.has(event.code)) {
       this.attackPresses.add(event.code);
       // 站在摊位前，“上”用来买东西，不跳。门是跳上去就进。

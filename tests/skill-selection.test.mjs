@@ -57,18 +57,19 @@ test('选中被动本领时按 K 会说明它一直生效', () => {
   assert.ok(messages.some(message => message.includes('被动')), '告诉孩子它一直生效');
 });
 
-test('纯键盘按 R 一键打开选技能面板，暂停时不重复打开', () => {
+test('没有 R 这个键：按 R 不打开面板，选技能只走按钮与暂停页', () => {
   const game = headless('room');
   let opened = 0;
   game.callbacks.onSkillPicker = () => { opened++; };
   const before = currentWeapon(game.adventure);
   game.keyDown({ code: 'KeyR', preventDefault() {} });
-  assert.equal(opened, 1, '按一下 R 就打开面板');
-  assert.equal(game.isPaused, true, '打开时暂停，选完再回');
-  game.keyDown({ code: 'KeyR', preventDefault() {} });
-  assert.equal(opened, 1, '暂停时不重复打开');
+  run(game, .2);
+  assert.equal(opened, 0, 'R 键已取消，按它没有任何反应');
+  assert.equal(game.isPaused, false, '游戏照常继续');
   assert.equal(currentWeapon(game.adventure), before, 'R 不换武器');
   assert.equal(game.survival.hp, 100, 'R 不造成伤害');
+  assert.equal(game.openSkillPicker(), true, '面板仍能从按钮打开');
+  assert.equal(opened, 1);
 });
 
 test('按住 K 不会打开面板（6 岁的孩子按不住长按），R 与按钮入口才打开', () => {
