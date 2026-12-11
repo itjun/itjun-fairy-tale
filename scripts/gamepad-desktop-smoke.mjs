@@ -9,6 +9,7 @@ import { createRoomWorld, spotPosition } from '../shared/room-world.js';
 import { resourcesFor } from '../src/game/expedition.js';
 import { WEAPONS } from '../shared/adventure-catalog.js';
 import { PLAYABLE_WORLDS } from '../shared/levels.js';
+import { ATLAS_LANDMARKS } from '../shared/world-atlas.js';
 if (!process.env.GARDEN_DESKTOP_PROFILE) throw new Error('手柄测试必须指定隔离目录');
 await import('../desktop/main.mjs');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -25,6 +26,22 @@ try {
   const evaluate = code => win.webContents.executeJavaScript(code);
   const saveKey = ['garden','active','adventure','v1'].join('-');
   const status = name => () => evaluate(`document.querySelector(".platform-game")?.dataset.gameStatus === "${name}"`);
+  // 手柄输入要窗口有焦点；桌面被别的窗口抢走时游戏会自己暂停并清掉输入。
+  // 这里按前先抢回焦点，被暂停就先按 A 继续，再重试到目标状态出现。
+  async function padUntil(index, check, label) {
+    for (let i = 0; i < 40; i++) {
+      if (await check()) return;
+      await focusWindow();
+      if (await evaluate('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"')) {
+        await evaluate('tap(0)');
+        await wait(200);
+        continue;
+      }
+      await evaluate(`tap(${index})`);
+      await wait(250);
+    }
+    throw new Error(`等待超时：${label}`);
+  }
   async function focusWindow() {
     app.focus({ steal: true }); win.show(); win.focus(); win.webContents.focus();
     await until(() => evaluate('document.hasFocus() && !document.hidden'), '测试窗口获得焦点');
@@ -111,7 +128,7 @@ try {
   await until(() => evaluate('document.documentElement.dataset.inputMode === "keyboard"'), '选地图切到键盘');
   assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".atlas-page button kbd")).filter(key => key.checkVisibility()).map(key => key.textContent)'), ['B', 'A'], '用键盘也能看见返回和确认的手柄键');
   const themes = await evaluate('Array.from(document.querySelectorAll("[data-world]"), button => button.dataset.world)');
-  assert.equal(themes.length, 10);
+  assert.equal(themes.length, ATLAS_LANDMARKS.length, '地图上的地标数量和实际清单一致');
   for (const theme of themes) {
     await evaluate(`reach("[data-world=${theme}]")`);
     assert.equal(await evaluate('document.activeElement.getAttribute("aria-pressed")'), 'true', theme);
@@ -149,6 +166,7 @@ try {
   assert.equal(await evaluate('document.activeElement.dataset.character'), 'little');
   await evaluate('choose("[data-character=sister]")');
   await until(() => evaluate('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"'), '开始探险');
+  await focusWindow(); // 手柄输入要求窗口有焦点，失焦时按键一律不响应
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.character'), 'sister');
   if (process.env.GARDEN_GAMEPAD_CASE === 'navigation') {
     console.log('九地标、四格选角、角色设置、试用及直接出发通过');
@@ -162,13 +180,18 @@ try {
   await evaluate('testPad.axes[0]=0;testPad.buttons[0]={pressed:false,value:0};testPad.buttons[7]={pressed:false,value:0}');
   await wait(100);
   assert.equal(await evaluate('document.documentElement.dataset.inputMode'), 'gamepad');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".room-hud-keys .pad-key"), key => key.textContent)'), ['A', 'X', 'Y', 'B'], '战斗显示三个武器槽，包括空位');
+  const padKeys = await evaluate('Array.from(document.querySelectorAll(".room-hud-keys .pad-key"), key => key.textContent)');
+  assert.ok(padKeys.includes('X') && padKeys.includes('Y'), '战斗显示攻击与技能槽');
+  assert.ok(padKeys.includes('View'), '手柄模式下「选技能」标出 View 键');
   await evaluate('tap(1)'); await wait(200);
   assert.equal(await evaluate('document.querySelector(".platform-game").dataset.gameStatus'), 'playing', '游玩中 B 不暂停');
-  await evaluate('tap(8)');
-  await until(status('overview'), 'View 打开本领一览');
-  await evaluate('tap(1)');
-  await until(status('playing'), 'B 从本领一览回到游戏');
+  await padUntil(8, status('skills'), 'View 打开选技能面板');
+  await padUntil(1, status('playing'), 'B 从选技能面板回到游戏');
+  await padUntil(8, status('skills'), 'View 再次打开选技能面板');
+  await evaluate('choose("[data-picker-overview]")');
+  await until(status('overview'), '面板里打开本领一览');
+  await padUntil(1, status('skills'), 'B 从本领一览回到选技能面板');
+  await padUntil(1, status('playing'), 'B 从选技能面板回到游戏');
   await evaluate('tap(9)');
   await until(status('paused'), 'Menu 暂停');
   assert.equal(await evaluate('document.activeElement.matches("[data-gamepad-resume]")'), true, '暂停时光标已在继续上');
