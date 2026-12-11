@@ -3,14 +3,14 @@ import { PracticeView } from './practice-view.js';
 import { CombatAudio } from './combat-audio.js';
 import { useEffect, useRef, useState } from 'react';
 import { Check, GearSix } from '@phosphor-icons/react';
-import { CHARACTERS, newSurvival, takeDamage, applyWeaponTalent, bloomAtHit } from './characters.js';
+import { CHARACTERS, INITIAL_LIVES, INITIAL_HP, newSurvival, takeDamage, applyWeaponTalent, bloomAtHit } from './characters.js';
 import { createPlayer, stepPlayer } from './physics.js';
 import { createFrameClock } from '../frame-clock.js';
 import { fireLoadout, stepAdventureWave, attackSource } from './adventure-combat.js';
 import { WEAPONS, UPGRADES } from './adventure.js';
 import { starterAdventure, recommendedStarter } from './starter-build.js';
 import { StarterPicker } from './StarterPicker.jsx';
-import { DIFFICULTIES, setPlaySettings, usePlaySettings } from './difficulty.js';
+import { DIFFICULTIES, DIFFICULTY_NOTE } from './difficulty.js';
 import { ConfirmAction, DeparturePage } from './DeparturePage.jsx';
 import './characters.css';
 
@@ -86,7 +86,6 @@ function DepartureSettings({ character, build, locked, isSound, onBuild, onBack 
   const mixer = useRef(null);
   mixer.current ||= new CombatAudio();
   const { mode } = useGamepad();
-  const { difficulty } = usePlaySettings();
   const person = CHARACTERS[character];
   useEffect(() => { mixer.current.setMuted(!isSound); }, [isSound]);
   useEffect(() => () => mixer.current.close(), []);
@@ -118,10 +117,6 @@ function DepartureSettings({ character, build, locked, isSound, onBuild, onBack 
           <button className="departure-secondary" onClick={() => onBuild(recommendedStarter(character))}>自动搭配</button>
           <button ref={buildButton} className="departure-secondary" onClick={() => { setTrying(false); setPicking(true); }}>自己选择</button>
         </div>
-        <h3>难度</h3><div className="departure-difficulty" data-gamepad-tabs="换难度">
-          {Object.entries(DIFFICULTIES).map(([id, item]) => <button key={id} className="departure-secondary"
-            aria-pressed={id === difficulty} onClick={() => setPlaySettings({ difficulty: id })}>{item.name}</button>)}
-        </div><p>{DIFFICULTIES[difficulty].hint}。</p>
       </section>
     </div>
   </DeparturePage>;

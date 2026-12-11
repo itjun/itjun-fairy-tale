@@ -129,13 +129,7 @@ try {
   }
   await evaluate('tap(3)');
   await until(() => evaluate('document.querySelector(".loadout-options h3")?.textContent.includes("妹妹")'), 'Y 为高亮的妹妹打开设置');
-  const difficulty = 'document.querySelector(".departure-difficulty [aria-pressed=true]").textContent';
-  assert.equal(await evaluate(difficulty), '轻松', '默认是轻松档');
-  await evaluate('tap(5)');
-  assert.equal(await evaluate(difficulty), '标准', 'RB 换难度');
-  await evaluate('tap(4)');
-  assert.equal(await evaluate(difficulty), '轻松', 'LB 换回来');
-  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-play-settings-v1")).difficulty'), 'easy');
+  assert.equal(await evaluate('!!document.querySelector(".departure-difficulty")'), false, '出发设置不再选难度');
   await evaluate('choose(".starter-actions button:last-child")');
   await until(() => evaluate('!!document.querySelector(".starter-picker")'), '装备选择');
   await evaluate('tap(1)');

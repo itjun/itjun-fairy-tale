@@ -19,12 +19,10 @@ export function OptionsPage({ category, onCategory, onBack, backLabel, isSound, 
         {categories.map(([id, label]) => <button key={id} aria-pressed={category === id} onClick={() => onCategory(id)}>{label}</button>)}
       </nav>
       {category === 'game' && <section className="home-options-grid" aria-label="游戏">
-        <div className="option-row"><Gauge size={28} /><span>难度</span>{isInGame
-          ? <b>{DIFFICULTIES[runDifficulty].name}</b>
-          : <div className="option-chips">{Object.entries(DIFFICULTIES).map(([id, item]) => <button key={id} aria-pressed={settings.difficulty === id} onClick={() => setPlaySettings({ difficulty: id })}>{item.name}</button>)}</div>}</div>
+        <div className="option-row"><Gauge size={28} /><span>难度</span><b>{isInGame ? DIFFICULTIES[runDifficulty].name : DIFFICULTIES.normal.name}</b></div>
         <button className="quiet-button" aria-pressed={settings.isHelpOn} onClick={() => setPlaySettings({ isHelpOn: !settings.isHelpOn })}><HandHeart />帮一把：{settings.isHelpOn ? '开' : '关'}</button>
         <button className="quiet-button" aria-pressed={isSound} onClick={onSound}>{isSound ? <SpeakerHigh /> : <SpeakerSlash />}声音：{isSound ? '开' : '关'}</button>
-        <p className="option-note">{isInGame ? '难度在出发前选，这次冒险不能换。' : `${DIFFICULTIES[settings.difficulty].hint}。下一次出发时用这个难度。`}帮一把打开时，同一间房里倒下两次会送一层护盾。</p>
+        <p className="option-note">{isInGame ? '这次冒险的难度已经定下，中途不能换。' : '难度固定为标准，出发前不再选择。'}帮一把打开时，同一间房里倒下两次会送一层护盾。</p>
       </section>}
       {category === 'pad' && <section className="home-options-grid" aria-label="手柄"><GamepadSettings /></section>}
       {category === 'window' && <section className="home-options-grid" aria-label="窗口">

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, House, Trophy, Check } from '@phosphor-icons/react';
 import { RoomHud, RunOverview } from './RoomHud.jsx';
 import { OptionsPage } from '../OptionsPage.jsx';
-import { getPlaySettings } from './difficulty.js';
+import { DEFAULT_DIFFICULTY } from './difficulty.js';
 import { readAlbum, writeAlbum, recordAlbum, lockedItems } from '../album/album.js';
 import { GardenEngine } from './engine.js';
 import { parkActiveAdventure, readAdventure, writeAdventure } from './save.js';
@@ -133,7 +133,7 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     let game;
     try {
       game = new GardenEngine(host.current, { seed, count, level, onUpdate: setStats, adventure: saved.current?.state.adventure || carriedAdventure.current, character, survival: saved.current?.state.survival || carriedSurvival.current,
-        difficulty: getPlaySettings().difficulty, locked: lockedItems(readAlbum()), onAlbum: noteAlbum,
+        difficulty: DEFAULT_DIFFICULTY, locked: lockedItems(readAlbum()), onAlbum: noteAlbum,
         onLifeChange: snapshot => {
           setStats(snapshot);
           if (snapshot.survival.phase !== 'alive') changeStatus(snapshot.survival.phase === 'over' ? 'ended' : 'fallen');
@@ -158,7 +158,7 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
             if (resume) start();
             else { changeStatus(nextStatus); persist(game.snapshot(), previous.run.status); }
           }
-          else if (isAutoStart.current) { isAutoStart.current = false; if(restartBuild.current){game.configureStarter(restartBuild.current,restartDifficulty.current||getPlaySettings().difficulty,lockedItems(readAlbum()));restartBuild.current=null;} start(); }
+          else if (isAutoStart.current) { isAutoStart.current = false; if(restartBuild.current){game.configureStarter(restartBuild.current,restartDifficulty.current||DEFAULT_DIFFICULTY,lockedItems(readAlbum()));restartBuild.current=null;} start(); }
           else if (enterCamp.current) changeStatus('camp');
           else changeStatus('ready');
         }, onError: message => { setError(message); changeStatus('error'); }, onSound: playSound });
@@ -380,7 +380,7 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     {status === 'reward' && stats.pendingReward && <RewardPanel key={`${stats.pendingReward.id}:${stats.pendingReward.player}:${stats.pendingReward.rerolls || 0}`} reward={stats.pendingReward} adventure={stats.adventure} onChoose={selectReward} onRecycle={recyclePending} onReroll={rerollPending} onExit={exit}/>}
     {status === 'painting' && stats.painting && <PaintingPanel painting={stats.painting} onPlace={placePaintingPiece} onConvert={convertPaintingSpare} onClose={closePainting}/>}
     {isPickingWorld && <WorldPicker levelIndex={levelIndex} isSwitching={status === 'worlds'} freshOnly={entry === 'new' && status === 'ready'} onChoose={chooseWorld} onLaunchGame={landmark => onLaunchGame ? onLaunchGame(landmark) : false} onBack={backFromWorldPicker} />}
-    {status === 'camp' && <CharacterCamp character={character} build={starterBuild} locked={locked} isSound={isSound} onBuild={build=>setStarterBuilds(previous=>({...previous,[character]:build}))} onSelect={id => { setCharacter(id); engine.current.selectCharacter(id); }} onBack={() => { enterCamp.current = false; if (!pickerOrigin.current && picked && onBackToWorlds) onBackToWorlds(level.themeId); else changeStatus(pickerOrigin.current ? 'worlds' : 'ready'); }} onStart={()=>{if(engine.current.configureStarter(starterBuild,getPlaySettings().difficulty,locked))start();}}/>}
+    {status === 'camp' && <CharacterCamp character={character} build={starterBuild} locked={locked} isSound={isSound} onBuild={build=>setStarterBuilds(previous=>({...previous,[character]:build}))} onSelect={id => { setCharacter(id); engine.current.selectCharacter(id); }} onBack={() => { enterCamp.current = false; if (!pickerOrigin.current && picked && onBackToWorlds) onBackToWorlds(level.themeId); else changeStatus(pickerOrigin.current ? 'worlds' : 'ready'); }} onStart={()=>{if(engine.current.configureStarter(starterBuild,DEFAULT_DIFFICULTY,locked))start();}}/>}
     {status==='life-loot'&&stats.pendingLifeLoot!==null&&<LifeLootPanel key={stats.pendingLifeLoot} enemyId={stats.pendingLifeLoot} skill={stats.pendingLifeSkill} adventure={stats.adventure} survival={stats.survival} onChoose={chooseLifeLoot} onLeave={leaveLifeLoot} onExit={exit}/>}
     {['fallen','ended'].includes(status) && stats.survival && <DeathPanel survival={stats.survival} heldKeys={engine.current?.heldKeys || []} onContinue={()=>{if(!engine.current.revive())return false;start();return true;}} onRestart={restartAdventure}/>}
     {isPauseBook && <PauseBook game={engine.current} focusOnOpen={pauseFocus}
