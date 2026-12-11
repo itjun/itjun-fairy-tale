@@ -514,5 +514,6 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
   碎片品质值 0/1/3/5 → 1/3/6/10，连击碎片 1 → 2，世界爱心回血 50 → 100，世界碎片 6 → 12，通关一章 6（+2）→ 12（+4），
   补给点回血包 25 → 50，奖励卡回血 25/50 → 50/100，备用补给 25 → 50。
 - 双人模式这轮不动：2P 相关代码与键位一律不改写，也不为双人新增键位；与新键位冲突时以单人键盘为准。
-- 决定与依据见 docs/design/weapon-switch-rewards/DECISION_LOG.md（D-001 ~ D-011），键位说明见 docs/design/attack-bindings/README.md。
+- 掉落频率经用户复核确认：**保持每 5 只普通小怪掉一份、一章最多 4 份**，不再加密（2026-12-11）。
+- 决定与依据见 docs/design/weapon-switch-rewards/DECISION_LOG.md（D-001 ~ D-012），键位说明见 docs/design/attack-bindings/README.md。
 
