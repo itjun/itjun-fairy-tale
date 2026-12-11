@@ -71,10 +71,11 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
       <span><img src={`./assets/${stats.enemyGuide.image}.webp`} alt={stats.enemyGuide.name} />{stats.enemyGuide.label}</span>
       <ArrowRight size={30} weight="bold" aria-hidden="true" style={{ transform: `rotate(${stats.enemyGuide.angle}deg)` }} />
     </div>}
-    <aside className="room-hud-side" aria-label="碎片和积分">
+    <aside className="room-hud-side" aria-label="碎片、积分和选技能">
       <span><img src="./assets/upgrade-recycle.webp" alt="" />碎片 <b>{stats.adventure?.resources?.balance || 0}</b></span>
       {rooms.painting && <span className="room-hud-painting" title={rooms.painting.title}><img src={rooms.painting.source} alt="" />{rooms.painting.title} <b>{rooms.painting.placed}/{rooms.painting.total}</b></span>}
       <span>积分 <b key={stats.score} className="score-total">{stats.score}</b></span>
+      <button className="room-hud-skill-open" title="点一下换 K 放的技能" onClick={onOpenSkills}>{isGamepad && <PadKey name="view" />}<Sparkle weight="fill" />选技能</button>
       <span className="room-hud-playtime">已玩 <b>{formatPlaytime(stats.seconds)}</b></span>
       {rooms.combo >= 2 && <span key={rooms.combo} className="room-hud-combo">连击 {rooms.combo}</span>}
       {warning && <small className="save-pending">{warning}</small>}
@@ -87,7 +88,6 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
       <span className={firingClass(weapon)}><WeaponSlot id={weapon} isGamepad={isGamepad} /></span>
       <span className={skillReady ? 'is-ready' : ''}><SkillSlot option={skillOption} magic={magic} isGamepad={isGamepad} /></span>
       {cycle.length > 1 && <span><SwitchSlot id={nextWeapon} isGamepad={isGamepad} /></span>}
-      <button className="room-hud-skill-open" title="点一下换 K 放的技能" onClick={onOpenSkills}>{isGamepad && <PadKey name="view" />}<Sparkle weight="fill" />选技能</button>
     </aside>
     {isPlaying && <div className="touch-controls room-touch" aria-label="触屏操作">
       <div><button aria-label={flightSeconds ? '向左飞' : '向左走'} {...touchProps('left')}><ArrowLeft size={30} /></button><button aria-label={flightSeconds ? '向右飞' : '向右走'} {...touchProps('right')}><ArrowRight size={30} /></button>{(flightSeconds > 0 || rooms.isClimbing || rooms.isDroppingFromGrip) && <button aria-label={flightSeconds ? '向上飞' : rooms.isClimbing ? '往上爬' : '抓住岩壁'} {...touchProps('up')}><ArrowUp size={27} /></button>}<button aria-label={flightSeconds ? '向下飞' : rooms.isOnLightBridge ? '沿光桥下滑' : rooms.isClimbing || rooms.canDescend ? '往下爬' : '向下跳台'} {...touchProps('drop')}><ArrowDown size={27} /></button></div>

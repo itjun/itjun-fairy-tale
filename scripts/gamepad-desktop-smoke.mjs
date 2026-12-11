@@ -180,9 +180,11 @@ try {
   await evaluate('testPad.axes[0]=0;testPad.buttons[0]={pressed:false,value:0};testPad.buttons[7]={pressed:false,value:0}');
   await wait(100);
   assert.equal(await evaluate('document.documentElement.dataset.inputMode'), 'gamepad');
-  const padKeys = await evaluate('Array.from(document.querySelectorAll(".room-hud-keys .pad-key"), key => key.textContent)');
+  const padKeys = await evaluate('Array.from(document.querySelectorAll(".room-hud .pad-key"), key => key.textContent)');
   assert.ok(padKeys.includes('X') && padKeys.includes('Y'), '战斗显示攻击与技能槽');
   assert.ok(padKeys.includes('View'), '手柄模式下「选技能」标出 View 键');
+  assert.equal(await evaluate('!!document.querySelector(".room-hud-side .room-hud-skill-open")'), true, '「选技能」按钮在右上角积分栏旁');
+  assert.equal(await evaluate('!!document.querySelector(".room-hud-keys .room-hud-skill-open")'), false, '右下角按键行里不再有它');
   await evaluate('tap(1)'); await wait(200);
   assert.equal(await evaluate('document.querySelector(".platform-game").dataset.gameStatus'), 'playing', '游玩中 B 不暂停');
   await padUntil(8, status('skills'), 'View 打开选技能面板');

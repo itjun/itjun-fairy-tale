@@ -45,9 +45,10 @@
 
 .room-hud-keys { right:24px; bottom:24px; display:flex; align-items:flex-end; gap:12px; }
 .room-hud-keys>span { display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 14px; font-size:21px; }
-.room-hud-keys>button.room-hud-skill-open { display:flex; align-items:center; gap:6px; min-height:52px; padding:10px 16px; font-size:23px; color:#5c4327; border:2px solid transparent; border-image:var(--paper-button) 128 fill / 14px / 0 stretch; background:transparent; }
-.room-hud-keys>button.room-hud-skill-open svg { width:26px; height:26px; }
-.room-hud-keys>button.room-hud-skill-open:hover { background:#ffe9c4; }
+/* 「选技能」挪到右上角积分栏旁：位置固定，不随战斗画面移动。 */
+#root .room-hud-side .room-hud-skill-open { display:flex; align-items:center; gap:6px; min-height:46px; padding:6px 14px; font-size:19px; color:#5c4327; }
+#root .room-hud-side .room-hud-skill-open svg { width:24px; height:24px; }
+#root .room-hud-side .room-hud-skill-open:hover { background:#ffe9c4; }
 #root .room-touch-attacks button.room-touch-skill-open { min-width:64px; }
 .room-touch-attacks button.room-touch-skill-open svg { width:24px; height:24px; color:#8a5bb0; }
 .room-hud-keys img { width:32px; height:32px; object-fit:contain; }
@@ -123,6 +124,7 @@
   .room-hud-life { width:220px; padding:8px 12px; } .room-hud-life>img { display:none; }
   .room-hud-path { padding:6px 12px 4px; } .room-hud-path ol { gap:8px; } .room-hud-path li b { width:32px; height:32px; font-size:17px; } .room-hud-path li[aria-current] b { width:38px; height:38px; font-size:20px; } .room-hud-path p { font-size:15px; gap:8px; }
   .room-hud-side>span { font-size:15px; padding:4px 10px; } .room-hud-side b { font-size:18px; }
+  #root .room-hud-side .room-hud-skill-open { font-size:16px; min-height:40px; padding:4px 10px; }
   .overview-sets { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:1099px),(pointer:coarse) { .room-hud-keys { display:none; } .room-hud-prompt { bottom:190px; font-size:20px; } }
@@ -132,6 +134,8 @@ html[data-input-mode="gamepad"] #root .room-touch { display:none; }
   html[data-input-mode="gamepad"] .room-hud-keys { display:flex; right:12px; bottom:12px; gap:4px; }
   html[data-input-mode="gamepad"] .room-hud-keys>span { padding:5px 7px; min-height:38px; font-size:14px; gap:3px; }
   html[data-input-mode="gamepad"] .room-hud-keys img { width:21px; height:21px; }
+  html[data-input-mode="gamepad"] #root .room-hud-side .room-hud-skill-open { font-size:16px; min-height:40px; padding:4px 10px; gap:4px; }
+  html[data-input-mode="gamepad"] #root .room-hud-side .room-hud-skill-open svg { width:20px; height:20px; }
 }
 @media(max-width:700px) { .room-hud-path { top:86px; } .room-hud-path p span { display:none; } .platform-game[data-rooms=true] .boss-health { top:190px; width:80%; } }
 @media(prefers-reduced-motion:reduce) { .room-fade,.album-toast,.room-hud-keys .is-ready,#root .room-hud-side .room-hud-combo { animation:none; } .room-fade { display:none; } }
