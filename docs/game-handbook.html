@@ -45,7 +45,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <section id="play">
 <header class="section-head"><h2>玩法与操作</h2><p>主线是面向 6～8 岁孩子的单人 3D 横版探险。Xbox 手柄、键盘和触屏使用同一套战斗规则。</p></header>
 <ol class="flow">
-<li><span class="step">第 1 步</span><b>选世界出发</b><span>选难度、家人和初始搭配。</span></li>
+<li><span class="step">第 1 步</span><b>选世界出发</b><span>选家人和初始搭配，难度固定为标准。</span></li>
 <li><span class="step">第 2 步</span><b>探索与开路</b><span>收宝物、解机关、通过守卫。</span></li>
 <li><span class="step">第 3 步</span><b>中途领奖</b><span>守卫区或森林救援后选本领。</span></li>
 <li><span class="step">第 4 步</span><b>打首领</b><span>看预告换层，打赢后到终点领奖。</span></li>
@@ -223,7 +223,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 </section>
 
 <section id="balance">
-<header class="section-head"><h2>战斗与难度</h2><p>难度在出发前选定并随本次冒险保留。轮回改变敌人强度，主题机关和掉坑规则继续按所选难度运行。</p></header>
+<header class="section-head"><h2>战斗与难度</h2><p>难度固定为标准：出发前不再选难度，轻松与挑战只留在旧档里（旧档按原难度继续）。轮回改变敌人强度，主题机关和掉坑规则照旧。</p></header>
 <div class="table-box" tabindex="0" role="region" aria-label="难度对照表"><table><thead><tr><th scope="col">参数</th><th scope="col">轻松（默认）</th><th scope="col">标准</th><th scope="col">挑战</th></tr></thead><tbody>
 <tr><th scope="row">受伤倍率</th><td>0.5</td><td>1</td><td>1</td></tr>
 <tr><th scope="row">首领预告</th><td>2.6 秒</td><td>2 秒</td><td>2 秒</td></tr>
@@ -233,7 +233,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 </tbody></table></div>
 <h3>一场首领战怎么打</h3>
 <p>首领先移动与预告，再出招，随后露出约 1 秒破绽。这时命中伤害翻倍。半血后开始轮换第二招。每个 1.5 秒承伤窗口最多扣最大血量的 12%，多武器高伤仍会受到这个上限限制。</p>
-<p class="fine">第一轮首领基础生命为 <code>1200 ＋ 68 × 世界序号（从 0 起）</code>。开战时按已绑定武器中最高的单招理论输出确定血量加成，最多 1.8 倍。战斗中换装不会重新计算。</p>
+<p class="fine">第一轮首领基础生命为 <code>1200 ＋ 68 × 世界序号（从 0 起）</code>。开战时按本局武器库里最高的单招理论输出确定血量加成，最多 1.8 倍；血瓶每多 1 条再加 2%，最多加 30%（默认 5 条不加厚）。战斗中换装或加减命数不会重新计算。</p>
 <div class="calculator" id="cycle-calculator">
 <h3>轮回数值查看器</h3>
 <div class="toolrow" id="cycle-controls" hidden>
@@ -261,7 +261,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <section id="progress">
 <header class="section-head"><h2>成长与存档</h2><p>本局成长跟着角色跨关、跨轮。画册解锁与成绩本属于长期记录。</p></header>
 <div class="split">
-<article class="panel"><h3>本局怎么成长</h3><ul><li>每捡 4 件地图宝物，血量上限与当前血量各 +20，攻击成长 +10%。血量上限最高 2,100，攻击成长最多叠加 100 次。</li><li>打赢首领到终点，获得同样一次成长、12 片彩笔碎片（补给口袋额外 +4）和一次选卡。</li><li>补给分别恢复当前血量、提升血量上限或加命。小怪补给每打倒 5 只普通小怪掉一份，一章最多 4 份，靠近才弹面板。</li><li>补给五选一为回血药包（+50）、血量长大（上限与当前血量 +20）、生命血瓶（+1 条命）、备用补给（下次非致命受伤后回血 +50）、彩笔本领（当场学会一个生存、辅助或加强的本领）。</li></ul></article>
+<article class="panel"><h3>本局怎么成长</h3><ul><li>每捡 4 件地图宝物，血量上限与当前血量各 +20，攻击成长 +10%。血量上限最高 2,100，攻击成长最多叠加 100 次。</li><li>打赢首领到终点，获得同样一次成长、12 片彩笔碎片（补给口袋额外 +4）和一次选卡。</li><li>补给分别恢复当前血量、提升血量上限或加命。小怪补给每打倒 5 只普通小怪掉一份，一章最多 4 份，靠近才弹面板。</li><li>补给五选一为回血药包（+50）、血量长大（上限与当前血量 +20）、生命血瓶（+1 条命，可以一直叠加、不设上限）、备用补给（下次非致命受伤后回血 +50）、彩笔本领（当场学会一个生存、辅助或加强的本领）。</li></ul></article>
 <article class="panel"><h3>奖励品质与碎片</h3><p><span class="chip">普通 +0</span> <span class="chip chip-mint">稀有 +1</span> <span class="chip chip-purple">史诗 +3</span> <span class="chip chip-gold">传奇 +5</span></p><ul><li>数字为选卡随附的彩笔碎片。首领选卡有传奇，旧局精英选卡有史诗保底。普通随机卡的史诗／稀有／普通抽取权重为 12%／33%／55%，挑战档为 32%／33%／35%。</li><li>可放弃本次选卡换 1 片碎片。学会彩笔回收时换 3 片。</li><li>旧局小店标价：回血 50 花 4 片，随机本领 8 片，重抽券 5 片，下一次奖励统一升档 10 片。</li><li>房间连击每 3 个连续击败奖励 1 片。两次击败之间须少于 3 秒。</li></ul></article>
 </div>
 <h3>同系本领组合</h3>
