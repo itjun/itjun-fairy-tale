@@ -6,19 +6,21 @@ import { pushInWind } from '../shared/trails/wind.js';
 import { createPlayer, platformY, stepPlayer } from '../src/game/physics.js';
 import { LAYER, isCrowding } from '../shared/room-terrain.js';
 
-// 风车草地的连通试点：一片区域内的层间回环 + 一条比主路快的捷径。
+// 风车草地的连通试点：一条单向回廊。
 // 用时全部用真实物理模型跑出来：跳一次量一次，风吹一次算一次。
 const WORLD = 'meadow-kite-post-terraces';
 const SEEDS = [1, 42];
+const CHARACTERS = ['dad', 'mom', 'sister', 'little'];
 
 // 从 from 所在的台跳（或被风吹）到 to。返回用时秒数与落点 x，走不通返回 null。
-function hop(from, to, tiles, room, state) {
+function hop(from, to, tiles, room, state, character) {
   const dt = 1 / 120, dx = to.x - from.x;
   const edge = Math.sign(dx) * Math.min(Math.abs(dx), from.width / 2 - 0.42);
   if (Math.abs(dx - edge) > to.width / 2 + (room.wind ? 27 : 12) || to.y - from.y > (room.wind ? 21 : 9.1)) return null;
   let best = null;
   for (const offset of [edge, 0]) for (const second of [46, 68, 23, -1]) {
     const p = createPlayer(from, offset);
+    if (character) p.character = character;
     p.y = platformY(from, p.x);
     let left = false, landed = false;
     for (let i = 0; i < (room.wind ? 700 : 300); i++) {
@@ -36,10 +38,10 @@ function hop(from, to, tiles, room, state) {
 }
 
 // 顺着给定的台子走一遍，返回总用时与跳数。
-function route(tiles, room, state, waypoints) {
+function route(tiles, room, state, waypoints, character) {
   let time = 0, hops = 0;
   for (let i = 0; i + 1 < waypoints.length; i++) {
-    const step = hop(waypoints[i], waypoints[i + 1], tiles, room, state);
+    const step = hop(waypoints[i], waypoints[i + 1], tiles, room, state, character);
     if (!step) return { time: Infinity, hops, at: i };
     time += step.time; hops++;
   }
@@ -109,24 +111,63 @@ function meadow(seed) {
   return { world, state, room, tiles, trail, at };
 }
 
-test('风车机房的回廊：从主路绕一圈回到主路，走得通而且比主路绕得远', () => {
+// 风车机房的回廊两端。
+function millGate(seed) {
+  const { state, room, tiles, trail } = meadow(seed);
+  const mill = room('风车机房'), list = tiles(mill), road = trail(mill);
+  const origin = road[0].x;
+  return {
+    state, mill, list, road, origin,
+    from: road.find(p => Math.abs(p.x - origin - 46) < 0.01),
+    to: road.find(p => Math.abs(p.x - origin - 88) < 0.01),
+    shelf: list.filter(p => p.isShelf).sort((a, b) => a.x - b.x),
+  };
+}
+
+test('风车机房的回廊：从主路下去、沿回廊绕一圈再爬回主路，比主路慢但慢得有限', () => {
   for (const seed of SEEDS) {
-    const { state, room, tiles, trail } = meadow(seed);
-    const mill = room('风车机房'), list = tiles(mill), road = trail(mill);
-    const origin = road[0].x;
-    const from = road.find(p => Math.abs(p.x - origin - 46) < 0.01);
-    const to = road.find(p => Math.abs(p.x - origin - 88) < 0.01);
-    const shelf = list.filter(p => p.isShelf).sort((a, b) => a.x - b.x);
-    assert.equal(shelf.length, 7, '风车机房要有七块回廊台');
+    const { state, mill, list, road, origin, from, to, shelf } = millGate(seed);
+    assert.equal(shelf.length, 5, '风车机房要有五块回廊台（两块底台 + 三级台阶）');
     const loop = route(list, mill, state, [from, ...shelf, to]);
     assert.ok(isFinite(loop.time), `风车机房回廊走不通（种子 ${seed}）`);
-    assert.ok(loop.hops >= 7, '回廊要走七跳以上');
-    const main = fastest(list, mill, state, from, to, p => !p.isShelf);
-    assert.ok(main, '主路要能走到');
-    assert.ok(loop.time > main.time, `回廊 ${loop.time.toFixed(2)} 秒要比主路 ${main.time.toFixed(2)} 秒更久`);
+    assert.ok(loop.hops >= 6, '回廊要走六跳以上');
+    const main = route(list, mill, state, [from, ...road.filter(p => p.x > from.x && p.x < to.x), to]);
+    assert.ok(isFinite(main.time), '主路要能走到');
+    const ratio = loop.time / main.time;
+    assert.ok(ratio >= 1.5 && ratio <= 2, `回廊要是主路的 1.5~2 倍（现在是 ${ratio.toFixed(2)} 倍，${loop.time.toFixed(2)} 秒 vs ${main.time.toFixed(2)} 秒）`);
     const quickest = fastest(list, mill, state, from, to);
-    assert.ok(quickest.time <= main.time + 1e-6, '主路始终是更快的那条');
+    assert.ok(quickest.time <= main.time + 1e-6, '主路始终是更快的那条，回廊是绕路不是捷径');
     assert.deepEqual(clearanceIssues(list), [], '回廊不能贴着别的台');
+  }
+});
+
+test('回廊只走通一个方向：从主路另一头下来往回走，爬不回主路', () => {
+  for (const seed of SEEDS) {
+    const { state, mill, list, road, from, to, shelf } = millGate(seed);
+    const back = route(list, mill, state, [to, ...shelf.slice().reverse(), from]);
+    assert.ok(!isFinite(back.time), `从主路另一头倒着走回廊应该走不通（种子 ${seed}）`);
+    // 回廊底比主路 floor[2] 低 8.6，四个角色最高的二段跳（妹妹 7.89）都够不回去。
+    for (const character of CHARACTERS) {
+      for (const tile of shelf.filter(p => p.y === shelf[0].y)) {
+        assert.equal(hop(tile, from, list, mill, state, character), null, `${character} 不该从回廊底跳回 floor[2]`);
+        for (const target of road) {
+          assert.equal(hop(tile, target, list, mill, state, character), null, `${character} 不该从回廊底跳回主路 ${target.id}`);
+        }
+      }
+    }
+  }
+});
+
+test('回廊上的回报给足：两枚彩虹、一颗爱心，外加一条命和一个回血包', () => {
+  for (const seed of SEEDS) {
+    const { world, room, tiles } = meadow(seed);
+    const mill = room('风车机房');
+    const loopTiles = tiles(mill).filter(p => p.isLoop);
+    assert.ok(loopTiles.length >= 5, '回廊的台子要标成回廊');
+    const kinds = world.treasures.filter(t => t.roomId === mill.id && loopTiles.some(p => p.id === t.platformId)).map(t => t.kind);
+    assert.deepEqual(kinds.sort(), ['heart', 'rainbow', 'rainbow'], '回廊上要摆两枚彩虹和一颗爱心');
+    const supplies = world.supplies.filter(s => loopTiles.some(p => p.id === s.platformId)).map(s => s.kind);
+    assert.deepEqual(supplies.sort(), ['life', 'medkit'], '回廊上要有一条命和一个回血包');
   }
 });
 

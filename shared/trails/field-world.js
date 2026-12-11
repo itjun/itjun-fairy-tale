@@ -89,10 +89,15 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
   function prop(icon,p,width,height,dx=0,dy=0) {
     room.props.push({icon,x:p.x+dx,y:p.y+dy,width,height});
   }
-  function prize(p) {
+  // 宝物：不指定种类就按主题随机挑一个；指定种类时只认本主题列表里有的（贴图才画得出来）。
+  function prize(p,kind) {
     const options=LEVEL_COLLECTIBLES[stage.themeId];
     world.treasures.push({id:world.treasures.length+1,roomId:id,platformId:p.id,
-      kind:options[Math.floor(builder.random()*options.length)],x:p.x,y:p.y+1.3});
+      kind:options.includes(kind)?kind:options[Math.floor(builder.random()*options.length)],x:p.x,y:p.y+1.3});
+  }
+  // 补给：命数点、回血包这类，站在旁边就捡起来。
+  function supply(kind,p,offsetX=0) {
+    world.supplies.push({id:`${kind}:${world.supplies.length}`,kind,platformId:p.id,roomId:id,x:p.x+offsetX,y:p.y+1.1});
   }
   function enemy(p,kind,wave=0) {
     const guard=placeEnemy(world,stage,p,kind,builder.random);
@@ -139,7 +144,7 @@ function roomBuilder(world, builder, stage, name, kind, theme) {
     world.zones.push({id,kind,name,isBoss:kind==='boss',roomIds:[id],startId:start.id,exitId:exit.id,
       platformIds:room.platformIds,minX:room.left,maxX:room.right,baseY:0});
   }
-  return {room,world,builder,stage,id,origin,random:builder.random,tile,path,mainTrail,station,gate,move,prop,prize,enemy,shopRoom,chestRoom,finish};
+  return {room,world,builder,stage,id,origin,random:builder.random,tile,path,mainTrail,station,gate,move,prop,prize,supply,enemy,shopRoom,chestRoom,finish};
 }
 
 // 战斗房的两种走法：同一片地形换高低和转弯，孩子不会连着遇到一样的房间。
