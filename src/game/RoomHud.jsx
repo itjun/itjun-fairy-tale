@@ -87,7 +87,7 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
       <span className={firingClass(weapon)}><WeaponSlot id={weapon} isGamepad={isGamepad} /></span>
       <span className={skillReady ? 'is-ready' : ''}><SkillSlot option={skillOption} magic={magic} isGamepad={isGamepad} /></span>
       {cycle.length > 1 && <span><SwitchSlot id={nextWeapon} isGamepad={isGamepad} /></span>}
-      <button className="room-hud-skill-open" title="点一下换 K 放的技能" onClick={onOpenSkills}><Sparkle weight="fill" />选技能</button>
+      <button className="room-hud-skill-open" title="按 R 或点一下换 K 放的技能" onClick={onOpenSkills}><Sparkle weight="fill" /><kbd>R</kbd>选技能</button>
     </aside>
     {isPlaying && <div className="touch-controls room-touch" aria-label="触屏操作">
       <div><button aria-label={flightSeconds ? '向左飞' : '向左走'} {...touchProps('left')}><ArrowLeft size={30} /></button><button aria-label={flightSeconds ? '向右飞' : '向右走'} {...touchProps('right')}><ArrowRight size={30} /></button>{(flightSeconds > 0 || rooms.isClimbing || rooms.isDroppingFromGrip) && <button aria-label={flightSeconds ? '向上飞' : rooms.isClimbing ? '往上爬' : '抓住岩壁'} {...touchProps('up')}><ArrowUp size={27} /></button>}<button aria-label={flightSeconds ? '向下飞' : rooms.isOnLightBridge ? '沿光桥下滑' : rooms.isClimbing || rooms.canDescend ? '往下爬' : '向下跳台'} {...touchProps('drop')}><ArrowDown size={27} /></button></div>

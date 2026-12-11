@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseReward, newJourney } from '../src/game/adventure.js';
 import { skillOptions, selectedSkillId, selectSkill } from '../src/game/skill-selection.js';
+import { currentWeapon } from '../src/game/attack-bindings.js';
 import { SPELLS } from '../shared/combat-catalog.js';
 import { headless, run } from './helpers/headless-engine.mjs';
 
@@ -56,7 +57,21 @@ test('选中被动本领时按 K 会说明它一直生效', () => {
   assert.ok(messages.some(message => message.includes('被动')), '告诉孩子它一直生效');
 });
 
-test('按住 K 不会打开面板（6 岁的孩子按不住长按），按钮入口才打开', () => {
+test('纯键盘按 R 一键打开选技能面板，暂停时不重复打开', () => {
+  const game = headless('room');
+  let opened = 0;
+  game.callbacks.onSkillPicker = () => { opened++; };
+  const before = currentWeapon(game.adventure);
+  game.keyDown({ code: 'KeyR', preventDefault() {} });
+  assert.equal(opened, 1, '按一下 R 就打开面板');
+  assert.equal(game.isPaused, true, '打开时暂停，选完再回');
+  game.keyDown({ code: 'KeyR', preventDefault() {} });
+  assert.equal(opened, 1, '暂停时不重复打开');
+  assert.equal(currentWeapon(game.adventure), before, 'R 不换武器');
+  assert.equal(game.survival.hp, 100, 'R 不造成伤害');
+});
+
+test('按住 K 不会打开面板（6 岁的孩子按不住长按），R 与按钮入口才打开', () => {
   const game = headless('room');
   let opened = 0;
   game.callbacks.onSkillPicker = () => { opened++; };
