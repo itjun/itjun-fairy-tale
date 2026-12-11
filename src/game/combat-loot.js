@@ -47,7 +47,8 @@ export function canChooseLife(id, adventure, survival) {
   if (survival.phase !== 'alive') return false;
   if (id === 'heal') return survival.hp < survival.maxHp;
   if (id === 'heart') return survival.maxHp < 2100;
-  if (id === 'life') return survival.lives < 6;
+  // 血瓶可以一直叠加，不设上限；999 只是存档格式的上限。
+  if (id === 'life') return survival.lives < 999;
   if (id === 'reserve') return !adventure.resources?.reserveHearts;
   return id === 'skill' && skillPool(adventure).length > 0;
 }

@@ -76,7 +76,7 @@ test('轻松档运输途中掉坑，回到出发岸就能带着配料重试', ()
   game.elapsed += 3;
   syncField(game.world, game.roomState, game.elapsed);
   fall();
-  assert.equal(game.survival.lives, 3);
+  assert.equal(game.survival.lives, 5);
   assert.equal(game.survival.hp, game.survival.maxHp);
   assert.deepEqual(game.roomState.field, picked);
   assert.equal(cart.x, room.moving[0].x);

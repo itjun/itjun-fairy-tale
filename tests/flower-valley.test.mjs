@@ -142,7 +142,7 @@ test('掉坑与扣命后在已长出的荷叶恢复，回到游戏仍能站稳',
   assert.equal(safe.id, lily.id);
   assert.ok(safe.isEnabled);
   assert.deepEqual(restored.roomState.water, water);
-  assert.equal(restored.survival.lives, 2);
+  assert.equal(restored.survival.lives, 4);
 });
 
 test('新冒险入口与旧河谷续关、成绩使用各自的地图', () => {

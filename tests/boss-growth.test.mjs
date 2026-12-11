@@ -54,7 +54,7 @@ test('各武器独立发射，按各自伤害扣真实血量',()=>{
 test('收集四份材料增长血量上限和全部武器攻击，命数不变',()=>{
   const a=newAdventure(1),s=newSurvival();s.hp=70;
   for(let i=0;i<3;i++)assert.equal(collectGrowth(a,s),false);
-  assert.equal(collectGrowth(a,s),true);assert.equal(s.maxHp,120);assert.equal(s.hp,90);assert.equal(s.lives,3);assert.equal(a.growth.power,1);
+  assert.equal(collectGrowth(a,s),true);assert.equal(s.maxHp,120);assert.equal(s.hp,90);assert.equal(s.lives,5);assert.equal(a.growth.power,1);
   heal(s,90);assert.equal(s.hp,120);takeDamage(s,false,20);assert.equal(s.hp,100);
   assert.equal(weaponDamage('blade',a.growth.power),33);assert.equal(weaponDamage('seed',a.growth.power),79);
 });
@@ -119,7 +119,7 @@ test('轻松难度只带一把没强化的弯刀，主动跳跃躲招能在 20 �
       return boss.isDefeated||g.survival.phase!=='alive';
     });
     const result={stage:act.id,boss:boss.name,seconds:Number((g.elapsed-start).toFixed(2)),lives:g.survival.lives,hp:boss.hp};results.push(result);
-    assert.ok(boss.isDefeated,JSON.stringify(result));assert.ok(result.seconds<=20,JSON.stringify(result));assert.equal(g.survival.lives,3,JSON.stringify(result));
+    assert.ok(boss.isDefeated,JSON.stringify(result));assert.ok(result.seconds<=20,JSON.stringify(result));assert.equal(g.survival.lives,5,JSON.stringify(result));
     assert.ok(g.defeatedIds.includes(boss.id));assert.equal(g.adventure.growth.power,0);assert.deepEqual(g.adventure.loadouts[0].weapons,['moonblade']);
     assert.ok(g.damageNumbers.filter(item=>item.enemyId===boss.id).length<=3,'伤害数字不挤在同一处');
   }

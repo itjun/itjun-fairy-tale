@@ -5,7 +5,7 @@ import { trapFocus } from './AdventurePanels.jsx';
 
 // 小怪留下的补给：生存、辅助、加强各一类，点一下就领走。
 const CATEGORY_TEXT = { survival: '生存', utility: '辅助', attack: '加强', resource: '资源' };
-const UNAVAILABLE = { heal: '生命已满', heart: '已到上限', life: '血瓶够了', reserve: '已存一份', skill: '没有可学的本领' };
+const UNAVAILABLE = { heal: '生命已满', heart: '已到上限', life: '血瓶已达上限', reserve: '已存一份', skill: '没有可学的本领' };
 export function LifeLootPanel({ enemyId, survival, adventure, skill, onChoose, onLeave, onExit }) {
   const root = useRef(null), isConfirmed = useRef(false);
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);

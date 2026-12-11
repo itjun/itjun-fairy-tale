@@ -50,16 +50,16 @@ test('首领奖励保底一张传奇，领过的品质不会变低',()=>{
   for(const c of choices){const clone=structuredClone(a);grant(clone,c.type,c.id,c.rarity,structuredClone(s));assert.ok(isValidAdventure(clone,1));}
  }
  const a=newAdventure(3);grant(a,'weapon','blade');grant(a,'weapon','blade','rare');assert.equal(a.qualities['weapon:blade'],'legendary');assert.equal(a.weaponRanks.blade,2);
- const s=newSurvival();s.hp=40;grant(a,'supply','life','legendary',s);assert.equal(s.lives,4);assert.equal(s.hp,40);assert.equal(a.revivalWaves,1);
+ const s=newSurvival();s.hp=40;grant(a,'supply','life','legendary',s);assert.equal(s.lives,6);assert.equal(s.hp,40);assert.equal(a.revivalWaves,1);
 });
 test('单血条旧档按比例迁移，真实命数旧档保留命数，归零状态不自动复活',()=>{
  const old={version:3,character:'sister',lives:6,maxLives:12,phase:'alive',shieldRemaining:0,attacks:0,revision:4};
- const s=migrateSurvival(old);assert.equal(s.lives,3);assert.equal(s.maxHp,160);assert.equal(s.hp,80);assert.deepEqual(migrateSurvival(s),s);
+ const s=migrateSurvival(old);assert.equal(s.lives,5);assert.equal(s.maxHp,160);assert.equal(s.hp,80);assert.deepEqual(migrateSurvival(s),s);
  const early=migrateSurvival({...old,version:1,lives:7,hp:2,maxLives:undefined});assert.equal(early.lives,7);assert.equal(early.hp,67);
  const lifeOnly=migrateSurvival({...old,version:2,lives:4,maxLives:undefined});assert.equal(lifeOnly.lives,4);assert.equal(lifeOnly.hp,100);
  const ended=migrateSurvival({...old,lives:0,phase:'over'});assert.equal(ended.lives,0);assert.equal(ended.hp,0);assert.equal(reviveSurvival(ended),false);
- addLife(s);assert.equal(s.hp,80);heal(s,25);assert.equal(s.lives,4);assert.equal(s.hp,105);
- takeDamage(s,false,10000);assert.equal(s.lives,3);assert.equal(s.phase,'fallen');assert.equal(s.hp,0);reviveSurvival(s);assert.equal(s.hp,160);assert.equal(s.lives,3);
+ addLife(s);assert.equal(s.hp,80);heal(s,25);assert.equal(s.lives,6);assert.equal(s.hp,105);
+ takeDamage(s,false,10000);assert.equal(s.lives,5);assert.equal(s.phase,'fallen');assert.equal(s.hp,0);reviveSurvival(s);assert.equal(s.hp,160);assert.equal(s.lives,5);
 });
 test('旧待选卡不被替换，补传奇后保存再次迁移不变',()=>{
  const a=newAdventure(1),j=newJourney();j.pending={id:'finish:old',title:'通关',family:'flight',player:0,choices:[{type:'weapon',id:'blade'},{type:'weapon',id:'bubble'},{type:'upgrade',id:'rapid'}]};
@@ -77,7 +77,7 @@ test('四大招靠武器命中充能，只释放指定的大招',()=>{
 test('甘霖只回血一次且不加命、不清首领弹；持续技能跨存档接续，不重复触发',()=>{
  const a=newAdventure(1),s=newSurvival(),p=player();grant(a,'spell','rain');s.hp=40;a.magic.charges.rain=26;a.magic.ready=['rain'];
  const shots=[{isActive:true,x:1},{isActive:true,x:1,bossId:3}];stepMagic(a,s,p,[target()],shots,.01,0,bounds,{castId:'rain'});
- assert.equal(s.hp,50);assert.equal(s.lives,3);assert.equal(shots[0].isActive,false);assert.equal(shots[1].isActive,true);
+ assert.equal(s.hp,50);assert.equal(s.lives,5);assert.equal(shots[0].isActive,false);assert.equal(shots[1].isActive,true);
  const copy=JSON.parse(JSON.stringify(a));for(let i=1;i<=41;i++)stepMagic(copy,s,p,[target()],[],.1,i*.1,bounds);
  assert.equal(s.hp,50);assert.equal(copy.magic.shield,1);assert.equal(copy.magic.charges.rain,0);assert.ok(isValidMagic(copy.magic));
  assert.deepEqual(consumeMagicShield(copy,p,[],5),[]);assert.equal(consumeMagicShield(copy,p,[],5),null);
@@ -150,7 +150,7 @@ test('飞行存档保留同轮共享命中特效，血条耗尽等着选的状�
  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
  takeDamage(fixture.state.survival,false,9999);fixture.state.projectiles=saveProjectiles(waves,[]);
  writeAdventure(fixture.run,fixture.state,storage);const loaded=readAdventure(storage);
- assert.ok(loaded);assert.equal(loaded.state.survival.lives,2);assert.equal(loaded.state.survival.hp,0);assert.equal(loaded.state.survival.phase,'fallen');
+ assert.ok(loaded);assert.equal(loaded.state.survival.lives,4);assert.equal(loaded.state.survival.hp,0);assert.equal(loaded.state.survival.phase,'fallen');
  assert.equal(loaded.state.projectiles.waves.length,waves.length);
 });
 test('星雨和光刃命中后都消失；传奇雷链为回响保留第二击',()=>{

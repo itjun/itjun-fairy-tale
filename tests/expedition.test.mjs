@@ -24,7 +24,7 @@ test('击杀和精英不弹奖励，通关可选补命，领取与回收不能�
   assert.equal(a.resources.kills,15);
   assert.deepEqual(j.queued,[]);assert.equal(j.pending,null);
   s.hp=50; j.pending={id:'finish:forest:42',family:'nature',title:'选一份',player:0,choices:[{type:'supply',id:'heal',rarity:'common'}],rewardVersion:1};
-  assert.ok(chooseReward(a,j,[0],s)); assert.equal(s.hp,100);assert.equal(s.lives,3);
+  assert.ok(chooseReward(a,j,[0],s)); assert.equal(s.hp,100);assert.equal(s.lives,5);
   assert.equal(chooseReward(a,j,[0],s),false); assert.ok(j.claimed.includes('finish:forest:42'));
   j.pending={id:'finish:forest:43',family:'nature',title:'选一份',player:0,choices:[{type:'supply',id:'fragments',rarity:'common'}],rewardVersion:1};
   const balance=a.resources.balance;
@@ -37,7 +37,7 @@ test('花瓣与点心回血不加命，死亡不恢复，天赋与护甲按顺�
  assert.equal(damageWithBuild(a,s,powers,'snow:1',0),'armor');assert.equal(s.hp,100);
  assert.equal(damageWithBuild(a,s,powers,'snow:1',0),'hurt');assert.equal(s.hp,100);assert.equal(a.resources.snack,0);
  damageWithBuild(a,s,powers,'snow:1',0);assert.equal(s.hp,100);assert.equal(a.resources.petals,0);
- damageWithBuild(a,s,powers,'snow:1',0);assert.equal(s.hp,90);assert.equal(s.lives,3);
+ damageWithBuild(a,s,powers,'snow:1',0);assert.equal(s.hp,90);assert.equal(s.lives,5);
  s.hp=10;assert.equal(damageWithBuild(a,s,powers,'snow:1',0),'courage');assert.equal(s.hp,10);
  s.lives=1;assert.equal(damageWithBuild(a,s,powers,'snow:1',0,true),'death');assert.equal(s.lives,0);assert.equal(s.hp,0);
  a.resources.petals=12;assert.equal(useRecovery(a,s,powers),false);assert.equal(s.lives,0);

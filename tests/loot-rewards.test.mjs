@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createRoomWorld } from '../shared/room-world.js';
 import { WORLD_ACTS } from '../shared/levels.js';
 import { starterAdventure, recommendedStarter } from '../src/game/starter-build.js';
-import { newCombatLoot, rollCombatLoot, lootPosition, chooseLifeLoot, LIFE_CHOICES, LOOT_EVERY, LOOT_MAX } from '../src/game/combat-loot.js';
-import { newSurvival } from '../src/game/characters.js';
+import { newCombatLoot, rollCombatLoot, lootPosition, chooseLifeLoot, canChooseLife, LIFE_CHOICES, LOOT_EVERY, LOOT_MAX } from '../src/game/combat-loot.js';
+import { newSurvival, INITIAL_LIVES } from '../src/game/characters.js';
 import { doorChoices } from '../src/game/room-rewards.js';
 import { RARITY_FRAGMENTS } from '../shared/combat-catalog.js';
 
@@ -33,7 +33,7 @@ test('每五只小怪掉一份补给，一章最多四份，生存辅助加强�
   const second = loot.drops[1].enemyId;
   loot.pendingId = second;
   assert.equal(chooseLifeLoot(loot, adventure, survival, second, 'life'), true);
-  assert.equal(survival.lives, 4, '血瓶加一条命');
+  assert.equal(survival.lives, 6, '血瓶加一条命：默认 5 条再加 1 条');
   const third = loot.drops[2].enemyId;
   loot.pendingId = third;
   assert.equal(chooseLifeLoot(loot, adventure, survival, third, 'skill'), true);
@@ -44,6 +44,19 @@ test('每五只小怪掉一份补给，一章最多四份，生存辅助加强�
   assert.equal(survival.maxHp, 120, '血量上限 +20');
   const point = lootPosition(dropped().world, loot.drops[0]);
   assert.ok(Number.isFinite(point.x));
+});
+
+test('血瓶默认 5 条，奖励里可以一直叠加、不设上限', () => {
+  assert.equal(INITIAL_LIVES, 5, '默认 5 条命');
+  const survival = newSurvival();
+  assert.equal(survival.lives, 5);
+  const { loot, adventure } = dropped();
+  const enemyId = loot.drops[0].enemyId;
+  loot.pendingId = enemyId;
+  survival.lives = 40;
+  assert.equal(canChooseLife('life', adventure, survival), true, '血瓶没有上限');
+  assert.equal(chooseLifeLoot(loot, adventure, survival, enemyId, 'life'), true);
+  assert.equal(survival.lives, 41, '继续往上叠');
 });
 
 test('首领奖励给成长材料与生存补给，碎片按偏高值', () => {

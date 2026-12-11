@@ -356,7 +356,7 @@ try {
   assert.equal(await evaluate('document.querySelector(".platform-game").dataset.gameStatus'), 'ended');
   await evaluate('choose(".death-menu .text-button")');
   await until(status('playing'), '零命后用手柄重来');
-  assert.equal(await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(saveKey)})).state.survival.lives`), 3, '重来恢复三条命');
+  assert.equal(await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(saveKey)})).state.survival.lives`), 5, '重来恢复五条命');
   await loadFixture(roomFixture('loot-pending'));
   await until(() => evaluate('document.querySelector(".platform-game")?.dataset.gameStatus === "life-loot"'), '补给待选择');
   // 补给是点一下就领走，没有第二步确认；按住的键不算数。
