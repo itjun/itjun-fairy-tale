@@ -20,6 +20,14 @@ function mill(p) {
   wind(p,72,-2,13,11,1.1,8,'turn');
   const crown=p.path([[75,9.4,10],[91,11],[104,12],[119,10]]);
   p.station('flag',crown[2],tail,'在风车顶系飘带',{after:['turn'],goal:true,keep:true});
+  // 回环：从 floor[2] 踩两级下到回廊，绕过 floor[4] 再爬回主路。回廊在主路下面，不挡任何一跳。
+  p.tile(53,-7.4,4,{isShelf:true});
+  p.tile(61,-9.8,4,{isShelf:true});
+  p.tile(69,-9.8,8,{isShelf:true});
+  p.tile(77,-9.8,8,{isShelf:true});
+  p.tile(85,-9.8,8,{isShelf:true});
+  p.tile(92,-7.4,4,{isShelf:true});
+  p.tile(98,-6.4,4,{isShelf:true});
   kiteStand(p,crown[2]);p.prize(loft[3]);p.prize(crown[1]);p.enemy(floor[4],'squirrel');p.finish(floor[0],floor[6]);
 }
 function span(p) {
@@ -49,6 +57,9 @@ function letters(p) {
   p.station('stamp',branch[3],tail,'让风车盖个印',{reaction:'stamp',after:['mail']});
   const perch=p.path([[110,9],[125,10],[139,9]]);
   wind(p,103,0,16,9,2.4,8,'stamp');p.station('post',perch[1],'meadow-letter','送到山脊信箱',{after:['stamp'],goal:true,keep:true});
+  // 捷径：山上新开的"信风道"和高路。集齐邮袋后从风道横滑到高路，比回主路再乘一次风快。
+  wind(p,72,8,16,5,6,0,'stamp');
+  p.tile(82,8,10,{isHighway:true});p.tile(96,8,8,{isHighway:true});
   kiteStand(p,branch[3]);p.prize(lower[4]);p.prize(perch[0]);p.finish(lower[0],lower.at(-1));
 }
 function skyFair(p) {
