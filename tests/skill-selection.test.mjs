@@ -104,6 +104,14 @@ test('按住 K 不会打开面板（6 岁的孩子按不住长按），只有按
   assert.equal(game.isPaused, true, '打开时暂停，选完再回');
 });
 
+test('引擎把 onSkillPicker 记进回调表，选技能面板才叫得出来', () => {
+  const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const table = source.split('this.callbacks = {')[1]?.split('}')[0] || '';
+  assert.ok(table.includes('onSkillPicker'), '引擎回调表里必须有 onSkillPicker');
+  const platform = readFileSync(new URL('../src/game/PlatformGame.jsx', import.meta.url), 'utf8');
+  assert.ok(platform.includes('onSkillPicker:'), '界面把打开面板的回调交给引擎');
+});
+
 test('选技能面板里保留「看看本领」的入口，本领一览没有丢', () => {
   const picker = readFileSync(new URL('../src/game/SkillPicker.jsx', import.meta.url), 'utf8');
   assert.ok(picker.includes('看看本领'), '面板里能进本领一览');

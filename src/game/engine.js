@@ -73,9 +73,10 @@ function continuousTerrainGeometry(tileCount) {
 }
 
 export class GardenEngine {
-  constructor(host, { seed, count, level = LEVELS[0], onComplete, onUpdate, onPause, onReady, onError, onSound, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting, character = 'sister', survival, adventure, difficulty, locked }) {
+  constructor(host, { seed, count, level = LEVELS[0], onComplete, onUpdate, onPause, onReady, onError, onSound, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting, onSkillPicker, character = 'sister', survival, adventure, difficulty, locked }) {
     this.host = host;
-    this.callbacks = { onUpdate, onPause, onReady, onError, onSound, onComplete, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting };
+    // onSkillPicker 也要记进来：漏了它，「选技能」按钮和手柄 View 键只会暂停，面板不弹。
+    this.callbacks = { onUpdate, onPause, onReady, onError, onSound, onComplete, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting, onSkillPicker };
     this.survival = migrateSurvival(survival || newSurvival(character));
     this.stage = level; this.level = themeFor(level);
     this.adventure = migrateAdventure(structuredClone(adventure || newAdventure(seed, 1)));
