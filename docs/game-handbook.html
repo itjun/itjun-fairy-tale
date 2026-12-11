@@ -56,7 +56,10 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <tr><th scope="row">移动</th><td><kbd>A</kbd> <kbd>D</kbd> 或方向键左右</td><td>左摇杆或十字键</td></tr>
 <tr><th scope="row">跳跃／二段跳</th><td><kbd>空格</kbd>，也可用 <kbd>W</kbd> 或 <kbd>↑</kbd></td><td><kbd>A</kbd>，空中再按一次</td></tr>
 <tr><th scope="row">穿过单向台／松开抓点</th><td><kbd>S</kbd> 或 <kbd>↓</kbd> ＋ <kbd>空格</kbd></td><td>下 ＋ <kbd>A</kbd></td></tr>
-<tr><th scope="row">三种自选攻击</th><td><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></td><td><kbd>X</kbd>（或 <kbd>RT</kbd>） <kbd>Y</kbd> <kbd>B</kbd></td></tr>
+<tr><th scope="row">攻击（当前手上那把）</th><td><kbd>J</kbd></td><td><kbd>X</kbd>（或 <kbd>RT</kbd>）</td></tr>
+<tr><th scope="row">大招（蓄满即可放）</th><td><kbd>K</kbd></td><td><kbd>Y</kbd></td></tr>
+<tr><th scope="row">互动（进门、买东西、贴画片）</th><td><kbd>L</kbd></td><td><kbd>B</kbd></td></tr>
+<tr><th scope="row">换下一把武器（循环）</th><td><kbd>Q</kbd>，<kbd>LB</kbd> 往回换</td><td><kbd>RB</kbd>，<kbd>LB</kbd> 往回换</td></tr>
 <tr><th scope="row">买东西或进出洞</th><td>靠近并按 <kbd>W</kbd> 或 <kbd>↑</kbd></td><td>靠近并推上</td></tr>
 <tr><th scope="row">进发光的门</th><td colspan="2">站到发光门所在的位置，自动进入下一段。</td></tr>
 <tr><th scope="row">暂停／菜单返回</th><td><kbd>Esc</kbd> 或 <kbd>P</kbd> 暂停</td><td><kbd>Menu</kbd> 暂停，菜单内 <kbd>B</kbd> 返回一层</td></tr>
@@ -143,7 +146,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 </section>
 
 <section id="arsenal">
-<header class="section-head"><h2>武器与大招</h2><p>已获得的武器和大招可在暂停页「武器搭配」分配到 X、Y、B。每个键控制绑定的那一件。</p></header>
+<header class="section-head"><h2>武器与大招</h2><p>只留一个武器键：<kbd>J</kbd> 打当前手上那把，按 <kbd>Q</kbd> 在本局武器库里按获得顺序循环换武器，游玩中随时可换，不用进菜单。大招蓄满后按 <kbd>K</kbd> 就放，不用挑键。</p></header>
 <div class="rule"><p>远程弹道可穿过平台，命中敌人、盾或离开有效范围后结束。不同武器可以同时用。弯刀还在飞时，按另一个键就能发光刃。按住几把武器，每把各自等本轮弹道或挥斩结束、冷却走完后再发。只有近战光刀能主动砍碎敌方攻击，每刀最多一发。</p></div>
 <h3>武器参数表</h3>
 <div class="toolrow" id="weapon-controls" hidden>
@@ -186,7 +189,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <tr><th scope="row">守护花环</th><td>生存</td><td class="number">1</td><td>清空一片区域，获得一次护罩</td></tr>
 <tr><th scope="row">彩笔回收</th><td>资源</td><td class="number">1</td><td>放弃本次奖励，可换 3 片彩笔碎片</td></tr>
 <tr><th scope="row">重复变宝</th><td>资源</td><td class="number">1</td><td>重复本领可回收为 5 片碎片</td></tr>
-<tr><th scope="row">补给口袋</th><td>资源</td><td class="number">1</td><td>通关时额外得到 2 片碎片</td></tr>
+<tr><th scope="row">补给口袋</th><td>资源</td><td class="number">1</td><td>通关时额外得到 4 片碎片</td></tr>
 <tr><th scope="row">节约巧手</th><td>资源</td><td class="number">1</td><td>休息点回血 25，只花 3 片碎片</td></tr>
 <tr><th scope="row">备用点心</th><td>资源</td><td class="number">1</td><td>满血时存一份点心，非致命受伤后回血 25</td></tr>
 <tr><th scope="row">探路奖励</th><td>资源</td><td class="number">1</td><td>通关时，每条探索过的分路多得 1 片碎片，最多 3 片</td></tr>
@@ -258,7 +261,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <section id="progress">
 <header class="section-head"><h2>成长与存档</h2><p>本局成长跟着角色跨关、跨轮。画册解锁与成绩本属于长期记录。</p></header>
 <div class="split">
-<article class="panel"><h3>本局怎么成长</h3><ul><li>每捡 4 件地图宝物，血量上限与当前血量各 +20，攻击成长 +10%。血量上限最高 2,100，攻击成长最多叠加 100 次。</li><li>打赢首领到终点，获得同样一次成长、6 片彩笔碎片（补给口袋额外 +2）和一次选卡。</li><li>补给分别恢复当前血量、提升血量上限或加命。小怪补给一世界最多一份，从合格击败第 12 只起抽取，到第 18 只保底。</li><li>补给三选一为回血 +25、上限及当前血量 +20、备用补给（下次非致命受伤后回血 +25）。生命血瓶另加 1 条命。</li></ul></article>
+<article class="panel"><h3>本局怎么成长</h3><ul><li>每捡 4 件地图宝物，血量上限与当前血量各 +20，攻击成长 +10%。血量上限最高 2,100，攻击成长最多叠加 100 次。</li><li>打赢首领到终点，获得同样一次成长、12 片彩笔碎片（补给口袋额外 +4）和一次选卡。</li><li>补给分别恢复当前血量、提升血量上限或加命。小怪补给每打倒 5 只普通小怪掉一份，一章最多 4 份，靠近才弹面板。</li><li>补给五选一为回血药包（+50）、血量长大（上限与当前血量 +20）、生命血瓶（+1 条命）、备用补给（下次非致命受伤后回血 +50）、彩笔本领（当场学会一个生存、辅助或加强的本领）。</li></ul></article>
 <article class="panel"><h3>奖励品质与碎片</h3><p><span class="chip">普通 +0</span> <span class="chip chip-mint">稀有 +1</span> <span class="chip chip-purple">史诗 +3</span> <span class="chip chip-gold">传奇 +5</span></p><ul><li>数字为选卡随附的彩笔碎片。首领选卡有传奇，旧局精英选卡有史诗保底。普通随机卡的史诗／稀有／普通抽取权重为 12%／33%／55%，挑战档为 32%／33%／35%。</li><li>可放弃本次选卡换 1 片碎片。学会彩笔回收时换 3 片。</li><li>旧局小店标价：回血 50 花 4 片，随机本领 8 片，重抽券 5 片，下一次奖励统一升档 10 片。</li><li>房间连击每 3 个连续击败奖励 1 片。两次击败之间须少于 3 秒。</li></ul></article>
 </div>
 <h3>同系本领组合</h3>
