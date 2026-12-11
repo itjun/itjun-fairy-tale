@@ -204,3 +204,11 @@
 - **依据**：用户 2026-12-11 说「手柄接入」。此前手柄换技能只有 Menu → 暂停页 → 找「选技能」→ 选卡片，四步，战斗中几乎等于没有入口；键盘有 HUD 上的大按钮，手柄却没有。`View` 原本只做「本领一览」这种只看不改的查阅，把常用动作换上去、查阅挪到暂停页更划算。选技能面板本来就列出学会的大招、本领和攻法，孩子看得懂；面板里再留一个「看看本领」，只看不改的老功能也没丢。
 - **放弃**：再给手柄加一个专用键（手柄键位本来就多，孩子记不住）；长按 `View`（6 岁按不住，和键盘撤掉长按 `K` 一个道理）；把「本领一览」彻底删掉（暂停页里还要看）；用摇杆或十字键打开（会和移动、导航打架）。
 - **影响**：`src/game/pad-shortcuts.js`（新增手柄按键去处表）、`src/game/PlatformGame.jsx`（`View` 打开选技能面板；面板与「本领一览」互相跳转）、`src/game/SkillPicker.jsx`（底部加「看看本领」）、`src/game/RoomHud.jsx`（手柄模式下「选技能」按钮标出 `View` 键帽）、`src/input/GamepadSupport.jsx`（键位表改写）、`src/input/gamepad.js`（注释）、`tests/gamepad.test.mjs`（新增用例）、`tests/skill-selection.test.mjs`（面板保留一览入口）、`scripts/gamepad-desktop-smoke.mjs`（`View` 打开选技能面板的桌面冒烟）、README、键位说明、游戏手册与 AGENTS.md 同步。
+
+## D-024 · 修掉「选技能面板叫不出来」的既有缺陷
+
+- **时间**：2026-12-11
+- **决定**：引擎构造函数漏了 `onSkillPicker`，`openSkillPicker()` 只把游戏暂停、回调却是空的，面板永远不弹。已补进 `this.callbacks`。补上之后，HUD 的「选技能」按钮、触屏的「选技能」按钮和手柄 `View` 键才真的能打开面板（点按钮时游戏是暂停的，面板出来才选）。
+- **依据**：接入手柄 `View` 键时，桌面手柄冒烟在「View 打开选技能面板」这一步一直超时。顺藤摸下去发现面板从来没有真正打开过——此前只有单元测试直接给引擎塞了回调，真实界面这条链路没被跑到，所以一直没暴露。
+- **放弃**：只让手柄走另一条路（面板本身是坏的，绕路也没用）；不动引擎、在界面侧另开一个状态（同一个面板要两套开关，后面更难维护）。
+- **影响**：`src/game/engine.js`（回调表补 `onSkillPicker`）、`tests/skill-selection.test.mjs`（新增守卫：回调表里必须有 `onSkillPicker`）、`scripts/gamepad-desktop-smoke.mjs`（桌面冒烟真正点到这条链路）。
