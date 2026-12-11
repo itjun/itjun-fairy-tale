@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { readXboxPad, GamepadGate, nearestControl } from '../src/input/gamepad-state.js';
 import { GardenEngine } from '../src/game/engine.js';
+import { PAD_PLAY_SHORTCUTS, padPlayIntent } from '../src/game/pad-shortcuts.js';
 
 function pad(pressed = [], axes = [0, 0, 0, 0], mapping = 'standard') {
   return { connected: true, mapping, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: pressed.includes(i) ? 1 : 0 })) };
@@ -65,6 +67,20 @@ test('手柄跳跃只在按下边沿触发，下跳组合、暂停清理与键�
   engine.isPaused = true;
   engine.setGamepadInput(readXboxPad(pad([0, 2])));
   assert.equal(engine.gamepad.size, 0);
+});
+
+test('手柄 View 键是打开选技能面板的单键入口，键位表和接线一致', () => {
+  const view = readXboxPad(pad([8]));
+  assert.ok(view.actions.has('interact'), 'View 键读成 interact');
+  assert.equal(padPlayIntent('interact'), 'skills', '游玩中 View 键打开选技能面板');
+  assert.equal(PAD_PLAY_SHORTCUTS.interact.pad, 'View');
+  assert.equal(PAD_PLAY_SHORTCUTS.spell.pad, 'Y', 'Y 键放技能不变');
+  assert.equal(PAD_PLAY_SHORTCUTS.next.pad, 'RB', 'RB 换武器不变');
+  assert.equal(PAD_PLAY_SHORTCUTS.back.pad, 'B', 'B 键互动不变');
+  const platform = readFileSync(new URL('../src/game/PlatformGame.jsx', import.meta.url), 'utf8');
+  assert.ok(platform.includes("playPadIntent('interact')"), '界面按这张表接线');
+  const support = readFileSync(new URL('../src/input/GamepadSupport.jsx', import.meta.url), 'utf8');
+  assert.ok(support.includes('打开选技能面板'), '手柄键位表写明 View 的新用处');
 });
 
 test('轻推摇杆只影响移速，角色朝向仍是左右单位方向', async () => {

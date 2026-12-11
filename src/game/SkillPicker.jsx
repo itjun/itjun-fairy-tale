@@ -5,7 +5,7 @@ import { trapFocus } from './AdventurePanels.jsx';
 // 2026-12-11 用户确认：打开时暂停，选完即回游戏；选中的技能一直有效。
 const CATEGORY_TEXT = { spell: '大招', upgrade: '本领' };
 
-export function SkillPicker({ options = [], selected, onSelect, onClose, onExit }) {
+export function SkillPicker({ options = [], selected, onSelect, onClose, onOverview, onExit }) {
   const root = useRef(null), isConfirmed = useRef(false);
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);
   function choose(id) {
@@ -36,6 +36,6 @@ export function SkillPicker({ options = [], selected, onSelect, onClose, onExit 
       </button>)}
       {!options.length && <p className="option-note">还没有学会技能，先去领奖励吧。</p>}
     </div>
-    <footer><button data-gamepad-back onClick={onClose}>回到游戏</button><button onClick={onExit}>保存回花园</button></footer>
+    <footer><button data-gamepad-back onClick={onClose}>回到游戏</button>{onOverview && <button data-picker-overview onClick={onOverview}>看看本领</button>}<button onClick={onExit}>保存回花园</button></footer>
   </section>;
 }

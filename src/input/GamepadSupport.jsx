@@ -24,8 +24,8 @@ export function GamepadSettings() {
       <dt><PadKey name="X" /><PadKey name="RT" /></dt><dd>使用 X 格的攻法（J）</dd>
       <dt><PadKey name="Y" /></dt><dd>使用 Y 格的攻法（K）</dd>
       <dt><PadKey name="B" /></dt><dd>使用 B 格的攻法（L）。普通菜单中返回上一层</dd>
-      <dt><PadKey name="LB" /><PadKey name="RB" /></dt><dd>翻页、换分类、换难度</dd>
-      <dt><PadKey name="View" /></dt><dd>看这一局的本领</dd>
+      <dt><PadKey name="LB" /><PadKey name="RB" /></dt><dd>游玩中换武器；页面上翻页、换分类、换难度</dd>
+      <dt><PadKey name="View" /></dt><dd>打开选技能面板，换 Y 放的技能</dd>
       <dt><PadKey name="Menu" /></dt><dd>暂停或继续（Esc）</dd>
     </dl>
     <label>摇杆死区 <input aria-label="摇杆死区" type="range" min="0.1" max="0.4" step="0.02" value={state.deadzone} onChange={event => setGamepadSettings({ deadzone: Number(event.target.value) })}/><span>{Math.round(state.deadzone * 100)}%</span></label>

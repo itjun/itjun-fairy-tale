@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chooseReward, newJourney } from '../src/game/adventure.js';
 import { skillOptions, selectedSkillId, selectSkill } from '../src/game/skill-selection.js';
 import { HANDLED_KEYS, currentWeapon } from '../src/game/attack-bindings.js';
@@ -101,6 +102,14 @@ test('按住 K 不会打开面板（6 岁的孩子按不住长按），只有按
   assert.equal(game.openSkillPicker(), true, '按钮入口能打开面板');
   assert.equal(opened, 1);
   assert.equal(game.isPaused, true, '打开时暂停，选完再回');
+});
+
+test('选技能面板里保留「看看本领」的入口，本领一览没有丢', () => {
+  const picker = readFileSync(new URL('../src/game/SkillPicker.jsx', import.meta.url), 'utf8');
+  assert.ok(picker.includes('看看本领'), '面板里能进本领一览');
+  assert.ok(picker.includes('data-picker-overview'), '入口有标记，手柄能点到');
+  const platform = readFileSync(new URL('../src/game/PlatformGame.jsx', import.meta.url), 'utf8');
+  assert.ok(platform.includes("openOverview('skills')"), '面板里的一览能回到面板');
 });
 
 test('选中的技能随存档保留，旧档没有就按第一个大招算', () => {

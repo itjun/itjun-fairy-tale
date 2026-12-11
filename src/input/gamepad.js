@@ -165,6 +165,7 @@ export function startGamepad() {
     if (isPlaying) {
       // 游玩中 B 不暂停，孩子乱按也不会被打断。
       if (step.pressed.has('pause')) { release(); gameplay.pause(); return; }
+      // 游玩中 View 键：打开选技能面板（pad-shortcuts 里定的单键入口）。
       if (step.pressed.has('interact')) { gameplay.interact(); return; }
       const secondInput = secondPad ? readXboxPad(secondPad, state.deadzone) : null;
       gameplay.input(input, secondInput);
