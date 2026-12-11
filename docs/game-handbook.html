@@ -57,7 +57,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <tr><th scope="row">跳跃／二段跳</th><td><kbd>空格</kbd>，也可用 <kbd>W</kbd> 或 <kbd>↑</kbd></td><td><kbd>A</kbd>，空中再按一次</td></tr>
 <tr><th scope="row">穿过单向台／松开抓点</th><td><kbd>S</kbd> 或 <kbd>↓</kbd> ＋ <kbd>空格</kbd></td><td>下 ＋ <kbd>A</kbd></td></tr>
 <tr><th scope="row">攻击（当前手上那把）</th><td><kbd>J</kbd></td><td><kbd>X</kbd>（或 <kbd>RT</kbd>）</td></tr>
-<tr><th scope="row">大招（蓄满即可放）</th><td><kbd>K</kbd></td><td><kbd>Y</kbd></td></tr>
+<tr><th scope="row">技能（当前选中的技能）</th><td><kbd>K</kbd></td><td><kbd>Y</kbd></td></tr>
 <tr><th scope="row">互动（进门、买东西、贴画片）</th><td><kbd>L</kbd></td><td><kbd>B</kbd></td></tr>
 <tr><th scope="row">换下一把武器（循环）</th><td><kbd>Q</kbd>，<kbd>LB</kbd> 往回换</td><td><kbd>RB</kbd>，<kbd>LB</kbd> 往回换</td></tr>
 <tr><th scope="row">买东西或进出洞</th><td>靠近并按 <kbd>W</kbd> 或 <kbd>↑</kbd></td><td>靠近并推上</td></tr>
@@ -146,7 +146,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 </section>
 
 <section id="arsenal">
-<header class="section-head"><h2>武器与大招</h2><p>只留一个武器键：<kbd>J</kbd> 打当前手上那把，按 <kbd>Q</kbd> 在本局武器库里按获得顺序循环换武器，游玩中随时可换，不用进菜单。大招蓄满后按 <kbd>K</kbd> 就放，不用挑键。</p></header>
+<header class="section-head"><h2>武器与大招</h2><p>只留一个武器键：<kbd>J</kbd> 打当前手上那把，按 <kbd>Q</kbd> 在本局武器库里按获得顺序循环换武器，游玩中随时可换，不用进菜单。<kbd>K</kbd> 是唯一的技能键，放「当前选中的技能」：按住 <kbd>K</kbd> 或点 HUD 上的「选技能」就能打开选择面板，列出学会的大招、本领和攻法，点一下就换，选好一直有效。</p></header>
 <div class="rule"><p>远程弹道可穿过平台，命中敌人、盾或离开有效范围后结束。不同武器可以同时用。弯刀还在飞时，按另一个键就能发光刃。按住几把武器，每把各自等本轮弹道或挥斩结束、冷却走完后再发。只有近战光刀能主动砍碎敌方攻击，每刀最多一发。</p></div>
 <h3>武器参数表</h3>
 <div class="toolrow" id="weapon-controls" hidden>
@@ -173,7 +173,7 @@ section{margin-top:3.95rem}.section-head{border-bottom:1px solid var(--line);pad
 <p class="fine">伤害为 1 级、未叠加天赋或本领的单次命中。间隔是冷却下限，不等于实战连发节拍。底层倍数还会受格挡、破绽及首领承伤上限影响。</p>
 <div class="rule"><p><strong>重复获得武器</strong>每升 1 级，基础出手数量 +1，单枚伤害多出基础值的 20%。武器等级上限 99。基础数量还可由满天星雨、萤火接力或双重发射改变。</p><p><strong>伤害计算</strong>基础伤害 ×（1 ＋ 攻击成长次数 × 10% ＋ 武器额外等级 × 20% ＋ 力量套装加成），取整。每级轻快连发让飞行速度乘数增加 0.18，冷却除以相同乘数。</p></div>
 <h3>大招参数表</h3>
-<p>武器实际造成伤害时，每次命中为已获得的大招增加 1.5 能量。充满后按绑定键施放。大招之间至少间隔 2.5 秒，施放期间锁住其他攻击。重复获得提升至多 3 级，每升 1 级增加基础伤害的 20%。</p>
+<p>武器实际造成伤害时，每次命中为已获得的大招增加 1.5 能量。充满后按 <kbd>K</kbd> 施放当前选中的技能。大招之间至少间隔 2.5 秒，施放期间锁住其他攻击。重复获得提升至多 3 级，每升 1 级增加基础伤害的 20%。</p>
 <div class="table-box" tabindex="0" role="region" aria-label="大招参数"><table><thead><tr><th scope="col">大招</th><th scope="col">有效命中</th><th scope="col">基础伤害／持续</th><th scope="col">主要作用</th><th scope="col">传奇效果</th></tr></thead><tbody><tr><th scope="row">暖阳火环</th><td class="number">12 次</td><td class="number">32／4 秒</td><td>火环跟随，约每 0.5 秒伤害附近敌人，挡一次伤害。每升一级多持续 1 秒。</td><td>火环格挡后，向附近敌人反击 45 伤害。</td></tr>
 <tr><th scope="row">雪花风暴</th><td class="number">15 次</td><td class="number">44／3 秒</td><td>雪幕冻普通小怪、减速首领。小怪冻结 1 秒，免疫窗 4 秒。</td><td>结束时追加半伤冰晶。</td></tr>
 <tr><th scope="row">彩虹雷链</th><td class="number">14 次</td><td class="number">52／1.4 秒</td><td>每 0.3 秒优先跳向尚未被击中的目标。一次施法每个目标最多两击。</td><td>结束时回击首个仍存活的目标。</td></tr>
