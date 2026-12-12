@@ -1,3 +1,9 @@
+## Godot 4.8 跳台重写（2026-12-13）
+
+- 跳台主路径的 Godot 工程在 `godot/`，目标发行物不再依赖 Electron／React。
+- 在 Godot 版覆盖完整跳台主流程并经用户确认前，**不要删除**根目录 Electron／React／Three.js 实现。
+- 详情与打开方式见 `godot/README.md`。
+
 # Prototype Instructions
 
 Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.

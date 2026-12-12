@@ -1,0 +1,16 @@
+# Godot 4
+.godot/
+*.translation
+export/*.tmp
+export/*.apk
+export/*.aab
+.mono/
+data_*/
+.import/
+*.uid
+
+# Built binaries (local proof); screenshots kept
+export/macos/
+export/windows/
+*.tpz
+export/screenshots/

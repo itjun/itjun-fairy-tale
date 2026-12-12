@@ -1,0 +1,19 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/level_builder.gd" id="1"]
+
+[node name="Level" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Platforms" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+
+[node name="Actors" type="Node3D" parent="."]
+
+[node name="Parallax" type="Node3D" parent="."]
+
+[node name="AmbientParticles" type="GPUParticles3D" parent="."]
+emitting = false
+amount = 40
+lifetime = 6.0
