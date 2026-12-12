@@ -15,15 +15,15 @@ test('新冒险只带一把弯刀，其他武器基础也只发一枚，不同�
   assert.deepEqual(fireLoadout(player,interval,bounds,adventure),[]);
   stepAdventureWave(first[0],[],[],2,2);
   assert.deepEqual(fireLoadout(player,2,bounds,adventure).map(s=>s.kind),['moonblade']);
-  for(const weapon of ['blade','moonblade','stars','bubble','boomerang','seed','firefly'])assert.equal(fireAdventureWeapon({x:0,y:0,facing:1},0,bounds,weapon).length,1,weapon);
-  adventure.weapons.push('blade');adventure.loadouts[0].weapons.push('blade');
+  for(const weapon of ['lightblade','moonblade','boomerang'])assert.equal(fireAdventureWeapon({x:0,y:0,facing:1},0,bounds,weapon).length,1,weapon);
+  adventure.weapons.push('boomerang');adventure.loadouts[0].weapons.push('boomerang');
   switchWeapon(adventure);
-  assert.equal(currentWeapon(adventure),'blade','按一下换到下一把');
-  const blade=fireLoadout(player,2.01,bounds,adventure,0,undefined,'blade');
-  assert.deepEqual(blade.map(s=>s.kind),['blade']);
-  assert.deepEqual(fireLoadout(player,2.5,bounds,adventure),[], '光刃那一轮还在飞，不能补发');
-  stepAdventureWave(blade[0],[],[],2,4);
-  assert.deepEqual(fireLoadout(player,4,bounds,adventure,0,undefined,'blade').map(s=>s.kind),['blade']);
+  assert.equal(currentWeapon(adventure),'boomerang','按一下换到下一把');
+  const star=fireLoadout(player,2.01,bounds,adventure,0,undefined,'boomerang');
+  assert.deepEqual(star.map(s=>s.kind),['boomerang']);
+  assert.deepEqual(fireLoadout(player,2.5,bounds,adventure),[], '星镖那一轮还在飞，不能补发');
+  stepAdventureWave(star[0],[],[],2,4);
+  assert.deepEqual(fireLoadout(player,4,bounds,adventure,0,undefined,'boomerang').map(s=>s.kind),['boomerang']);
   assert.deepEqual(fireLoadout(player,4.1,bounds,adventure,0,undefined,'moonblade'),[], '不是当前武器就不出手');
 });
 

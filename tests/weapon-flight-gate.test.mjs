@@ -45,7 +45,7 @@ test('命中最近的敌人或护盾立即消失，后排不会被贯穿', () =>
 });
 
 test('双发要等全部弹道结束，攻速奖励同时加快飞行和冷却', () => {
-  const a = build('blade', {double:1}), p = player();
+  const a = build('boomerang', {double:1}), p = player();
   const waves = fireLoadout(p, 0, bounds, a);
   const target = enemy(1, 3, {height:0.15, y:1});
   stepAdventureWave(waves[0], [target], [], .1, .1);
@@ -59,16 +59,14 @@ test('双发要等全部弹道结束，攻速奖励同时加快飞行和冷却',
   assert.ok(fast.speed > normal.speed); assert.ok(fastPlayer.weaponShots.moonblade < normalPlayer.weaponShots.moonblade);
 });
 
-test('恢复飞行弹道仍占用发射轮次，分裂弹和延迟花田同样占用', () => {
+test('恢复飞行弹道仍占用发射轮次，分裂弹同样占用', () => {
   const a = build('moonblade'), [wave] = fireLoadout(player(), 0, bounds, a);
   const restored = restoreProjectiles(JSON.parse(JSON.stringify(saveProjectiles([wave], []))));
   assert.deepEqual(fireLoadout(player(), 5, bounds, a, 0, restored.waves), []);
-  for (const [kind, upgrades] of [['blade', {split:1}], ['bubble', {linger:1}]]) {
-    const b = build(kind, upgrades), p = player(), shots = fireLoadout(p, 0, bounds, b);
-    const result = stepAdventureWave(shots[0], [enemy(1, 3)], [], .2, .2);
-    assert.ok(result.spawned.length);
-    assert.deepEqual(fireLoadout(p, 5, bounds, b, 0, result.spawned), [], kind);
-  }
+  const b = build('boomerang', {split:1}), p = player(), shots = fireLoadout(p, 0, bounds, b);
+  const result = stepAdventureWave(shots[0], [enemy(1, 3)], [], .2, .2);
+  assert.ok(result.spawned.length);
+  assert.deepEqual(fireLoadout(p, 5, bounds, b, 0, result.spawned), []);
 });
 
 test('实际引擎的手柄长按、暂停和恢复不会叠出额外一轮', () => {

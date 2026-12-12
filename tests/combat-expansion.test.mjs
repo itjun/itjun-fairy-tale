@@ -49,7 +49,7 @@ test('首领奖励保底一张传奇，领过的品质不会变低',()=>{
   assert.deepEqual(choices,doorChoices(a,`finish:${act.id}:${seed}`,'boss',s));
   for(const c of choices){const clone=structuredClone(a);grant(clone,c.type,c.id,c.rarity,structuredClone(s));assert.ok(isValidAdventure(clone,1));}
  }
- const a=newAdventure(3);grant(a,'weapon','blade');grant(a,'weapon','blade','rare');assert.equal(a.qualities['weapon:blade'],'legendary');assert.equal(a.weaponRanks.blade,2);
+ const a=newAdventure(3);grant(a,'weapon','lightblade');grant(a,'weapon','lightblade','rare');assert.equal(a.qualities['weapon:lightblade'],'legendary');assert.equal(a.weaponRanks.lightblade,2);
  const s=newSurvival();s.hp=40;grant(a,'supply','life','legendary',s);assert.equal(s.lives,6);assert.equal(s.hp,40);assert.equal(a.revivalWaves,1);
 });
 test('单血条旧档按比例迁移，真实命数旧档保留命数，归零状态不自动复活',()=>{
@@ -62,8 +62,8 @@ test('单血条旧档按比例迁移，真实命数旧档保留命数，归零�
  takeDamage(s,false,10000);assert.equal(s.lives,5);assert.equal(s.phase,'fallen');assert.equal(s.hp,0);reviveSurvival(s);assert.equal(s.hp,160);assert.equal(s.lives,5);
 });
 test('旧待选卡不被替换，补传奇后保存再次迁移不变',()=>{
- const a=newAdventure(1),j=newJourney();j.pending={id:'finish:old',title:'通关',family:'flight',player:0,choices:[{type:'weapon',id:'blade'},{type:'weapon',id:'bubble'},{type:'upgrade',id:'rapid'}]};
- migratePendingReward(a,j);assert.equal(j.pending.choices.length,4);assert.deepEqual(j.pending.choices.slice(0,3).map(c=>c.id),['blade','bubble','rapid']);assert.equal(j.pending.choices[3].rarity,'legendary');
+ const a=newAdventure(1),j=newJourney();j.pending={id:'finish:old',title:'通关',family:'flight',player:0,choices:[{type:'weapon',id:'lightblade'},{type:'spell',id:'bubble'},{type:'upgrade',id:'rapid'}]};
+ migratePendingReward(a,j);assert.equal(j.pending.choices.length,4);assert.deepEqual(j.pending.choices.slice(0,3).map(c=>c.id),['lightblade','bubble','rapid']);assert.equal(j.pending.choices[3].rarity,'legendary');
  assert.ok(isValidJourney(j,1));const saved=structuredClone(j);migratePendingReward(a,j);assert.deepEqual(j,saved);
 });
 test('四大招靠武器命中充能，只释放指定的大招',()=>{
@@ -89,13 +89,11 @@ test('雪幕冻结有免疫窗，BOSS 只减速；雷链单次同目标至多两
   if(id==='snow'){assert.equal(boss.frozenUntil,undefined);assert.ok(e.freezeImmuneUntil>3);assert.ok(e.frozenUntil<2);assert.ok(boss.slowUntil>0);}else assert.ok(count<=2);
  }
 });
-test('火龙固定节拍伤害不随帧率倍增，月牙传奇子弹不递归，泡泡不重复结算直击',()=>{
- const simulate=dt=>{const a=singleWeapon('flame'),p=player(),e=target();let waves=[];for(let t=0;t<2;t+=dt){waves.push(...fireLoadout(p,t,bounds,a,0,waves));for(const wave of waves)stepAdventureWave(wave,[e],[],dt,t);waves=waves.filter(w=>w.isActive);}return 10000-e.hp;};
- assert.ok(Math.abs(simulate(1/60)-simulate(1/120))<=18);
- const a=newAdventure(1);grant(a,'weapon','moonblade');const p=player(),enemies=[target(1,3),target(2,7)];let waves=fireLoadout(p,0,bounds,a),children=0;
+test('月牙传奇子弹不递归，基础弯刀伤害稳定',()=>{
+ const a=newAdventure(1);grant(a,'weapon','moonblade');a.qualities['weapon:moonblade']='legendary';const p=player(),enemies=[target(1,3),target(2,7)];let waves=fireLoadout(p,0,bounds,a),children=0;
  for(let n=0;n<360;n++){const spawned=[];for(const wave of waves){const r=stepAdventureWave(wave,enemies,[],1/120,n/120);children+=r.spawned.filter(w=>w.isLegendChild).length;spawned.push(...r.spawned);}waves=[...waves.filter(w=>w.isActive),...spawned];}
  assert.equal(children,2);
- const b=singleWeapon('bubble'),e=target(1,2),[wave]=fireLoadout(player(),0,bounds,b);for(let i=0;i<100;i++)stepAdventureWave(wave,[e],[],1/120,i/120);assert.equal(10000-e.hp,WEAPONS.bubble.damage);
+ const b=singleWeapon('moonblade'),e=target(1,2),[wave]=fireLoadout(player(),0,bounds,b);for(let i=0;i<100;i++)stepAdventureWave(wave,[e],[],1/120,i/120);assert.equal(10000-e.hp,WEAPONS.moonblade.damage);
 });
 test('新怪物动作、破壳与同屏预算真实生效',()=>{
  const make=kind=>({...target(),...MONSTERS[kind],kind,baseY:0,minX:0,maxX:10,direction:1,speed:1,phase:0,elapsed:2.49,hasShell:kind==='penguin'});
@@ -104,7 +102,7 @@ test('新怪物动作、破壳与同屏预算真实生效',()=>{
  const octopus=make('octopus'),shots=[];stepAdventureEnemies([octopus],[player()],.1,3,shots);assert.equal(shots[0].kind,'inklob');for(let i=0;i<30;i++)stepAdventureEnemies([],[player()],.1,3+i*.1,shots);assert.equal(shots[0].kind,'ink');
 });
 test('飞行弹道保存恢复，命中后消失且不再进入存档',()=>{
- const a=singleWeapon('blade'),p=player(),e=target(1,8);
+ const a=singleWeapon('moonblade'),p=player(),e=target(1,8);
  const waves=fireLoadout(p,0,bounds,a);stepAdventureWave(waves[0],[e],[],.01,.01);
  const state=saveProjectiles(waves,[]);assert.ok(isValidProjectiles(state,{enemies:[e]}));
  const restored=restoreProjectiles(JSON.parse(JSON.stringify(state)));
@@ -122,27 +120,27 @@ test('离线音效打包，混音最多 12 声部，同批发射合并且预警�
  mixer.play('boss-warning');assert.equal(mixer.voices.length,12);assert.ok(mixer.voices.some(v=>v.name==='boss-warning'));mixer.pause();assert.equal(mixer.voices.length,0);assert.equal(mixer.loops.size,0);
 });
 
-test('五类白装基础武器都能打败每位世界首领',()=>{
+test('三把基础武器都能打败每位世界首领',()=>{
  let fights=0;
  for(const act of WORLD_ACTS){
   const source=createRoomWorld(42,act),arena=source.bossArenas[0];
-  for(const kind of ['blade','bubble','stars','moonblade','flame']){
+  for(const kind of ['lightblade','moonblade','boomerang']){
    const w=structuredClone(source),e=w.enemies[arena.bossId-1];
    const a=singleWeapon(kind);
    const p={x:e.x-6,y:arena.y,facing:1,isGrounded:true,ground:w.platforms[arena.floorId]};let waves=[];
    for(let t=0;t<45&&!e.isDefeated;t+=1/60){
     p.x=Math.max(arena.left+1,Math.min(arena.right-1,e.x-6));p.facing=e.x>=p.x?1:-1;
     stepBosses(w,p,1/60,t,[]);waves.push(...fireLoadout(p,t,{left:p.x-20,right:p.x+20},a,0,waves));
-    const spawned=[];for(const wave of waves)spawned.push(...stepAdventureWave(wave,[e],w.platforms,1/60,t).spawned);
+    const spawned=[];for(const wave of waves)spawned.push(...stepAdventureWave(wave,[e],w.platforms,1/60,t,p).spawned);
     waves=[...waves.filter(w=>w.isActive),...spawned];
    }
    assert.ok(e.isDefeated,`${act.id}/${e.name}/${kind} 基础伤害不足或无法命中`);fights++;
   }
  }
- assert.equal(fights, WORLD_ACTS.length * 5);
+ assert.equal(fights, WORLD_ACTS.length * 3);
 });
 test('飞行存档保留同轮共享命中特效，血条耗尽等着选的状态读回来不变',()=>{
- const a=singleWeapon('blade');a.weaponRanks.blade=3;
+ const a=singleWeapon('moonblade');a.weaponRanks.moonblade=3;
  const waves=fireLoadout(player(),0,bounds,a),charge={isUsed:false};waves.forEach(w=>{w.floralCharge=charge;w.bindingCharge=charge;});
  const restored=restoreProjectiles(JSON.parse(JSON.stringify(saveProjectiles(waves,[]))));
  restored.waves[0].floralCharge.isUsed=true;assert.ok(restored.waves.every(w=>w.floralCharge.isUsed));
@@ -153,8 +151,8 @@ test('飞行存档保留同轮共享命中特效，血条耗尽等着选的状�
  assert.ok(loaded);assert.equal(loaded.state.survival.lives,4);assert.equal(loaded.state.survival.hp,0);assert.equal(loaded.state.survival.phase,'fallen');
  assert.equal(loaded.state.projectiles.waves.length,waves.length);
 });
-test('星雨和光刃命中后都消失；传奇雷链为回响保留第二击',()=>{
- for(const kind of ['stars','blade']){
+test('弯刀与星镖命中后都消失；传奇雷链为回响保留第二击',()=>{
+ for(const kind of ['moonblade','boomerang']){
   const a=singleWeapon(kind),enemies=[target(1,3),target(2,7)],[wave]=fireLoadout(player(),0,bounds,a);
   for(let i=0;i<120;i++)stepAdventureWave(wave,enemies,[],1/120,i/120);
   assert.ok(enemies[0].hp<10000);assert.equal(enemies[1].hp<10000,false);

@@ -2,14 +2,14 @@ import { ArrowLeft, ArrowRight, ArrowDown, ArrowUp, Pause, Sparkle, Star } from 
 import { HomePage } from '../HomePage.jsx';
 import { PadKey } from '../input/PadKey.jsx';
 import { WEAPONS, UPGRADES } from '../../shared/adventure-catalog.js';
-import { SPELLS, RARITIES } from '../../shared/combat-catalog.js';
+import { SPELLS, BURST_SKILLS, RARITIES, activeSkill } from '../../shared/combat-catalog.js';
 import { ROOM_KINDS } from '../../shared/room-world.js';
 import { WORLD_ACTS } from '../../shared/levels.js';
 import { DIFFICULTIES } from './difficulty.js';
 import { SETS, SET_STEPS } from './sets.js';
-import { currentWeapon, ownedWeapons } from './attack-bindings.js';
+import { currentWeapon, switchableWeapons } from './attack-bindings.js';
 import { WeaponSlot, SkillSlot, SwitchSlot } from './AttackSlots.jsx';
-import { skillOptions } from './skill-selection.js';
+import { skillOptions, selectedSkillId } from './skill-selection.js';
 import { formatPlaytime } from '../playtime.js';
 import './rooms.css';
 import './painting.css';
@@ -34,12 +34,12 @@ function roomLine(rooms) {
 export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause, onOpenSkills, touchProps }) {
   const rooms = stats.rooms, survival = stats.survival, magic = stats.adventure?.magic;
   const weapon = currentWeapon(stats.adventure);
-  const cycle = ownedWeapons(stats.adventure);
+  const cycle = switchableWeapons();
   const nextWeapon = cycle.length > 1 ? cycle[(cycle.indexOf(weapon) + 1) % cycle.length] : weapon;
   // K 是唯一的技能键：这里显示的就是当前选中的技能。
   const skillOption = skillOptions(stats.adventure).find(option => option.id === stats.selectedSkill) || null;
-  const skillReady = !!skillOption && !!magic?.ready?.includes(skillOption.id);
-  const firingClass = id => !id ? '' : stats.busyAttacks?.includes(id) ? 'is-busy' : magic?.ready.includes(id) ? 'is-ready' : '';
+  const skillReady = !!skillOption && !!skillOption.isReady;
+  const firingClass = id => !id ? '' : stats.busyAttacks?.includes(id) ? 'is-busy' : magic?.ready?.includes(id) ? 'is-ready' : '';
   const talent = person.name === '爸爸' ? (survival.shieldRemaining > 0 ? `护盾 ${Math.ceil(survival.shieldRemaining)} 秒后好` : '护盾准备好了') : ['妈妈', '姐姐'].includes(person.name) ? `${person.talent} ${survival.attacks || 0}/4` : '';
   const line = roomLine(rooms);
   const flightSeconds = Math.ceil(stats.timedEffects?.hotAirBalloon || 0);
@@ -73,7 +73,6 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
     </div>}
     <aside className="room-hud-side" aria-label="碎片、积分和选技能">
       <span><img src="./assets/upgrade-recycle.webp" alt="" />碎片 <b>{stats.adventure?.resources?.balance || 0}</b></span>
-      {rooms.painting && <span className="room-hud-painting" title={rooms.painting.title}><img src={rooms.painting.source} alt="" />{rooms.painting.title} <b>{rooms.painting.placed}/{rooms.painting.total}</b></span>}
       <span>积分 <b key={stats.score} className="score-total">{stats.score}</b></span>
       <button className="room-hud-skill-open" title="点一下换 K 放的技能" onClick={onOpenSkills}>{isGamepad && <PadKey name="view" />}<Sparkle weight="fill" />选技能</button>
       <span className="room-hud-playtime">已玩 <b>{formatPlaytime(stats.seconds)}</b></span>
@@ -108,22 +107,46 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
   </div>;
 }
 
-// 暂停里的“本领一览”，游玩中从选技能面板点「看看本领」也能打开。只看不改。
-export function RunOverview({ stats, onBack, backLabel }) {
+// 本领一览：被动只看；主动技能点一下就换成按 K 放的那一个。
+export function RunOverview({ stats, onBack, backLabel, onSelectSkill }) {
   const adventure = stats.adventure, rooms = stats.rooms, magic = adventure.magic;
   const weapons = stats.activeWeapons?.length ? stats.activeWeapons : adventure.weapons;
   const quality = key => adventure.qualities?.[key] || 'common';
+  const actives = (magic?.equipped || []).filter(id => activeSkill(id));
+  const current = stats.selectedSkill || selectedSkillId(adventure);
   return <HomePage title="本领一览" onBack={onBack} backLabel={backLabel} className="in-game-page run-overview">
-    <section aria-label="武器和大招">
-      <h2>武器和大招</h2>
+    <section aria-label="武器">
+      <h2>武器</h2>
       <ul className="overview-cards">
-        {weapons.map(id => <li key={id} style={{ '--rarity-color': RARITIES[quality(`weapon:${id}`)].color }}><img src={`./assets/${WEAPONS[id].image}.webp`} alt="" /><strong>{WEAPONS[id].name}</strong><small>每枚伤害 {stats.weaponStats?.[id] || WEAPONS[id].damage}，一次 {stats.weaponCounts?.[id] || 1} 枚</small></li>)}
-        {(magic?.equipped || []).map(id => <li key={id} style={{ '--rarity-color': RARITIES[quality(`spell:${id}`)].color }}><img src={`./assets/${SPELLS[id].image}.webp`} alt="" /><strong>{SPELLS[id].name}</strong><small>大招 {magic.ranks[id]} 级，打中怪攒能量</small></li>)}
+        {weapons.map(id => WEAPONS[id] && <li key={id} style={{ '--rarity-color': RARITIES[quality(`weapon:${id}`)].color }}><img src={`./assets/${WEAPONS[id].image}.webp`} alt="" /><strong>{WEAPONS[id].name}</strong><small>每枚伤害 {stats.weaponStats?.[id] || WEAPONS[id].damage}，一次 {stats.weaponCounts?.[id] || 1} 枚</small></li>)}
       </ul>
     </section>
-    <section aria-label="本领">
-      <h2>本领</h2>
-      {rooms ? <p className="option-note">同一系凑够 {SET_STEPS[0]} 个有套装效果，{SET_STEPS[1]} 个再加强。</p> : <p className="option-note">这次冒险用的是老地图，没有套装效果。</p>}
+    <section aria-label="主动技能">
+      <h2>主动技能</h2>
+      <p className="option-note">点一下换成按 K 放的技能；游玩中右上角「选技能」也能换。</p>
+      <ul className="overview-cards">
+        {actives.map(id => {
+          const item = activeSkill(id);
+          const isCurrent = id === current;
+          const line = BURST_SKILLS[id]
+            ? `冷却 ${BURST_SKILLS[id].cooldown} 秒，${magic.ranks[id]} 级`
+            : `充能大招 ${magic.ranks[id]} 级，打中怪攒能量`;
+          return <li key={id}>
+            <button type="button" className="overview-skill" data-current={isCurrent || undefined}
+              style={{ '--rarity-color': RARITIES[quality(`spell:${id}`)].color }}
+              aria-pressed={isCurrent} disabled={!onSelectSkill || isCurrent}
+              onClick={() => onSelectSkill?.(id)}>
+              <img src={`./assets/${item.image}.webp`} alt="" /><strong>{item.name}</strong>
+              <small>{line}</small><em>{isCurrent ? '正在用 · 按 K 放' : '换上它'}</em>
+            </button>
+          </li>;
+        })}
+        {!actives.length && <li className="is-empty">还没有主动技能</li>}
+      </ul>
+    </section>
+    <section aria-label="被动本领">
+      <h2>被动本领</h2>
+      {rooms ? <p className="option-note">同一系凑够 {SET_STEPS[0]} 个有套装效果，{SET_STEPS[1]} 个再加强。被动一直生效。</p> : <p className="option-note">这次冒险用的是老地图，没有套装效果。被动一直生效。</p>}
       <div className="overview-sets">{Object.entries(SETS).map(([family, set]) => {
         const owned = Object.keys(adventure.upgrades).filter(id => UPGRADES[id].family === family), level = rooms ? SET_STEPS.filter(step => owned.length >= step).length : 0;
         return <div key={family} data-level={level}>

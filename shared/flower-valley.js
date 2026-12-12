@@ -163,7 +163,7 @@ export function buildFlowerValley(world, stage, builder, placeBoss, extended = f
   const boss = placeBoss(world, stage, room, floor);
   boss.skills = [{ name: '花田涟漪', kind: 'wave', image: 'magic-bubble', speed: 8 }, ...boss.skills.slice(0, 1)];
   boss.patterns = boss.skills.map(skill => skill.kind);
-  world.bossArenas.push({ id: 0, bossId: boss.id, floorId: floor.id, exitId: flag.id, left: floor.x - 15, right: floor.x + 15, y: 0, layout: 'platform' });
+  world.bossArenas.push({ id: 0, bossId: boss.id, floorId: floor.id, exitId: flag.id, left: floor.x - 15, right: floor.x + 15, y: floor.y, layout: 'platform' });
   world.supplies.push({ id: 'medkit:0', kind: 'medkit', platformId: entry.id, x: entry.x + 2, y: 1.1 });
   finish(entry, flag);
   for (const source of world.rooms.slice(0,-1)) {

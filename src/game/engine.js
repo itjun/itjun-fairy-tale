@@ -30,10 +30,10 @@ import { starterAdventure } from './starter-build.js';
 import { newCombatLoot, rollCombatLoot, lootPosition, nearbyLoot, chooseLifeLoot, LIFE_CHOICES } from './combat-loot.js';
 import { MONSTERS, WEAPONS } from '../../shared/adventure-catalog.js';
 import { newAdventure, newJourney, upgradePower, activeWeapons, weaponRank, weaponShotCount, migrateAdventure, tickEffects, chooseReward, recycleReward } from './adventure.js';
-import { fireLoadout, stepAdventureWave, areaAttack, attackSource } from './adventure-combat.js';
+import { fireLoadout, fireBurstSkill, stepAdventureWave, areaAttack, attackSource } from './adventure-combat.js';
 import { ATTACK_KEYS, HANDLED_KEYS, SWITCH_KEY, currentWeapon, switchWeapon } from './attack-bindings.js';
 import { skillOptions, selectSkill as pickSkill, selectedSkillId, skillUnavailableMessage } from './skill-selection.js';
-import { SPELLS } from '../../shared/combat-catalog.js';
+import { SPELLS, BURST_SKILLS, isBurstSkill, isChargeSpell } from '../../shared/combat-catalog.js';
 import { stepAdventureEnemies, releaseCandyChildren } from './adventure-enemies.js';
 import { createPlayer, landingDamage, rescue, revivalPoint } from './physics.js';
 import { createFrameClock } from '../frame-clock.js';
@@ -47,7 +47,7 @@ import { touchEnemy, touchSpring, saveEnemy, restoreEnemy } from './enemies.js';
 import { ICICLE_SIZE, hazardState, icicleTargets, stepMechanisms, touchingHazard, takeRoomSupply, mechanismSave, restoreMechanisms } from './hazards.js';
 import { LEVELS, themeFor } from '../../shared/levels.js';
 import { COLLECTIBLES, LEVEL_COLLECTIBLES } from './collectibles.js';
-import { ensurePainting, collectPiece, placePiece, paintingProgress, pieceCounts, convertSparePieces, wantedKinds, paintingForTheme, boardAt, boardSpot, BOARD_REACH } from './painting.js';
+import { ensurePainting, collectPiece, placePiece, paintingProgress, pieceCounts, convertSparePieces, paintingForTheme, boardAt } from './painting.js';
 
 const STEP = 1 / 120;
 // 平台素材只取画着台面的那一截。前一张表是上下两条边占图高的比例，后一张是像素框：左、上、右、下。
@@ -149,7 +149,7 @@ export class GardenEngine {
       this.isNewLandscape = landscape === 'landscape-new-drawing' || !!this.world.valley || !!storyBackdrop;
       const names = [...new Set([landscape, ...fieldImages(this.world), ...storyImages(this.world), ...(this.world.valley ? VALLEY_IMAGES : []), ...Object.values(CHARACTERS).flatMap(c => [c.image, c.attack]), ...poseNames, ...TRAVERSAL_IMAGES, ...(isDesert ? DESERT_IMAGES : []), 'flower', 'collectible-rainbow', 'light-wave', 'enemy-burst', 'treehouse-tall', ...(this.world.forest ? ['forest-hollow', 'forest-root-hall', 'forest-nest', 'forest-owlet', 'forest-vine'] : []), 'platform-raft', 'platform-ice', 'platform-gear', 'platform-conveyor', 'island-lighthouse', 'castle-cutaway', 'street-house', 'windmill-tall', 'platform-awning', surfaceImage,
         'lift-leaf', 'spring-flower', 'bridge-rope', 'checkpoint-flag', 'collectible-star', 'magic-bubble', 'hot-air-balloon',
-        ...LEVEL_COLLECTIBLES[this.level.id].map(id => COLLECTIBLES[id].image), 'new-drawing-tower', 'new-drawing-flowers', 'trap-pendulum', 'trap-thorns', 'trap-steam', 'terrain-blocks', 'platform-cloud', 'life-potion', 'supply-medkit', 'flame-stream', 'collectible-snowflake', 'upgrade-frost', 'upgrade-chain', 'boss-gate', 'boss-chest', 'terrain-bank', 'terrain-cookie', 'terrain-rock', ...ROOM_IMAGES, ...Object.values(MONSTERS).map(m => m.image), ...Object.values(MONSTERS).flatMap(m => m.shot ? [m.shot] : []), ...Object.values(WEAPONS).map(w => w.image), ...this.world.enemies.filter(e=>e.isBoss && e.image).map(e=>e.image), ...this.world.enemies.flatMap(e=>(e.skills || []).map(skill=>skill.image))])];
+        ...LEVEL_COLLECTIBLES[this.level.id].map(id => COLLECTIBLES[id].image), 'new-drawing-tower', 'new-drawing-flowers', 'trap-pendulum', 'trap-thorns', 'trap-steam', 'terrain-blocks', 'platform-cloud', 'life-potion', 'supply-medkit', 'flame-stream', 'collectible-snowflake', 'upgrade-frost', 'upgrade-chain', 'boss-gate', 'boss-chest', 'terrain-bank', 'terrain-cookie', 'terrain-rock', ...ROOM_IMAGES, ...Object.values(MONSTERS).map(m => m.image), ...Object.values(MONSTERS).flatMap(m => m.shot ? [m.shot] : []), ...Object.values(WEAPONS).map(w => w.image), ...Object.values(BURST_SKILLS).map(w => w.image), ...Object.values(SPELLS).map(w => w.image), ...this.world.enemies.filter(e=>e.isBoss && e.image).map(e=>e.image), ...this.world.enemies.flatMap(e=>(e.skills || []).map(skill=>skill.image))])];
       const textures = await Promise.all(names.map(async name => {
         const texture = await loader.loadAsync(`./assets/${name}.webp`);
         if (this.isDisposed) { texture.dispose(); return texture; }
@@ -751,18 +751,8 @@ export class GardenEngine {
       isComplete: progress.placed === progress.total,
     };
   }
-  // 手里有能贴的画片时，指一下画板在哪。
-  paintingGuide() {
-    const state = ensurePainting(this.adventure, this.world.themeId);
-    if (!state) return null;
-    const wanted = wantedKinds(state);
-    if (!state.pieces.some(kind => wanted.includes(kind))) return null;
-    const board = boardSpot(this.world, this.roomState.roomId);
-    if (!board) return null;
-    const player = this.players[0];
-    if (Math.abs(player.x - board.x) < BOARD_REACH) return null;
-    return { x: board.x, y: board.y + 2.6, direction: board.x < player.x ? '左边有画板' : '右边有画板' };
-  }
+  // 2026-12-11：关卡画板已取消，不再指引画板方向。
+  paintingGuide() { return null; }
   placePaintingPiece(holeId, selectedKind) {
     if (!this.paintingOpen) return { ok: false, reason: 'closed' };
     const state = ensurePainting(this.adventure, this.world.themeId);
@@ -1083,12 +1073,22 @@ export class GardenEngine {
     const spellPressed = this.attackPresses.has('KeyK') || this.attackPresses.has('spell');
     if (spellPressed) {
       const selected = selectedSkillId(adventure);
-      const isSpell = !!(selected && SPELLS[selected]);
       const inFlight = Object.values(player.weaponShots || {}).some(time => time > this.elapsed);
-      const canCast = isSpell && magic.ready.includes(selected) && magic.gap <= STEP && !this.waves.length && !inFlight
-        && !player.grip && !player.crawl && !magic.active.length;
-      if (canCast) castId = selected;
-      else this.publish(skillUnavailableMessage(adventure, { isBusy: this.waves.length > 0 || inFlight, isCasting: magic.active.length > 0 }));
+      const isBusy = this.waves.length > 0 || inFlight;
+      const isCasting = magic.active.length > 0;
+      if (selected && isBurstSkill(selected) && !player.grip && !player.crawl && !isCasting && magic.gap <= STEP) {
+        const bursts = fireBurstSkill(player, this.elapsed, bounds, adventure, selected, index);
+        if (bursts.length) {
+          this.waves.push(...bursts);
+          applyWeaponTalent(this.survival, bursts);
+          for (const kind of new Set(bursts.map(attackSource))) this.callbacks.onSound(`${kind}:fire`);
+        } else this.publish(skillUnavailableMessage(adventure, { isBusy, isCasting }));
+      } else if (selected && isChargeSpell(selected) && magic.ready.includes(selected) && magic.gap <= STEP && !isBusy
+        && !player.grip && !player.crawl && !isCasting) {
+        castId = selected;
+      } else {
+        this.publish(skillUnavailableMessage(adventure, { isBusy, isCasting }));
+      }
     }
     this.attackPresses.clear();
     const result = stepMagic(adventure, this.survival, player, this.world.enemies, this.enemyShots, STEP, this.elapsed,
@@ -1097,7 +1097,7 @@ export class GardenEngine {
     for (const hit of result.hits) this.recordHit(hit);
     for (const effect of magic.active) this.callbacks.onSound(`${effect.id}:loop`);
     for (const event of result.events) this.callbacks.onSound(`${event.id}:${event.type}`);
-    this.callbacks.onSound(this.waves.some(wave => wave.firingWeapon === 'flame') ? 'flame:loop' : 'flame:stop');
+    this.callbacks.onSound(this.waves.some(wave => wave.firingWeapon === 'flame' || wave.kind === 'flame') ? 'flame:loop' : 'flame:stop');
   }
   firePlayerWeapon(player, index, powers, bounds, id) {
     const adventure = this.adventure;
@@ -1125,12 +1125,12 @@ export class GardenEngine {
   }
   recordHit(hit) {
     if (hit.damage) {
-      // 武器打中才给大招攒能量；大招自己和护盾反击不算。
-      if (WEAPONS[hit.source]) this.spellHits++;
+      // 武器或冷却主动技打中才给充能大招攒能量；大招自己和护盾反击不算。
+      if (WEAPONS[hit.source] || isBurstSkill(hit.source)) this.spellHits++;
       const frost = setLevel(this.adventure, 'frost');
       if (frost && !hit.enemy.isBoss) hit.enemy.slowUntil = Math.max(hit.enemy.slowUntil || 0, this.elapsed + frost);
     }
-    if(hit.damage || WEAPONS[hit.source])this.callbacks.onSound(`${hit.source || 'blade'}:${hit.isDefeated?'defeat':'hit'}`);
+    if(hit.damage || WEAPONS[hit.source] || isBurstSkill(hit.source))this.callbacks.onSound(`${hit.source || 'blade'}:${hit.isDefeated?'defeat':'hit'}`);
     if(hit.blocked)this.callbacks.onSound('block');
     if(hit.damage || hit.blocked) {
       const recent=this.damageNumbers.find(item=>item.enemyId===hit.enemy.id&&item.damage===hit.damage&&item.blocked===hit.blocked&&this.elapsed-item.at<.2);

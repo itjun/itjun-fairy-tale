@@ -1,4 +1,5 @@
 import { WEAPONS } from '../../shared/adventure-catalog.js';
+import { BURST_SKILLS } from '../../shared/combat-catalog.js';
 
 export function newGrowth() { return { collected:0, power:0, hearts:0 }; }
 export function isValidGrowth(g) {
@@ -22,4 +23,9 @@ export function collectGrowth(adventure, survival) {
   if (g.collected < 4) return false;
   g.collected = 0; grow(adventure,survival,'heart'); grow(adventure,survival,'power'); return true;
 }
-export function weaponDamage(id, power = 0, rank = 1) { return Math.max(1, Math.round(WEAPONS[id].damage * (1 + power * 0.1 + (rank-1)*0.2))); }
+export function attackDamage(id, power = 0, rank = 1) {
+  const base = WEAPONS[id]?.damage ?? BURST_SKILLS[id]?.damage;
+  if (!base) return 1;
+  return Math.max(1, Math.round(base * (1 + power * 0.1 + (rank - 1) * 0.2)));
+}
+export function weaponDamage(id, power = 0, rank = 1) { return attackDamage(id, power, rank); }

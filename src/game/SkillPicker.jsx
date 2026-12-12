@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { trapFocus } from './AdventurePanels.jsx';
 
-// 游玩中的技能选择：K 是唯一的技能键，这里选中的就是接下来按 K 放的。
-// 2026-12-11 用户确认：打开时暂停，选完即回游戏；选中的技能一直有效。
-const CATEGORY_TEXT = { spell: '大招', upgrade: '本领' };
+// 游玩中的主动技能选择：K 放的就是这里选中的（冷却爆发技或充能大招）。
+const MODE_TEXT = { cooldown: '主动·冷却', charge: '主动·充能' };
 
 export function SkillPicker({ options = [], selected, onSelect, onClose, onOverview, onExit }) {
   const root = useRef(null), isConfirmed = useRef(false);
@@ -20,21 +19,23 @@ export function SkillPicker({ options = [], selected, onSelect, onClose, onOverv
       trapFocus(event);
     }}>
     <div className="reward-heading">
-      <h2 id="skill-picker-title">选一个技能</h2>
+      <h2 id="skill-picker-title">选一个主动技能</h2>
       <p>按 K 放的就是它，选好一直有效。</p>
-      <small>大招要打中怪物才蓄满；本领和攻法是一直生效的被动，按 K 不用管。</small>
+      <small>冷却技按一下放一波；充能大招要先打中怪物蓄满。被动本领在「本领一览」里看。</small>
     </div>
     <div className="reward-choices">
-      {options.map(option => <button key={option.id} className="reward-choice" data-category={option.kind === 'spell' ? 'attack' : 'survival'}
+      {options.map(option => <button key={option.id} className="reward-choice" data-category="attack"
         aria-pressed={option.id === selected} onClick={() => choose(option.id)}>
-        <span className="reward-category">{CATEGORY_TEXT[option.kind]}</span>
+        <span className="reward-category">{MODE_TEXT[option.mode] || '主动'}</span>
         <strong className="reward-name">{option.name}</strong>
         <img src={`./assets/${option.image}.webp`} alt="" />
         <span className="reward-copy"><span>{option.hint}</span>
-          {option.kind === 'spell' && <small>能量 {Math.round(option.charge)} / {option.chargeMax}</small>}</span>
-        <span className="reward-pick">{option.id === selected ? '正在用' : option.kind === 'spell' ? (option.isReady ? '蓄满了' : '还没蓄满') : '一直生效'}</span>
+          {option.mode === 'charge' && <small>能量 {Math.round(option.charge)} / {option.chargeMax}</small>}
+          {option.mode === 'cooldown' && <small>{option.cooldown > 0 ? `冷却 ${Math.ceil(option.cooldown)} 秒` : `冷却 ${option.cooldownMax} 秒`}</small>}
+        </span>
+        <span className="reward-pick">{option.id === selected ? '正在用' : option.isReady ? (option.mode === 'charge' ? '蓄满了' : '可以放') : (option.mode === 'charge' ? '还没蓄满' : '冷却中')}</span>
       </button>)}
-      {!options.length && <p className="option-note">还没有学会技能，先去领奖励吧。</p>}
+      {!options.length && <p className="option-note">还没有主动技能，先去领奖励吧。</p>}
     </div>
     <footer><button data-gamepad-back onClick={onClose}>回到游戏</button>{onOverview && <button data-picker-overview onClick={onOverview}>看看本领</button>}<button onClick={onExit}>保存回花园</button></footer>
   </section>;

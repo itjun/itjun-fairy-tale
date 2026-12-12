@@ -1,24 +1,29 @@
-import { SPELLS } from '../../shared/combat-catalog.js';
-import { UPGRADES } from '../../shared/adventure-catalog.js';
+import { SPELLS, BURST_SKILLS, activeSkill, isBurstSkill, isChargeSpell } from '../../shared/combat-catalog.js';
+import { burstCooldownRemaining, isBurstReady } from './magic.js';
 
-// 2026-12-11 用户确认：K 是唯一的技能键，放「当前选中的技能」。
-// 大招能按 K 放；本领与攻法是被动，一直生效，选中它们时按 K 会说明白。
+// 2026-12-11：K 只放主动技能（冷却爆发技 + 充能大招）；被动本领不进选技面板。
 export function skillOptions(adventure) {
   const magic = adventure?.magic || {};
-  const spells = Object.keys(magic.ranks || {}).filter(id => SPELLS[id]).map(id => ({
-    id, kind: 'spell', name: SPELLS[id].name, image: SPELLS[id].image, hint: SPELLS[id].hint,
-    rank: magic.ranks[id], charge: magic.charges?.[id] || 0, chargeMax: SPELLS[id].charge,
-    isReady: !!magic.ready?.includes(id), isEquipped: !!magic.equipped?.includes(id),
-  }));
-  const upgrades = Object.keys(adventure?.upgrades || {}).filter(id => UPGRADES[id]).map(id => ({
-    id, kind: 'upgrade', name: UPGRADES[id].name, image: UPGRADES[id].image, hint: UPGRADES[id].hint,
-    rank: adventure.upgrades[id], category: UPGRADES[id].category,
-    charge: 0, chargeMax: 0, isReady: false,
-  }));
-  return [...spells, ...upgrades];
+  return Object.keys(magic.ranks || {}).filter(id => activeSkill(id)).map(id => {
+    const def = activeSkill(id);
+    if (isBurstSkill(id)) {
+      const cool = burstCooldownRemaining(magic, id);
+      return {
+        id, kind: 'active', mode: 'cooldown', name: def.name, image: def.image, hint: def.hint,
+        rank: magic.ranks[id], charge: 0, chargeMax: 0, cooldown: cool, cooldownMax: def.cooldown,
+        isReady: isBurstReady(magic, id), isEquipped: !!magic.equipped?.includes(id),
+      };
+    }
+    return {
+      id, kind: 'active', mode: 'charge', name: def.name, image: def.image, hint: def.hint,
+      rank: magic.ranks[id], charge: magic.charges?.[id] || 0, chargeMax: SPELLS[id].charge,
+      cooldown: 0, cooldownMax: 0,
+      isReady: !!magic.ready?.includes(id), isEquipped: !!magic.equipped?.includes(id),
+    };
+  });
 }
 
-// 当前选中的技能；没选或已经失效时按第一个学会的大招算。
+// 当前选中的主动技能；没选或已经失效时按第一个学会的算。
 export function selectedSkillId(adventure) {
   const id = adventure?.magic?.selected;
   if (id && skillOptions(adventure).some(option => option.id === id)) return id;
@@ -39,11 +44,15 @@ export function selectSkill(adventure, id) {
 export function skillUnavailableMessage(adventure, { isBusy = false, isCasting = false } = {}) {
   const magic = adventure?.magic || {};
   const id = selectedSkillId(adventure);
-  if (!id) return '还没有技能，先去领一个奖励吧。';
-  if (UPGRADES[id]) return UPGRADES[id].name + ' 是被动本领，一直生效，不用按。';
+  if (!id) return '还没有主动技能，先去领一个奖励吧。';
   if (isCasting) return '上一个还在放，等它结束。';
   if (isBusy) return '武器还没飞完，等一下再按。';
   if (magic.gap > 0) return '刚放过，等一下再按。';
-  if (!magic.ready?.includes(id)) return SPELLS[id].name + ' 还没蓄满，先打中怪物。';
-  return SPELLS[id].name + ' 现在放不了。';
+  if (isBurstSkill(id)) {
+    const left = burstCooldownRemaining(magic, id);
+    if (left > 0) return `${BURST_SKILLS[id].name} 还在冷却，大约 ${Math.ceil(left)} 秒。`;
+    return `${BURST_SKILLS[id].name} 现在放不了。`;
+  }
+  if (isChargeSpell(id) && !magic.ready?.includes(id)) return `${SPELLS[id].name} 还没蓄满，先打中怪物。`;
+  return `${activeSkill(id).name} 现在放不了。`;
 }

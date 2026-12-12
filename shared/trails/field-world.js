@@ -9,7 +9,7 @@ import { buildChestRoom, buildShopRoom, roomReward, roomTraps } from './battle-r
 // between landmarks are subdivided to keep single jumps within the kids' reach.
 function roomBuilder(world, builder, stage, name, kind, theme) {
   const id = world.rooms.length, origin = id ? Math.ceil(world.rooms.at(-1).right) + 55 : 0;
-  // 战斗房的选卡门牌轮着来：武器、本领、大招每个世界各一次。
+  // 战斗房的选卡门牌轮着来：发射叠加、本领、主动技每个世界各一次。
   const battleIndex = world.rooms.filter(item => item.kind === 'battle').length;
   const room = { id, depth:id, name, kind, platformIds:[], path:[], enemyIds:[], childIds:[], waves:0,
     reward:roomReward(kind, battleIndex), stops:[], gates:[], props:[], moving:[], field:theme.theme };
@@ -207,7 +207,8 @@ export function buildFieldWorld(world,stage,builder,placeBoss) {
     arena.tile(32,8,7);
   }
   const boss=placeBoss(world,stage,arena.room,floor);
-  world.bossArenas.push({id:0,bossId:boss.id,floorId:floor.id,exitId:flag.id,left:floor.x-16,right:floor.x+16,y:0,layout:'platform'});
+  // arena.y 必须跟首领台同高：区域抬高后若仍写 0，孩子站在台上也唤不醒首领。
+  world.bossArenas.push({id:0,bossId:boss.id,floorId:floor.id,exitId:flag.id,left:floor.x-16,right:floor.x+16,y:floor.y,layout:'platform'});
   world.supplies.push({id:'medkit:0',kind:'medkit',platformId:start.id,x:start.x+1,y:1.2});
   arena.prop(theme.landmark,floor,11,9);arena.finish(start,flag);world.finish=flag;
   theme.finishWorld?.(world,builder);

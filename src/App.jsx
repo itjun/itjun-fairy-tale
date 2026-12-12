@@ -11,12 +11,12 @@ import { earnedQuests } from './garden-progress.js';
 import { readMiniGames, STAMP_TYPES } from './garden-backup.js';
 import { createMiniSession, isMiniComplete } from './mini-games/session.js';
 const MiniGame = lazy(() => import('./mini-games/MiniGame.jsx').then(module => ({ default: module.MiniGame })));
-import { readAdventure, clearAdventure, parkActiveAdventure } from './game/save.js';
+import { readAdventure, parkActiveAdventure } from './game/save.js';
 import { WorldPicker } from './game/WorldPicker.jsx';
 import { findStage } from '../shared/levels.js';
 import { findLandmark } from '../shared/world-atlas.js';
 import { rememberResume, readHomeResume, resumeLandmark } from './home-resume.js';
-import { queueRun, flushScores } from './scores/client.js';
+import { flushScores } from './scores/client.js';
 const ScoreHistory = lazy(() => import('./scores/ScoreHistory.jsx').then(module => ({ default: module.ScoreHistory })));
 const PlatformGame = lazy(() => import('./game/PlatformGame.jsx').then(module => ({ default: module.PlatformGame })));
 import { useEffect, useRef, useState } from 'react';
@@ -65,7 +65,7 @@ export function App() {
   const [isGarden, setIsGarden] = useState(false);
   const [adventureEntry, setAdventureEntry] = useState(null);
   const [worldPicker, setWorldPicker] = useState({ landmark: 'rainbow', freshOnly: false });
-  const [savedAdventure,setSavedAdventure] = useState(readAdventure);
+  const [, setSavedAdventure] = useState(readAdventure);
   const [standaloneResume, setStandaloneResume] = useState(false);
   const [isScores, setIsScores] = useState(false);
   useEffect(() => { flushScores(); }, []);
@@ -82,7 +82,6 @@ export function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [photo, setPhoto] = useState(null);
   const isExportingRef = useRef(false);
-  const isStartingAdventureRef = useRef(false);
   const soundContext = useRef(null);
   const noticeTimer = useRef(null);
   const questReturnMode = useRef(null);
@@ -241,10 +240,9 @@ export function App() {
   return <div className={isGarden ? 'app-shell' : 'app-shell home-shell'}>
     <DesktopRestState />
     <div hidden={isHomePage}>
-    {!isGarden ? <HomeMenu savedAdventure={savedAdventure} resume={readHomeResume()} isActive={!mode}
+    {!isGarden ? <HomeMenu resume={readHomeResume()} isActive={!mode}
       onAdventure={continueFromHome}
       onChooseWorld={() => openWorlds()}
-      onNewAdventure={() => { isStartingAdventureRef.current = false; setMode('new-adventure'); }}
       onAlbum={() => setMode('album')}
       onMiniGames={() => setMode('mini-games')}
       onOptions={() => setMode('options')} /> : <>
@@ -274,15 +272,6 @@ export function App() {
       <div className="quest-list">{quests.map((quest, i) => <button className={`quest-card ${quest.color}`} key={quest.id} onClick={() => openQuest(quest.id)}><span className="quest-icon"><Icon as={quest.icon} size={34} /></span><span className="quest-copy"><strong>{quest.title}</strong><span>{completed[i] ? '再来一次' : quest.hint}</span></span><Icon as={ArrowRight} size={22} /></button>)}</div>
       <button className="quiet-button" onClick={() => { closeModal(); setIsGarden(true); }}><Icon as={Flower} />我的花园</button>
     </HomePage>}
-    {mode === 'new-adventure' && <Modal title="开始新的跳台探险？" onClose={closeModal}>
-      <p className="modal-subtitle">当前这一局会结束，成绩和其他关卡的进度会保留。你可以重新选关和角色。</p>
-      <div className="reset-actions"><button className="quiet-button" onClick={closeModal}>继续现在的冒险</button><button className="primary-button" onClick={() => {
-        if (!savedAdventure || isStartingAdventureRef.current) return;
-        isStartingAdventureRef.current = true;
-        queueRun({ ...savedAdventure.run, status: 'ended', revision: savedAdventure.run.revision + 1 });
-        clearAdventure(); setSavedAdventure(null); openWorlds({ landmark: 'rainbow', freshOnly: true });
-      }}>开始新冒险</button></div>
-    </Modal>}
     {!isSaved && <p role="alert" className="home-save-warning">这次进度暂时无法保存，请先到选项备份花园。</p>}
     {mode === 'photo' && <Modal title="我的花园照片" onClose={closeModal} className="gallery-modal"><p className="modal-subtitle">把今天的快乐留在照片里。</p><img className="garden-photo" src={photo} alt="包含家人和贴纸的花园照片" /><div className="photo-actions"><a className="primary-button" href={photo} download="我的花园王国.png"><Icon as={DownloadSimple} />下载图片</a><span>也可以长按或右键图片保存</span></div></Modal>}
     {mode === 'gallery' && <HomePage title="小小画家的画展" onBack={() => setMode('options')} backLabel="返回选项" className="home-gallery"><p className="modal-subtitle">每个奇妙的故事，都从一张画开始。</p><div className="artwork-view"><img src={asset(`artworks/${galleryIndex + 1}.jpg`)} className={turns[galleryIndex] ? 'rotated-art' : ''} style={{ transform: `translate(-50%, -50%) rotate(${turns[galleryIndex]}deg)` }} alt={artworkNames[galleryIndex]} /></div><div className="gallery-controls" data-gamepad-tabs="换一幅"><button className="icon-button" aria-label="上一幅画" onClick={() => setGalleryIndex((galleryIndex + 10) % 11)}><Icon as={ArrowLeft} /></button><div><strong>{artworkNames[galleryIndex]}</strong><span>{galleryIndex + 1} / 11</span></div><button className="icon-button" aria-label="下一幅画" onClick={() => setGalleryIndex((galleryIndex + 1) % 11)}><Icon as={ArrowRight} /></button></div></HomePage>}

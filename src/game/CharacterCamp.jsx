@@ -8,6 +8,7 @@ import { createPlayer, stepPlayer } from './physics.js';
 import { createFrameClock } from '../frame-clock.js';
 import { fireLoadout, stepAdventureWave, attackSource } from './adventure-combat.js';
 import { WEAPONS, UPGRADES } from './adventure.js';
+import { activeSkill } from '../../shared/combat-catalog.js';
 import { starterAdventure, recommendedStarter } from './starter-build.js';
 import { StarterPicker } from './StarterPicker.jsx';
 import { DIFFICULTIES, DIFFICULTY_NOTE } from './difficulty.js';
@@ -110,8 +111,12 @@ function DepartureSettings({ character, build, locked, isSound, onBuild, onBack 
         <h3>{person.name} · {person.talent}</h3><p>{person.hint}</p>
         <h3>初始搭配</h3>
         <div className="loadout-items">
-          {[...build.weapons.map(id => WEAPONS[id]), ...build.upgrades.map(id => UPGRADES[id])].map(item =>
-            <span key={item.name}><img src={`./assets/${item.image}.webp`} alt="" />{item.name}</span>)}
+          {[
+            ...build.weapons.map(id => ({ ...WEAPONS[id], label: '武器' })),
+            ...(build.skills || []).map(id => ({ ...activeSkill(id), label: '主动' })),
+            ...build.upgrades.map(id => ({ ...UPGRADES[id], label: '被动' })),
+          ].map(item =>
+            <span key={`${item.label}:${item.name}`}><img src={`./assets/${item.image}.webp`} alt="" />{item.name}<small>{item.label}</small></span>)}
         </div>
         <div className="starter-actions">
           <button className="departure-secondary" onClick={() => onBuild(recommendedStarter(character))}>自动搭配</button>
@@ -122,8 +127,8 @@ function DepartureSettings({ character, build, locked, isSound, onBuild, onBack 
           <li><strong>血瓶</strong> {INITIAL_LIVES} 条，血量 {INITIAL_HP} / {INITIAL_HP}</li>
           <li><strong>难度</strong> {DIFFICULTIES.normal.name}（固定，{DIFFICULTY_NOTE}）</li>
           <li><strong>武器</strong> {build.weapons.map(id => WEAPONS[id].name).join('、')}，游玩中按 Q 随时换</li>
-          <li><strong>本领</strong> {build.upgrades.length ? build.upgrades.map(id => UPGRADES[id].name).join('、') : '这次不带'}</li>
-          <li><strong>大招</strong> 打中怪就蓄能，蓄满按 K 放</li>
+          <li><strong>主动技能</strong> {(build.skills || []).length ? (build.skills || []).map(id => activeSkill(id).name).join('、') + '，按 K 放' : '出发后可在奖励里领，按 K 放'}</li>
+          <li><strong>被动本领</strong> {build.upgrades.length ? build.upgrades.map(id => UPGRADES[id].name).join('、') : '这次不带'}，一直生效</li>
           <li><strong>天赋</strong> {person.talent}：{person.hint}</li>
         </ul>
       </section>

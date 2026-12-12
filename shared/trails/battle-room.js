@@ -2,12 +2,13 @@
 // 这些房间是分岔路线风格（野外关、故事关），平台是手工摆的，所以机关和选卡
 // 要自己挑安全的位置，不能直接套用旧版选门闯房间的生成器。
 
-// 每章的选卡门牌：武器／本领／大招三种轮着来，叠武器这条成长线才用得上。
+// 每章的选卡门牌：发射叠加／本领／主动技三种轮着来。
+// 「weapon」门不再解锁新武器（三把随时可切），奖励的是同种多一发。
 export const BATTLE_REWARDS = Object.freeze(['weapon', 'upgrade', 'spell']);
 export function battleReward(index) { return BATTLE_REWARDS[index % BATTLE_REWARDS.length]; }
 
 // 战斗房、精英房、小店房、宝箱房各发什么。战斗房按次序轮换门牌，
-// 精英房发大招，宝箱房在门口留一袋碎片，小店房没有门牌。
+// 精英房发主动技，宝箱房在门口留一袋碎片，小店房没有门牌。
 export function roomReward(kind, battleIndex) {
   if (kind === 'battle') return battleReward(battleIndex);
   if (kind === 'elite') return 'spell';

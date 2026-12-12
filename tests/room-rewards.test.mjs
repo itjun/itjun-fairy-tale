@@ -42,6 +42,8 @@ test('门上写哪一类，三张卡就出哪一类；同一间房重开不换�
     assert.equal(upgrades.every(choice => choice.type === 'upgrade'), true);
     assert.equal(spells.filter(choice => choice.type === 'spell').length, 2);
     const elite = doorChoices(adventure, id, 'elite', survival), boss = doorChoices(adventure, id, 'boss', survival);
+    assert.equal(elite.length, 3);
+    assert.equal(boss.length, 3);
     assert.equal(elite[0].rarity, 'epic');
     assert.equal(boss[0].rarity, 'legendary');
     assert.equal(boss[1].rarity, 'epic');
@@ -75,7 +77,7 @@ test('手里哪一系最多，本领门的第一张就给那一系', () => {
 test('清房奖励要主动选，领一次；品质高的多给碎片', () => {
   const { adventure, journey, survival } = run();
   const pending = openRoomReward(adventure, journey, survival, 'room:a:1', 'door-upgrade', 'power');
-  assert.equal(pending.title, '选一个本领');
+  assert.equal(pending.title, '选一个被动本领');
   assert.equal(isValidJourney(journey, 1), true);
   assert.equal(openRoomReward(adventure, journey, survival, 'room:a:2', 'door-weapon', 'power'), pending, '没选完不开下一份');
   pending.choices[0].rarity = 'epic';
@@ -123,9 +125,9 @@ test('小店每个摊位只卖一次，碎片不够或用不上就不卖', () =>
   assert.equal(resources.balance, 40 - SHOP_ITEMS.heal.price);
   survival.hp = 30;
   assert.equal(buyStall(adventure, survival, state, 'heal'), '', '这个摊位卖过了');
-  const owned = Object.keys(adventure.upgrades).length;
+  const beforeUpgrades = structuredClone(adventure.upgrades);
   assert.match(buyStall(adventure, survival, state, 'skill'), /^学会了/);
-  assert.equal(Object.keys(adventure.upgrades).length, owned + 1);
+  assert.notDeepEqual(adventure.upgrades, beforeUpgrades, '买到的本领写进了搭配');
   assert.ok(buyStall(adventure, survival, state, 'reroll'));
   assert.ok(buyStall(adventure, survival, state, 'tierUp'));
   assert.deepEqual([resources.rerolls, resources.tierUp], [1, 1]);

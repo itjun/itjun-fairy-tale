@@ -5,6 +5,9 @@ import { chooseReward, newJourney } from '../src/game/adventure.js';
 import { skillOptions, selectedSkillId, selectSkill } from '../src/game/skill-selection.js';
 import { HANDLED_KEYS, currentWeapon } from '../src/game/attack-bindings.js';
 import { SPELLS } from '../shared/combat-catalog.js';
+import { newMagic } from '../src/game/magic.js';
+import { readAdventure, writeAdventure } from '../src/game/save.js';
+import { roomFixture } from './helpers/adventure-fixtures.mjs';
 import { headless, run } from './helpers/headless-engine.mjs';
 
 function grant(a, type, id, rarity = 'legendary') {
@@ -13,49 +16,65 @@ function grant(a, type, id, rarity = 'legendary') {
   assert.ok(chooseReward(a, j, 0, a.survival));
 }
 
-// 2026-12-11 用户确认：K 是唯一的技能键，放「当前选中的技能」，游玩中可换。
-test('学会的大招和本领都进技能面板，学会的第一个大招自动成为当前技能', () => {
+// 2026-12-11：选技能面板只列主动技能；被动本领在本领一览里看。
+test('学会的主动技能进面板，被动本领不进；第一个主动技自动成为当前技能', () => {
   const game = headless('room'), adventure = game.adventure;
+  adventure.magic = newMagic();
   grant(adventure, 'spell', 'fire', 'epic');
   grant(adventure, 'upgrade', 'petal', 'common');
   const options = skillOptions(adventure);
-  assert.ok(options.some(option => option.id === 'fire' && option.kind === 'spell'), '大招进面板');
-  assert.ok(options.some(option => option.id === 'petal' && option.kind === 'upgrade'), '本领进面板');
+  assert.ok(options.some(option => option.id === 'fire' && option.kind === 'active'), '充能大招进面板');
+  assert.equal(options.some(option => option.id === 'petal'), false, '被动本领不进面板');
   assert.equal(selectedSkillId(adventure), 'fire');
-  assert.equal(selectSkill(adventure, 'petal'), true);
-  assert.equal(selectedSkillId(adventure), 'petal', '选中的技能一直有效');
+  grant(adventure, 'spell', 'flame', 'epic');
+  assert.equal(selectSkill(adventure, 'flame'), true);
+  assert.equal(selectedSkillId(adventure), 'flame', '选中的主动技一直有效');
+  assert.equal(selectSkill(adventure, 'petal'), false, '被动不能选成 K 键技能');
   assert.equal(selectSkill(adventure, '没学会的技能'), false, '没学会的不能选');
 });
 
 test('K 放当前选中的技能：没蓄满不放并说明原因，蓄满就放出来', () => {
-  const game = headless('room'), adventure = game.adventure, magic = adventure.magic;
+  const game = headless('room'), adventure = game.adventure;
+  adventure.magic = newMagic();
   grant(adventure, 'spell', 'fire', 'epic');
+  adventure.magic.selected = 'fire';
   const messages = [];
   game.publish = message => messages.push(message);
   game.keyDown({ code: 'KeyK', preventDefault() {} });
   run(game, .05);
-  assert.equal(magic.active.length, 0, '没蓄满不放');
+  assert.equal(adventure.magic.active.length, 0, '没蓄满不放');
   assert.ok(messages.some(message => message.includes('还没蓄满')), '说清楚为什么放不出来');
-  magic.charges.fire = SPELLS.fire.charge;
-  magic.ready.push('fire');
+  adventure.magic.charges.fire = SPELLS.fire.charge;
+  adventure.magic.ready.push('fire');
   game.keys.delete('KeyK'); // 松开再按一次
   game.keyDown({ code: 'KeyK', preventDefault() {} });
   run(game, .05);
-  assert.equal(magic.active.length, 1, '蓄满后按 K 放出来');
-  assert.equal(magic.active[0].id, 'fire');
+  assert.equal(adventure.magic.active.length, 1, '蓄满后按 K 放出来');
+  assert.equal(adventure.magic.active[0].id, 'fire');
 });
 
-test('选中被动本领时按 K 会说明它一直生效', () => {
+test('冷却型主动技按 K 放一波，冷却中会说明', () => {
   const game = headless('room'), adventure = game.adventure;
-  grant(adventure, 'spell', 'fire', 'epic');
-  grant(adventure, 'upgrade', 'petal', 'common');
-  selectSkill(adventure, 'petal');
+  adventure.magic = newMagic();
+  grant(adventure, 'spell', 'flame', 'epic');
+  adventure.magic.selected = 'flame';
+  adventure.magic.cooldowns.flame = 0;
+  const sounds = [];
+  game.callbacks.onSound = sound => sounds.push(sound);
+  game.keyDown({ code: 'KeyK', preventDefault() {} });
+  run(game, .05);
+  assert.ok(sounds.some(sound => sound.startsWith('flame:')), '喷火出手');
+  assert.ok(adventure.magic.cooldowns.flame > 0, '进入冷却');
+  // 等短 gap 走完；五团火还在飞时先清掉弹道，只测冷却提示。
+  game.keys.delete('KeyK');
+  run(game, .5);
+  game.waves.length = 0;
+  game.players[0].weaponWaves = [];
   const messages = [];
   game.publish = message => messages.push(message);
   game.keyDown({ code: 'KeyK', preventDefault() {} });
   run(game, .05);
-  assert.equal(adventure.magic.active.length, 0, '被动本领不靠 K 放');
-  assert.ok(messages.some(message => message.includes('被动')), '告诉孩子它一直生效');
+  assert.ok(messages.some(message => message.includes('冷却')), '冷却中说清楚');
 });
 
 test('键盘只有约定的 15 个键，不多接一个字母键', () => {
@@ -120,16 +139,40 @@ test('选技能面板里保留「看看本领」的入口，本领一览没有�
   assert.ok(platform.includes("openOverview('skills')"), '面板里的一览能回到面板');
 });
 
+test('本领一览和暂停页都能换当前主动技，学会两个也能切', () => {
+  const game = headless('room'), adventure = game.adventure;
+  adventure.magic = newMagic();
+  grant(adventure, 'spell', 'stars', 'epic');
+  grant(adventure, 'spell', 'flame', 'epic');
+  assert.equal(selectedSkillId(adventure), 'stars');
+  assert.equal(selectSkill(adventure, 'flame'), true);
+  assert.equal(selectedSkillId(adventure), 'flame');
+  assert.equal(selectSkill(adventure, 'stars'), true);
+  assert.equal(selectedSkillId(adventure), 'stars');
+  const overview = readFileSync(new URL('../src/game/RoomHud.jsx', import.meta.url), 'utf8');
+  assert.ok(overview.includes('onSelectSkill'), '本领一览能点主动技切换');
+  assert.ok(overview.includes('换上它'), '卡片上写清可以换');
+  const pause = readFileSync(new URL('../src/game/PauseBook.jsx', import.meta.url), 'utf8');
+  assert.ok(pause.includes("data-pause-action=\"skills\""), '暂停页有选技能按钮');
+  const platform = readFileSync(new URL('../src/game/PlatformGame.jsx', import.meta.url), 'utf8');
+  assert.ok(platform.includes('chooseSkillInOverview'), '一览点选后留在本页');
+});
+
 test('选中的技能随存档保留，旧档没有就按第一个大招算', () => {
   const game = headless('room'), adventure = game.adventure;
-  grant(adventure, 'spell', 'fire', 'epic');
+  adventure.magic = newMagic();
   grant(adventure, 'spell', 'snow', 'epic');
-  selectSkill(adventure, 'snow');
-  const restored = headless('room');
-  restored.restoreState(game.exportState());
-  assert.equal(selectedSkillId(restored.adventure), 'snow', '读档后还是同一个技能');
-  const legacy = headless('room');
-  delete legacy.adventure.magic.selected;
-  legacy.adventure.magic.equipped = ['fire'];
-  assert.equal(selectedSkillId(legacy.adventure), 'fire', '旧档按第一个大招算');
+  grant(adventure, 'spell', 'fire', 'epic');
+  selectSkill(adventure, 'fire');
+  const f = roomFixture('room'), mem = storage();
+  f.state.adventure = adventure;
+  writeAdventure(f.run, f.state, mem);
+  const loaded = readAdventure(mem);
+  assert.ok(loaded);
+  assert.equal(loaded.state.adventure.magic.selected, 'fire');
 });
+
+function storage() {
+  const map = new Map();
+  return { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: k => map.delete(k) };
+}

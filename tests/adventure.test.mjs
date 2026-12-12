@@ -12,14 +12,14 @@ import { readAdventure, writeAdventure } from '../src/game/save.js';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
 const monster = (id, x, y=0) => ({id,x,y,width:1.5,height:2,hp:20,isDefeated:false});
 
-test('武器专属强化只在装上对应武器时生效',()=>{
- const a=newAdventure(1);a.weapons.push('bubble');a.upgrades.linger=1;a.loadouts[0].upgrades=['linger'];
+test('主动技专属强化只在学会对应主动技时生效',()=>{
+ const a=newAdventure(1);a.upgrades.linger=1;a.loadouts[0].upgrades=['linger'];
  assert.equal(upgradePower(a).linger,undefined);
- a.loadouts[0].weapon='bubble';a.loadouts[0].weapons=['bubble'];
- assert.equal(upgradePower(a).linger,1);assert.equal(a.upgrades.linger,1);
+ a.magic.ranks.bubble=1;a.magic.equipped=['bubble'];
+ assert.equal(upgradePower(a,0,'bubble').linger,1);assert.equal(a.upgrades.linger,1);
 });
 
-test('各种武器确实命中，光刃与星镖命中消失、花种范围、追踪与组合有效',()=>{
+test('基础武器确实命中，星镖命中消失、追踪与组合有效',()=>{
  for(const weapon of Object.keys(WEAPONS).filter(id => !WEAPONS[id].isMelee)) {
   const enemies=[monster(1,6),monster(2,13)],player={x:0,y:0,facing:1};
   let waves=fireAdventureWeapon(player,0,{left:-20,right:20},weapon,{frost:1,area:1});let hits=0;
@@ -31,10 +31,7 @@ test('各种武器确实命中，光刃与星镖命中消失、花种范围、�
   }
   assert.ok(hits>0,weapon);assert.ok(enemies.some(e=>e.slowUntil>0),weapon);
  }
- const p={x:0,y:0,facing:1};const stars=fireAdventureWeapon(p,0,{left:0,right:20},'stars',{fan:2,double:1});assert.equal(stars.length,10);
- const targets=[monster(1,6)],[blade]=fireAdventureWeapon({...p,nextShot:0},1,{left:0,right:20},'blade');
- for(let i=1;i<180;i++)stepAdventureWave(blade,targets,[],1/120,i/120+1);
- assert.equal(targets[0].hp,19);
+ const p={x:0,y:0,facing:1};
  const [returning]=fireAdventureWeapon({...p,nextShot:0},0,{left:0,right:20},'boomerang');const enemy=monster(1,6);
  for(let i=1;i<250;i++)stepAdventureWave(returning,[enemy],[],1/120,i/120);
  assert.equal(enemy.hp,19,'星镖命中后消失，不再返回重复命中');

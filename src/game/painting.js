@@ -135,13 +135,7 @@ export function boardSpot(world, roomId = 0) {
   return { platformId: platform.id, x: platform.x + offset, y: platform.y, roomId: room ? room.id : 0 };
 }
 
-// 站在画板前就能按“上”打开。
-export function boardAt(world, player) {
-  if (!player?.isGrounded) return null;
-  for (const room of world.rooms || []) {
-    const spot = boardSpot(world, room.id);
-    if (!spot || spot.platformId !== player.ground?.id) continue;
-    if (Math.abs(player.x - spot.x) < BOARD_REACH) return spot;
-  }
+// 站在画板前就能按“上”打开。2026-12-11：关卡里的画板已取消，交互一并关掉。
+export function boardAt() {
   return null;
 }

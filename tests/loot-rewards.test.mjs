@@ -24,7 +24,7 @@ test('每五只小怪掉一份补给，一章最多四份，生存辅助加强�
   assert.equal(loot.drops.length, Math.min(LOOT_MAX, Math.floor(defeated.length / LOOT_EVERY)));
   assert.equal(defeated.indexOf(loot.drops[0].enemyId), LOOT_EVERY - 1, '第五只小怪第一次掉落');
   assert.ok(loot.drops.every(drop => drop.skill), '每份补给都带一个本领');
-  assert.deepEqual(Object.keys(LIFE_CHOICES), ['heal', 'heart', 'life', 'reserve', 'skill']);
+  assert.deepEqual(Object.keys(LIFE_CHOICES), ['heal', 'life', 'skill']);
   const survival = newSurvival(), enemyId = loot.drops[0].enemyId;
   loot.pendingId = enemyId;
   survival.hp = 40;
@@ -38,10 +38,6 @@ test('每五只小怪掉一份补给，一章最多四份，生存辅助加强�
   loot.pendingId = third;
   assert.equal(chooseLifeLoot(loot, adventure, survival, third, 'skill'), true);
   assert.equal(Object.keys(adventure.upgrades).length > 0, true, '本领当场学会');
-  const fourth = loot.drops[3].enemyId;
-  loot.pendingId = fourth;
-  assert.equal(chooseLifeLoot(loot, adventure, survival, fourth, 'heart'), true);
-  assert.equal(survival.maxHp, 120, '血量上限 +20');
   const point = lootPosition(dropped().world, loot.drops[0]);
   assert.ok(Number.isFinite(point.x));
 });
@@ -63,9 +59,10 @@ test('首领奖励给成长材料与生存补给，碎片按偏高值', () => {
   const adventure = starterAdventure(42, recommendedStarter('sister'));
   const survival = newSurvival();
   const boss = doorChoices(adventure, 'room:test:1', 'boss', survival);
+  assert.equal(boss.length, 3, '奖励只给 3 张卡');
   assert.equal(boss[0].rarity, 'legendary');
   assert.ok(boss.some(choice => choice.type === 'growth'), '首领奖励带成长材料');
   const elite = doorChoices(adventure, 'room:test:2', 'elite', survival);
-  assert.ok(elite.length >= 3);
+  assert.equal(elite.length, 3);
   assert.ok(RARITY_FRAGMENTS.legendary >= 10 && RARITY_FRAGMENTS.epic >= 6, '碎片按偏高值');
 });

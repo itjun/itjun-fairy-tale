@@ -80,24 +80,21 @@ test('画片和进度跟着这次冒险走，旧存档没有这一块也能读',
   assert.ok(!isValidPaintings([]));
 });
 
-test('每间房门口都有一块画板，站在台子上就能按到', () => {
+test('关卡里的画板已取消，站在门口也按不开', () => {
   for (const stage of PLAYABLE_WORLDS) {
     const world = createRoomWorld(42, stage.id);
     assert.ok(world.rooms.length >= 1, `${stage.id} 没有房间`);
     for (const room of world.rooms) {
       const board = boardSpot(world, room.id);
-      assert.ok(board, `${stage.id} 第 ${room.id} 间房没有画板`);
+      assert.ok(board, `${stage.id} 第 ${room.id} 间房仍有落点数据`);
       const platform = world.platforms[board.platformId];
-      assert.ok(platform, '画板要落在平台上');
-      assert.ok(Math.abs(board.x - platform.x) <= platform.width / 2, '画板要站在平台上');
       const player = { isGrounded: true, ground: platform, x: board.x, y: platform.y };
-      assert.equal(boardAt(world, player)?.roomId, room.id);
-      assert.equal(boardAt(world, { isGrounded: false, ground: null, x: board.x, y: platform.y }), null);
+      assert.equal(boardAt(world, player), null);
     }
   }
 });
 
-test('画板只在脚下那间房旁边才认，远处按不到', () => {
+test('远处同样按不到画板', () => {
   const stage = PLAYABLE_WORLDS[0];
   const world = createRoomWorld(42, stage.id);
   const room = world.rooms[0];

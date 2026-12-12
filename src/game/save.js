@@ -4,7 +4,7 @@ import { isValidSurvival, migrateSurvival } from './characters.js';
 import { createRoomWorld } from '../../shared/room-world.js';
 import { isValidAdventure, isValidJourney, migrateAdventure, migratePendingReward } from './adventure.js';
 import { bossBaseline, bossMaxHp } from '../../shared/boss-health.js';
-import { ADVENTURE_GENERATION_VERSION, WEAPONS } from '../../shared/adventure-catalog.js';
+import { ADVENTURE_GENERATION_VERSION, WEAPONS, LEGACY_WEAPON_SKILLS } from '../../shared/adventure-catalog.js';
 import { isValidBossState } from './bosses.js';
 import { isValidCombatLoot } from './combat-loot.js';
 import { findStage } from '../../shared/levels.js';
@@ -77,6 +77,23 @@ function readSave(key, storage) {
     if(run.scoringVersion!==3 || !['playing','paused','completed','ended'].includes(run.status) || run.players!==1 || !Number.isInteger(run.seed) || !Number.isFinite(state.elapsed) || state.elapsed<0 || state.seed!==run.seed || state.levelId!==run.levelId) return null;
     const stage=findStage(run.levelId);
     if (!isValidSurvival(state.survival) || state.isCompleted && state.survival.phase !== 'alive' || run.status === 'ended' && state.survival.phase !== 'over') return null;
+    // 迁移会把绑定/主武器收成合法形式；明显坏掉的要先挡掉，不能被迁移“修好”。
+    {
+      const adventure = state.adventure;
+      const loadout = adventure.loadouts?.[0];
+      if (loadout?.weapon && !(WEAPONS[loadout.weapon] || LEGACY_WEAPON_SKILLS.includes(loadout.weapon))) return null;
+      const bindings = adventure.attackBindings;
+      if (bindings !== undefined) {
+        if (!Array.isArray(bindings) || bindings.length !== 3) return null;
+        const [weapon, second, third] = bindings;
+        if (!weapon || !(WEAPONS[weapon] || LEGACY_WEAPON_SKILLS.includes(weapon))) return null;
+        const known = id => !id || WEAPONS[id] || LEGACY_WEAPON_SKILLS.includes(id) || !!adventure.magic?.ranks?.[id];
+        if (!known(second) || !known(third)) return null;
+      }
+    }
+    // 先把旧特效武器迁成主动技，再做格式校验，否则旧档会被直接丢掉。
+    migrateAdventure(state.adventure);
+    migratePendingReward(state.adventure, state.journey);
     if (!isValidAdventure(state.adventure, 1) || !isValidJourney(state.journey, 1)) return null;
     const cycle = state.adventure.cycle || 1;
     const world=createRoomWorld(run.seed,stage,cycle);
@@ -171,6 +188,11 @@ function readSave(key, storage) {
       const boss = state.enemies[world.rooms[0].bossId - 1];
       if (!boss.isDormant || boss.isDefeated || state.rooms.cleared.length) return null;
     }
+    // 旧档可能还记着已迁成主动技的武器冷却键，先清掉再校验。
+    for (const player of state.players || []) {
+      if (player.weaponCycles) for (const id of Object.keys(player.weaponCycles)) if (!WEAPONS[id]) delete player.weaponCycles[id];
+      if (player.weaponShots) for (const id of Object.keys(player.weaponShots)) if (!WEAPONS[id]) delete player.weaponShots[id];
+    }
     if(!isValidProjectiles(state.projectiles,world))return null;
     if (!isValidCombatLoot(state.combatLoot,world,state.defeatedIds)) return null;
     if (state.combatLoot?.pendingId!=null && (state.survival.phase!=='alive'||state.isCompleted||state.journey.pending)) return null;
@@ -178,7 +200,6 @@ function readSave(key, storage) {
     if (state.players.some(p => p.weaponShots && Object.entries(p.weaponShots).some(([id,value])=>!WEAPONS[id] || !Number.isFinite(value) || value<0 || value>2))) return null;
     if (state.players.some(p => !isOptionalNumber(p.attackRemaining, 2.500001) || !isOptionalNumber(p.companionRemaining, 3.000001))) return null;
     state.survival = migrateSurvival(state.survival);
-    migrateAdventure(state.adventure);migratePendingReward(state.adventure,state.journey);
     return saved;
   } catch { return null; }
 }

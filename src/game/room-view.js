@@ -43,7 +43,7 @@ export class RoomViews {
       } });
     }
     for (const room of world.rooms) {
-      this.addPaintingBoard(room);
+      // 2026-12-11：取消每间房门口的大画板（画报），不再挡路。
       for (const encounter of room.encounters || []) this.addBarrier(room, encounter);
       const spot = dropPosition(world, room);
       if (room.reward && !DOOR_REWARDS[room.reward].isChoice) {

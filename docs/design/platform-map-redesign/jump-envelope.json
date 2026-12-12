@@ -1,0 +1,318 @@
+{
+  "rules": {
+    "speed": 6,
+    "gravity": 23,
+    "jump": 12.6,
+    "radius": 0.28,
+    "coyote": 0.14,
+    "buffer": 0.16
+  },
+  "limits": {
+    "single": {
+      "apex": 3.398958333333337,
+      "flatDistance": 6.499999999999985
+    },
+    "double": {
+      "apex": 6.7975000000000065,
+      "flatDistance": 11.150000000000023
+    }
+  },
+  "single": [
+    {
+      "rise": 0,
+      "maxGap": 5
+    },
+    {
+      "rise": 0.6,
+      "maxGap": 4.6
+    },
+    {
+      "rise": 1.2,
+      "maxGap": 4.2
+    },
+    {
+      "rise": 1.8,
+      "maxGap": 4
+    },
+    {
+      "rise": 2,
+      "maxGap": 3.8
+    },
+    {
+      "rise": 2.4,
+      "maxGap": 3.4
+    },
+    {
+      "rise": 2.8,
+      "maxGap": 3
+    },
+    {
+      "rise": 3,
+      "maxGap": 2.8
+    },
+    {
+      "rise": 3.2,
+      "maxGap": 2.4
+    }
+  ],
+  "edge": [
+    {
+      "rise": 0,
+      "maxGap": 6.8
+    },
+    {
+      "rise": 0.6,
+      "maxGap": 6.4
+    },
+    {
+      "rise": 1.2,
+      "maxGap": 6
+    },
+    {
+      "rise": 1.8,
+      "maxGap": 5.8
+    },
+    {
+      "rise": 2,
+      "maxGap": 5.6
+    },
+    {
+      "rise": 2.4,
+      "maxGap": 5.2
+    },
+    {
+      "rise": 2.8,
+      "maxGap": 4.8
+    },
+    {
+      "rise": 3,
+      "maxGap": 4.6
+    },
+    {
+      "rise": 3.2,
+      "maxGap": 4.2
+    }
+  ],
+  "double": [
+    {
+      "rise": 0,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 0.6,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 1.2,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 1.8,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 2,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 2.4,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 2.8,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 3,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 3.2,
+      "maxGap": 7.2
+    }
+  ],
+  "late": [
+    {
+      "rise": 0,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 0.6,
+      "maxGap": 7.2
+    },
+    {
+      "rise": 1.2,
+      "maxGap": 7
+    },
+    {
+      "rise": 1.8,
+      "maxGap": 6.6
+    },
+    {
+      "rise": 2,
+      "maxGap": 6.4
+    },
+    {
+      "rise": 2.4,
+      "maxGap": 6
+    },
+    {
+      "rise": 2.8,
+      "maxGap": 5.6
+    },
+    {
+      "rise": 3,
+      "maxGap": 5.4
+    },
+    {
+      "rise": 3.2,
+      "maxGap": 5.2
+    }
+  ],
+  "gaps": [
+    0.8,
+    1,
+    1.2,
+    1.4,
+    1.6,
+    1.8,
+    2,
+    2.2,
+    2.4,
+    2.6,
+    2.8,
+    3,
+    3.2,
+    3.4,
+    3.6,
+    3.8,
+    4,
+    4.2,
+    4.4,
+    4.6,
+    4.8,
+    5,
+    5.2,
+    5.4,
+    5.6,
+    5.8,
+    6,
+    6.2,
+    6.4,
+    6.6,
+    6.8,
+    7,
+    7.2
+  ],
+  "rises": [
+    0,
+    0.6,
+    1.2,
+    1.8,
+    2,
+    2.4,
+    2.8,
+    3,
+    3.2
+  ],
+  "design": [
+    {
+      "id": "flat",
+      "name": "平地小跳",
+      "kind": "主路",
+      "rise": 0,
+      "maxGap": 2.4,
+      "minLanding": 6,
+      "singleRate": 1,
+      "runThroughSpare": 1.85,
+      "shortStations": 32,
+      "rescueRate": 1,
+      "lateRate": 1,
+      "pass": true
+    },
+    {
+      "id": "half",
+      "name": "上半层",
+      "kind": "主路",
+      "rise": 0.6,
+      "maxGap": 2.4,
+      "minLanding": 6,
+      "singleRate": 1,
+      "runThroughSpare": 2.15,
+      "shortStations": 38,
+      "rescueRate": 1,
+      "lateRate": 1,
+      "pass": true
+    },
+    {
+      "id": "step",
+      "name": "上一层",
+      "kind": "主路",
+      "rise": 1.2,
+      "maxGap": 2.2,
+      "minLanding": 6,
+      "singleRate": 1,
+      "runThroughSpare": 2.3,
+      "shortStations": 41,
+      "rescueRate": 1,
+      "lateRate": 1,
+      "pass": true
+    },
+    {
+      "id": "ledge",
+      "name": "上高台",
+      "kind": "主路",
+      "rise": 1.8,
+      "maxGap": 1.8,
+      "minLanding": 6,
+      "singleRate": 1,
+      "runThroughSpare": 2.3,
+      "shortStations": 40,
+      "rescueRate": 1,
+      "lateRate": 1,
+      "pass": true
+    },
+    {
+      "id": "bonus",
+      "name": "支路高台",
+      "kind": "支路",
+      "rise": 2.4,
+      "maxGap": 1.2,
+      "minLanding": 6,
+      "singleRate": 1,
+      "runThroughSpare": 2.15,
+      "shortStations": 38,
+      "rescueRate": 1,
+      "lateRate": 1,
+      "pass": true
+    },
+    {
+      "id": "drop",
+      "name": "往下跳",
+      "kind": "主路",
+      "rise": -1.2,
+      "maxGap": 3,
+      "minLanding": 6,
+      "singleRate": 1,
+      "runThroughSpare": 1.9,
+      "shortStations": 33,
+      "rescueRate": 1,
+      "lateRate": 1,
+      "pass": true
+    },
+    {
+      "id": "drop-deep",
+      "name": "往下跳两层",
+      "kind": "主路",
+      "rise": -2.4,
+      "maxGap": 3,
+      "minLanding": 6,
+      "singleRate": 1,
+      "runThroughSpare": 1.45,
+      "shortStations": 24,
+      "rescueRate": 1,
+      "lateRate": 1,
+      "pass": true
+    }
+  ]
+}

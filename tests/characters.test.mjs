@@ -27,7 +27,7 @@ test('爸爸护盾先挡伤害，冷却与血量序列化保留，掉坑只扣�
 });
 test('妈妈姐姐按真实发射累计，每四次触发一次；花朵只在首次命中减速附近小怪',()=>{
  for(const character of ['mom','sister']){const s=newSurvival(character),p={x:0,y:0,facing:1};let emissions=0,triggers=0;
- for(let i=0;i<400;i++){const shots=fireAdventureWeapon(p,i/120,{left:0,right:20},'blade');if(shots.length){emissions++;if(recordAttack(s))triggers++;}}
+ for(let i=0;i<400;i++){const shots=fireAdventureWeapon(p,i/120,{left:0,right:20},'moonblade');if(shots.length){emissions++;if(recordAttack(s))triggers++;}}
  assert.equal(triggers,Math.floor(emissions/4));assert.equal(s.attacks,emissions%4);}
  const enemies=[{x:5,y:0},{x:7,y:0},{x:15,y:0}],wave={isFloral:true};
  assert.equal(bloomAtHit(wave,[],enemies,10),null);assert.ok(bloomAtHit(wave,[{enemy:enemies[0]}],enemies,10));assert.equal(enemies[1].slowUntil,12);assert.equal(enemies[2].slowUntil,undefined);assert.equal(bloomAtHit(wave,[{enemy:enemies[0]}],enemies,11),null);

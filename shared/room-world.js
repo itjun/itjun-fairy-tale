@@ -333,14 +333,8 @@ function placeBoss(world, stage, room, floor) {
   return boss;
 }
 
-function placeBalloons(world) {
-  for (const room of world.rooms) {
-    if (room.kind !== 'intro' && room.kind !== 'mechanism' && !world.forest) continue;
-    const start = world.platforms[room.startId];
-    world.supplies.push({ id: `balloon:${room.id}`, kind: 'hotAirBalloon', platformId: start.id,
-      x: start.x + Math.min(3.5, start.width / 2 - .8), y: start.y + 3 });
-  }
-}
+// 2026-12-11：取消关卡里的热气球，不再生成。
+function placeBalloons() {}
 
 // 一章是开场房、三层各两间候选房和首领房。门负责把人送到下一间，种子决定门后是什么。
 export function createRoomWorld(seed, selected, cycle = 1) {

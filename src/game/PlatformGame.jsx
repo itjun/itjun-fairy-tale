@@ -9,7 +9,10 @@ import { DeathPanel } from './DeathPanel.jsx';
 import { recommendedStarter, isValidStarter } from './starter-build.js';
 import { LifeLootPanel } from './LifeLootPanel.jsx';
 import { SkillPicker } from './SkillPicker.jsx';
+import { WeaponPicker } from './WeaponPicker.jsx';
 import { skillOptions } from './skill-selection.js';
+import { switchableWeapons, currentWeapon } from './attack-bindings.js';
+import { WEAPONS } from '../../shared/adventure-catalog.js';
 import { padPlayIntent } from './pad-shortcuts.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, House, Trophy, Check } from '@phosphor-icons/react';
@@ -251,13 +254,32 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     start(); // 选完即回游戏
     return true;
   }
+  // 本领一览里点主动技：只换当前技能，留在这一页，方便再挑。
+  function chooseSkillInOverview(id) {
+    if (!engine.current?.selectSkill(id)) return false;
+    setStats(engine.current.snapshot());
+    persist(engine.current.snapshot(), 'paused');
+    return true;
+  }
   function openPauseTool(tool) {
     if (tool === 'overview') openOverview('paused');
     else {
       if (tool === 'options') setOptionsCategory('game');
+      if (tool === 'weapons') { changeStatus('weapons'); return; }
       if (tool === 'skills') { skillsFrom.current = 'paused'; changeStatus('skills'); return; }
       changeStatus(tool);
     }
+  }
+  function chooseWeapon(id) {
+    const adventure = engine.current?.adventure;
+    if (!adventure || !WEAPONS[id]) return false;
+    adventure.attackBindings = [id, null, null];
+    adventure.revision = (adventure.revision || 0) + 1;
+    engine.current.publish?.(`换上了${WEAPONS[id].name}！`);
+    setStats(engine.current.snapshot());
+    persist(engine.current.snapshot(), 'paused');
+    returnToPause('weapons');
+    return true;
   }
   // 暂停和死亡共用：从第一个世界重来，角色与出发搭配留下。
   function restartAdventure() {
@@ -345,10 +367,14 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
   const isCycleComplete = isResult && isLastAdventureWorld(level);
   const isPickingWorld = status === 'ready' || status === 'worlds';
   const isPauseBook = status === 'paused';
-  const isAdventureDialog = isPickingWorld || isPauseBook || ['reward','camp','life-loot','painting','fallen','ended','overview','options','skills'].includes(status);
+  const isAdventureDialog = isPickingWorld || isPauseBook || ['reward','camp','life-loot','painting','fallen','ended','overview','options','skills','weapons'].includes(status);
   const isGamepad = gamepadState.mode === 'gamepad';
   const locked = lockedItems(readAlbum());
-  const starterBuild = [...starterBuilds[character].weapons.map(id => `weapon:${id}`), ...starterBuilds[character].upgrades.map(id => `upgrade:${id}`)].some(id => locked.includes(id)) ? recommendedStarter(character) : starterBuilds[character];
+  const starterBuild = [
+    ...starterBuilds[character].weapons.map(id => `weapon:${id}`),
+    ...(starterBuilds[character].skills || []).map(id => `spell:${id}`),
+    ...starterBuilds[character].upgrades.map(id => `upgrade:${id}`),
+  ].some(id => locked.includes(id)) ? recommendedStarter(character) : starterBuilds[character];
   const person = CHARACTERS[stats.survival?.character || character];
   function selectReward(index, id, player) {
     if (!engine.current.selectReward(index, id, player)) return;
@@ -412,13 +438,14 @@ export function PlatformGame({ onExit, onBackToWorlds, onLaunchGame, initialSoun
     {isPickingWorld && <WorldPicker levelIndex={levelIndex} isSwitching={status === 'worlds'} freshOnly={entry === 'new' && status === 'ready'} onChoose={chooseWorld} onLaunchGame={landmark => onLaunchGame ? onLaunchGame(landmark) : false} onBack={backFromWorldPicker} />}
     {status === 'camp' && <CharacterCamp character={character} build={starterBuild} locked={locked} isSound={isSound} onBuild={build=>setStarterBuilds(previous=>({...previous,[character]:build}))} onSelect={id => { setCharacter(id); engine.current.selectCharacter(id); }} onBack={() => { enterCamp.current = false; if (!pickerOrigin.current && picked && onBackToWorlds) onBackToWorlds(level.themeId); else changeStatus(pickerOrigin.current ? 'worlds' : 'ready'); }} onStart={()=>{if(engine.current.configureStarter(starterBuild,DEFAULT_DIFFICULTY,locked))start();}}/>}
     {status === 'skills' && <SkillPicker options={skillOptions(stats.adventure)} selected={stats.selectedSkill} onSelect={chooseSkill} onClose={closeSkills} onOverview={() => openOverview('skills')} onExit={exit} />}
+    {status === 'weapons' && <WeaponPicker weapons={switchableWeapons()} current={stats.currentWeapon || currentWeapon(stats.adventure)} onSelect={chooseWeapon} onClose={() => returnToPause('weapons')} />}
     {status==='life-loot'&&stats.pendingLifeLoot!==null&&<LifeLootPanel key={stats.pendingLifeLoot} enemyId={stats.pendingLifeLoot} skill={stats.pendingLifeSkill} adventure={stats.adventure} survival={stats.survival} onChoose={chooseLifeLoot} onLeave={leaveLifeLoot} onExit={exit}/>}
     {['fallen','ended'].includes(status) && stats.survival && <DeathPanel survival={stats.survival} heldKeys={engine.current?.heldKeys || []} onContinue={()=>{if(!engine.current.revive())return false;start();return true;}} onRestart={restartAdventure}/>}
-    {isPauseBook && <PauseBook game={engine.current} focusOnOpen={pauseFocus}
+    {isPauseBook && <PauseBook game={engine.current} stats={stats} focusOnOpen={pauseFocus}
       hasAdventure={!!stats.adventure} error={pauseSaveError} onResume={start} onWorlds={openWorldPicker}
       onAtlas={onBackToWorlds ? returnToAtlas : undefined}
       onGarden={() => { if (savePausedAdventure()) onExit(); }} onRestart={restartAdventure} onTool={openPauseTool} />}
-    {status === 'overview' && stats.adventure && <RunOverview stats={stats} onBack={closeOverview} backLabel={overviewFrom.current === 'playing' ? '继续玩' : overviewFrom.current === 'skills' ? '回到选技能' : '返回暂停'} />}
+    {status === 'overview' && stats.adventure && <RunOverview stats={stats} onBack={closeOverview} backLabel={overviewFrom.current === 'playing' ? '继续玩' : overviewFrom.current === 'skills' ? '回到选技能' : '返回暂停'} onSelectSkill={chooseSkillInOverview} />}
     {status === 'options' && <OptionsPage category={optionsCategory} onCategory={setOptionsCategory} onBack={() => returnToPause('options')} backLabel="返回暂停" isSound={isSound} onSound={toggleSound} runDifficulty={stats.adventure?.difficulty || 'normal'} />}
     {status !== 'playing' && !isAdventureDialog && <div className="adventure-overlay"><section ref={menu} onKeyDown={trapMenuFocus} className="adventure-menu" role="dialog" aria-modal="true" aria-labelledby="adventure-heading">
       <span className="adventure-kicker">带着画里的自己，去看更大的世界</span>

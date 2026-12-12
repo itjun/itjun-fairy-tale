@@ -147,7 +147,7 @@ test('换成光刀就能接着挥斩，弯刀那发仍在飞也不挡', () => {
 });
 
 test('光刀可作为初始武器及探索奖励，四位角色推荐搭配保持不变', () => {
-  assert.deepEqual(['dad', 'mom', 'sister', 'little'].map(id => recommendedStarter(id).weapons[0]), ['blade', 'bubble', 'stars', 'moonblade']);
+  assert.deepEqual(['dad', 'mom', 'sister', 'little'].map(id => recommendedStarter(id).weapons[0]), ['lightblade', 'moonblade', 'boomerang', 'moonblade']);
   const starter = starterAdventure(42, { weapons: ['lightblade'], upgrades: [] });
   assert.ok(starter); assert.deepEqual(activeWeapons(starter), ['lightblade']);
   const a = newAdventure(42), journey = newJourney();
@@ -186,7 +186,7 @@ test('真实引擎手柄长按、暂停和恢复遵循同一挥斩轮次', () =>
 });
 
 test('真实引擎派生攻击音效保留原武器归属', () => {
-  for (const [weapon, kind] of [['seed', 'pulse'], ['bubble', 'pulse'], ['boomerang', 'stars']]) {
+  for (const [weapon, kind] of [['boomerang', 'stars'], ['moonblade', 'pulse'], ['lightblade', 'pulse']]) {
     const game = headless('room'), p = game.players[0];
     game.world.enemies.forEach(e => { e.isDormant = true; });
     const enemy = game.world.enemies[game.world.rooms[game.roomState.roomId].enemyIds[0] - 1];

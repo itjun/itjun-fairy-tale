@@ -7,32 +7,81 @@
   color: #2b4727;
   background: #f6e9ce url('/assets/pause-sketchbook.webp') center / 100% 100% no-repeat;
   font-family: var(--hand-font);
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  overscroll-behavior: none;
+  /* 整页按高度收字号，矮屏也能一次放下全部选项，不出现滚动条。 */
+  --pause-title: clamp(28px, 7.2vh, 72px);
+  --pause-action: clamp(18px, 4.6vh, 42px);
+  --pause-resume: clamp(22px, 5.2vh, 56px);
+  --pause-meta: clamp(14px, 2.8vh, 24px);
+  --pause-gap: clamp(2px, 0.7vh, 10px);
+  --pause-pad-y: clamp(4px, 1.2vh, 16px);
 }
 .pause-photo-page {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 6% 7% 5% 6%;
+  gap: clamp(6px, 1.2vh, 14px);
+  padding: 5% 6% 4% 5%;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
+}
+.pause-status {
+  width: min(100%, 34em);
+  padding: clamp(6px, 1vh, 12px) clamp(10px, 1.4vw, 18px);
+  background: #fff6e3cc;
+  border: 2px solid #c4a06a;
+  border-radius: 12px 10px 14px 11px;
+  font-size: var(--pause-meta);
+  transform: rotate(0.6deg);
+}
+.pause-status-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-bottom: 0.35em;
+}
+.pause-status-hero img {
+  width: clamp(42px, 7vh, 72px);
+  height: clamp(42px, 7vh, 72px);
+  object-fit: contain;
+}
+.pause-status-hero div {
+  display: grid;
+  gap: 0.1em;
+}
+.pause-status-hero strong { font-size: 1.15em; }
+.pause-status ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2em;
+}
+.pause-status li b {
+  display: inline-block;
+  min-width: 2.6em;
+  margin-right: 0.4em;
+  color: #6a8f3a;
 }
 .pause-print {
   position: relative;
   width: 100%;
-  height: 86%;
-  max-height: 57vw;
+  height: min(86%, calc(100% - 8px));
+  max-height: 52vw;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: clamp(6px, 1.7vh, 18px);
-  padding: clamp(8px, 1.3vw, 24px);
+  gap: var(--pause-gap);
+  padding: clamp(6px, 1.1vw, 18px);
   background: #fff4da url('/assets/paper-texture.webp') center / 420px;
   background-blend-mode: multiply;
   border: 2px solid #be9c67;
   border-radius: 1.6% 1% 2% 1%;
   box-shadow: 1px 3px 0 #936f412c;
   transform: rotate(-1deg);
+  min-height: 0;
 }
 .pause-print::before, .pause-print::after {
   content: '';
@@ -50,6 +99,7 @@
   display: block;
   width: 100%;
   height: 100%;
+  min-height: 0;
   object-fit: cover;
   background: #f6ebd5;
   border: 1px solid #bc9a6f;
@@ -64,81 +114,98 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: .5em;
-  min-height: 44px;
-  line-height: 1.2;
+  gap: .45em;
+  min-height: 0;
+  line-height: 1.15;
 }
-.pause-book button svg { width: 1.24em; height: 1.24em; flex: none; }
+.pause-book button svg { width: 1.15em; height: 1.15em; flex: none; }
 #root .pause-book .pause-resume {
   justify-content: center;
   font-weight: bold;
-  font-size: clamp(24px, min(5.1vw, 8.5vh), 92px);
-  padding: .23em .8em .32em;
-  min-height: clamp(54px, 12vh, 124px);
+  font-size: var(--pause-resume);
+  padding: .2em .7em .28em;
+  min-height: calc(var(--pause-resume) * 1.7);
   color: #fffef3;
   background: url('/assets/pause-crayon-stroke.webp') center / 100% 100% no-repeat;
 }
 .pause-menu-page {
-  align-self: center;
-  padding: 0 8% 5% 11%;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--pause-pad-y) 7% var(--pause-pad-y) 10%;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 #root .pause-menu-page h1 {
   display: table;
-  margin: 0 0 clamp(12px, 3vh, 42px);
-  padding: 0 .08em .12em;
+  flex: none;
+  margin: 0 0 clamp(6px, 1.4vh, 18px);
+  padding: 0 .08em .08em;
   border-bottom: .055em solid #df8156;
   border-radius: 0 0 32% 12% / 0 0 12% 5%;
-  font-size: clamp(45px, min(9vw, 14vh), 160px);
+  font-size: var(--pause-title);
   font-weight: bold;
-  line-height: 1.1;
+  line-height: 1.05;
   letter-spacing: .04em;
   color: #2b4727;
-  -webkit-text-stroke: .018em currentColor;
+  -webkit-text-stroke: .014em currentColor;
   -webkit-app-region: drag;
 }
 .pause-actions {
   display: grid;
-  gap: clamp(4px, 1vh, 16px);
+  gap: var(--pause-gap);
+  flex: none;
 }
 .pause-actions button {
   width: 100%;
-  padding: .27em .27em;
-  font-size: clamp(23px, min(3.9vw, 6vh), 72px);
+  padding: .18em .2em;
+  font-size: var(--pause-action);
   text-align: left;
-  -webkit-text-stroke: .012em currentColor;
+  -webkit-text-stroke: .01em currentColor;
   white-space: nowrap;
   font-weight: bold;
 }
-#root .pause-book button:focus-visible { outline: 3px solid #315b39; outline-offset: 3px; }
+#root .pause-book button:focus-visible { outline: 3px solid #315b39; outline-offset: 2px; }
 #root .pause-actions button:is(:focus-visible, :hover),
 html[data-input-mode="gamepad"] #root .pause-actions button:focus {
   background: url('/assets/pause-crayon-stroke.webp') center / 100% 100% no-repeat;
   color: #fffef3;
 }
-html[data-input-mode="gamepad"] #root .pause-book button:focus { outline: 3px solid #315b39; outline-offset: 3px; }
-.pause-playtime { margin: .5em 0 0; padding-left: .3em; color: #5d6b45; font-size: clamp(16px, min(2vw, 3.4vh), 32px); font-weight: bold; letter-spacing: .04em; }
-.pause-error { margin: .7em 0 0; color: #842f22; font-size: clamp(16px, 1.6vw, 23px); }
+html[data-input-mode="gamepad"] #root .pause-book button:focus { outline: 3px solid #315b39; outline-offset: 2px; }
+.pause-playtime {
+  flex: none;
+  margin: clamp(4px, 1vh, 10px) 0 0;
+  padding-left: .2em;
+  color: #5d6b45;
+  font-size: var(--pause-meta);
+  font-weight: bold;
+  letter-spacing: .04em;
+}
+.pause-error { margin: .4em 0 0; color: #842f22; font-size: var(--pause-meta); }
 @media (max-aspect-ratio: 9/10) {
   .pause-book {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1.3fr) minmax(min-content, 1fr);
+    grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr);
     background-size: 239% 100%;
     background-position: right center;
-    padding: max(20px, 4vh) 7vw max(22px, 5vh);
+    padding: max(12px, 2.5vh) 6vw max(14px, 3vh);
+    --pause-title: clamp(26px, 6vh, 48px);
+    --pause-action: clamp(18px, 3.8vh, 32px);
+    --pause-resume: clamp(20px, 4.4vh, 40px);
   }
-  .pause-photo-page { padding: 0 1.5vw 1.5vh; }
-  .pause-print { height: 97%; max-height: none; gap: 5px; }
-  #root .pause-book .pause-resume { min-height: clamp(46px, 7.2vh, 92px); font-size: clamp(25px, 5.8vw, 54px); }
-  .pause-menu-page { align-self: center; padding: 1vh 2vw 0; }
-  #root .pause-menu-page h1 { margin-bottom: 1.2vh; font-size: clamp(32px, 7vw, 70px); }
-  .pause-actions { gap: .6vh; }
-  .pause-actions button { font-size: clamp(23px, 4.9vw, 48px); padding: .12em .3em; }
+  .pause-photo-page { padding: 0 1vw 1vh; }
+  .pause-print { height: 100%; max-height: none; }
+  .pause-menu-page { padding: 0.5vh 2vw 0; justify-content: flex-start; }
 }
-@media (max-height: 495px) and (min-aspect-ratio: 9/10) {
-  #root .pause-menu-page h1 { font-size: clamp(30px, 12vh, 50px); margin-bottom: 2vh; }
-  .pause-actions { gap: 0; }
-  .pause-actions button { font-size: clamp(19px, 5.7vh, 28px); }
-  .pause-print { height: 84%; }
-  #root .pause-book .pause-resume { min-height: 44px; }
+@media (max-height: 560px) and (min-aspect-ratio: 9/10) {
+  .pause-book {
+    --pause-title: clamp(22px, 6.5vh, 36px);
+    --pause-action: clamp(15px, 5vh, 24px);
+    --pause-resume: clamp(18px, 5.5vh, 28px);
+    --pause-meta: clamp(12px, 3vh, 16px);
+    --pause-gap: 0;
+  }
+  .pause-print { height: 82%; }
 }

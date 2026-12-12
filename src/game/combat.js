@@ -59,6 +59,9 @@ function contactTime(x, y, dx, dy, centerX, bottom, width, height, radius) {
   return entry;
 }
 
+// 弯刀和喷火用朝向向量拐弯追怪；其他弹道仍用 direction + slope。
+function usesHeading(wave) { return wave.kind === 'moonblade' || wave.kind === 'flame'; }
+
 const contactScratch = [];
 export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = []) {
   if (!wave.isActive) return [];
@@ -67,15 +70,15 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = []) {
   let isLeavingScreen = false;
   if (wave.flightBounds) {
     const b = wave.flightBounds;
-    const headingX = wave.kind === 'moonblade' ? wave.headingX : wave.direction;
-    const headingY = wave.kind === 'moonblade' ? wave.headingY : wave.slope;
+    const headingX = usesHeading(wave) ? wave.headingX : wave.direction;
+    const headingY = usesHeading(wave) ? wave.headingY : wave.slope;
     for (const [position, heading, low, high] of [[wave.x, headingX, b.left - 2, b.right + 2], [wave.y, headingY, (b.bottom ?? -Infinity) - 2, (b.top ?? Infinity) + 2]]) {
       if (!heading) continue;
       const toEdge = Math.max(0, ((heading > 0 ? high : low) - position) / heading);
       if (toEdge <= distance) { distance = toEdge; isLeavingScreen = true; }
     }
   }
-  const dx = (wave.kind==='moonblade'?wave.headingX:wave.direction) * distance, dy = (wave.kind==='moonblade'?wave.headingY:wave.slope) * distance;
+  const dx = (usesHeading(wave) ? wave.headingX : wave.direction) * distance, dy = (usesHeading(wave) ? wave.headingY : wave.slope) * distance;
   const radius = wave.kind === 'bubble' ? 0.65 : (wave.radius ?? 0.25);
   const minX = Math.min(wave.x, wave.x + dx) - radius, maxX = Math.max(wave.x, wave.x + dx) + radius;
   const minY = Math.min(wave.y, wave.y + dy) - radius, maxY = Math.max(wave.y, wave.y + dy) + radius;

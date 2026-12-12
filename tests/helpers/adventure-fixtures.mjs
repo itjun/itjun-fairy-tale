@@ -49,8 +49,15 @@ export function roomFixture(mode = 'door', levelId = WORLD_ACTS[0].id, { seed = 
   const adventure = isBossRoom ? newAdventure(seed) : starterAdventure(seed, recommendedStarter(survival.character));
   adventure.ruleset = 9; adventure.difficulty = 'easy'; adventure.locked = [];
   if (['boss', 'boss-high', 'finish', 'stack'].includes(mode)) {
-    adventure.weapons = ['blade', 'bubble', 'boomerang']; adventure.loadouts[0].weapons = [...adventure.weapons]; adventure.loadouts[0].weapon = adventure.weapons[0];
+    adventure.weapons = ['lightblade', 'moonblade', 'boomerang']; adventure.loadouts[0].weapons = [...adventure.weapons]; adventure.loadouts[0].weapon = adventure.weapons[0];
     adventure.attackBindings = [adventure.weapons[0], null, null];
+    for (const id of ['blade', 'bubble']) {
+      adventure.magic.ranks[id] = 1;
+      adventure.magic.equipped.push(id);
+      adventure.magic.cooldowns ||= {};
+      adventure.magic.cooldowns[id] = 0;
+    }
+    adventure.magic.selected = 'blade';
     adventure.growth = { collected: 3, power: 2, hearts: 3 }; adventure.effects = { rainbowBoost: 40 };
     survival.maxHp = 160; survival.hp = 140;
   }

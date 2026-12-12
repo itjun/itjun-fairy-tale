@@ -1,13 +1,13 @@
 import { randomGenerator } from '../../shared/random.js';
 import { WEAPONS, UPGRADES } from '../../shared/adventure-catalog.js';
-import { RARITIES, ROOM_TIERS, SPELLS } from '../../shared/combat-catalog.js';
+import { RARITIES, ROOM_TIERS, SPELLS, BURST_SKILLS } from '../../shared/combat-catalog.js';
 import { resourcesFor, heal } from './expedition.js';
 import { weaponRank } from './adventure.js';
 import { setCounts } from './sets.js';
 
 // 第 9 版的奖励：门上写的是哪一类，清完房就出哪一类的三张卡。
 export const TIER_TITLES = Object.freeze({
-  'door-weapon': '选一把武器', 'door-upgrade': '选一个本领', 'door-spell': '选一个大招', elite: '打赢精英，选一份奖励', boss: '打赢首领，选一份奖励',
+  'door-weapon': '武器多一发', 'door-upgrade': '选一个被动本领', 'door-spell': '选一个主动技能', elite: '打赢精英，选一份奖励', boss: '打赢首领，选一份奖励',
 });
 export const SHOP_ITEMS = Object.freeze({
   heal: { name: '回血 50', hint: '马上回 50 点血', price: 4, image: 'supply-medkit' },
@@ -21,9 +21,13 @@ function hash(text) { let value = 2166136261; for (const char of text) value = M
 function isOpen(adventure, type, id) { return !adventure.locked?.includes(`${type}:${id}`); }
 function pools(adventure, survival) {
   const weapons = Object.keys(WEAPONS).filter(id => weaponRank(adventure, id) < 99 && isOpen(adventure, 'weapon', id)).map(id => ({ type: 'weapon', id }));
-  const upgrades = Object.entries(UPGRADES).filter(([id, item]) => (adventure.upgrades[id] || 0) < (item.maxRank || 1) && (!item.weapon || adventure.weapons.includes(item.weapon)) && isOpen(adventure, 'upgrade', id)).map(([id]) => ({ type: 'upgrade', id }));
-  const spells = Object.keys(SPELLS).filter(id => (adventure.magic?.ranks[id] || 0) < 3 && isOpen(adventure, 'spell', id)).map(id => ({ type: 'spell', id }));
-  const legends = [...weapons, ...Object.keys(SPELLS).filter(id => isOpen(adventure, 'spell', id) && ((adventure.magic?.ranks[id] || 0) < 3 || adventure.qualities?.[`spell:${id}`] !== 'legendary')).map(id => ({ type: 'spell', id })),
+  const upgrades = Object.entries(UPGRADES).filter(([id, item]) => (adventure.upgrades[id] || 0) < (item.maxRank || 1)
+    && (!item.weapon || adventure.weapons.includes(item.weapon))
+    && (!item.skill || adventure.magic?.equipped?.includes(item.skill))
+    && isOpen(adventure, 'upgrade', id)).map(([id]) => ({ type: 'upgrade', id }));
+  const activeIds = [...Object.keys(SPELLS), ...Object.keys(BURST_SKILLS)];
+  const spells = activeIds.filter(id => (adventure.magic?.ranks[id] || 0) < 3 && isOpen(adventure, 'spell', id)).map(id => ({ type: 'spell', id }));
+  const legends = [...weapons, ...activeIds.filter(id => isOpen(adventure, 'spell', id) && ((adventure.magic?.ranks[id] || 0) < 3 || adventure.qualities?.[`spell:${id}`] !== 'legendary')).map(id => ({ type: 'spell', id })),
     ...(!survival || survival.lives < 999 ? [{ type: 'supply', id: 'life' }] : []), ...(!adventure.counterShield ? [{ type: 'legend', id: 'counterShield' }] : [])];
   // 2026-12-11：成长材料与生存补给也放进奖励池，游玩中就能拿到加强与血瓶。
   const growth = [{ type: 'growth', id: 'power' }, { type: 'growth', id: 'heart' }];
@@ -55,8 +59,8 @@ export function doorChoices(adventure, eventId, tier, survival, { rarityBonus = 
   if (tier === 'door-upgrade') { pick(favored); fill(upgrades, weapons); }
   if (tier === 'door-spell') { pick(spells); pick(spells); fill(upgrades, weapons); }
   if (tier === 'elite') { pick([...weapons, ...spells], 'epic') || pick(upgrades, 'epic'); pick(favored); fill(upgrades, weapons, growth, supplies); }
-  // 首领四张卡：传奇保底、史诗本领、成长材料、再加一张稀有攻法。
-  if (tier === 'boss') { pick(legends, 'legendary'); pick(upgrades, 'epic') || pick(weapons, 'epic'); pick(growth, 'epic'); pick([...weapons, ...spells], 'rare'); fill(upgrades, weapons, supplies); }
+  // 首领三张卡：传奇保底、史诗本领、再加一张成长或攻法（2026-12-11：奖励只给 3 个，画面才不乱）。
+  if (tier === 'boss') { pick(legends, 'legendary'); pick(upgrades, 'epic') || pick(weapons, 'epic'); pick(growth, 'epic') || pick([...weapons, ...spells], 'rare'); fill(upgrades, weapons, supplies); }
   if (!result.length) result.push({ type: 'supply', id: 'fragments', rarity: 'common' });
   if (isTierUp) for (const choice of result) choice.rarity = RARITY_ORDER[Math.min(3, RARITIES[choice.rarity].rank + 1)];
   return result;

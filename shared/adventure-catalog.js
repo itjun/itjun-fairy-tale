@@ -52,17 +52,16 @@ export const EXPANDED_THEME_MONSTERS = Object.freeze({
   cartoon: ['toy', 'candy', 'fish', 'firefly', 'paint', 'bell', 'ink', 'moth', 'twins', 'plane', 'octopus', 'oval', 'tri', 'box'],
   desert: ['sandcastle', 'burrow', 'wool', 'moth', 'crab', 'dandelion', 'leafshield', 'jelly', 'puff', 'balloon', 'bell', 'tri', 'box'],
 });
+// 2026-12-11：基础武器只留三把（J/Q）；喷火、泡泡等特效打法迁到主动技能（K）。
+// 游玩中三把都能随时切换，不必先捡到；捡到同种才叠发射数与伤害。
 export const WEAPONS = Object.freeze({
   lightblade: { name:'近战光刀', shortName:'光刀', image:'weapon-lightblade', hint:'伤害 96，挥出大型刀光，每刀可砍碎一发敌方攻击', damage:96, interval:0.4, family:'power', isMelee:true },
-  flame: { name:'彩笔火龙', shortName:'火龙', image:'weapon-flame', hint:'伤害 18，火焰追随目标高度，命中或出屏后再发', damage:18, interval:0.2, family:'power' },
-  blade: { name: '贯穿光刃', shortName: '光刃', image: 'light-wave', hint: '伤害 30，穿过平台，命中或出屏后再发', damage:30, interval:0.4, family: 'power' },
   moonblade: { name: '圆月弯刀', shortName: '弯刀', image: 'weapon-moonblade', hint: '伤害 48，月牙自动追敌，命中或出屏后再发', damage:48, interval:0.4, family: 'flight' },
-  bubble: { name: '魔法泡泡', shortName: '泡泡', image: 'magic-bubble', hint: '伤害 55，命中爆开，本轮结束后再发', damage:55, interval:0.75, family: 'bubble' },
-  stars: { name: '彩虹星雨', shortName: '星雨', image: 'collectible-star', hint: '每星伤害 32，命中或出屏后再发，可叠加数量', damage:32, interval:0.65, family: 'flight' },
   boomerang: { name: '回旋星镖', shortName: '星镖', image: 'weapon-boomerang', hint: '伤害 34，旋转追敌，命中或出屏后再发', damage:34, interval:0.8, family: 'flight' },
-  seed: { name: '花种弹', shortName: '花种', image: 'weapon-seed', hint: '伤害 72，花种穿过平台，命中开花，本轮结束后再发', damage:72, interval:1, family: 'nature' },
-  firefly: { name: '萤火法杖', shortName: '萤火', image: 'weapon-firefly', hint: '伤害 22，追踪前方目标，命中或出屏后再发', damage:22, interval:0.3, family: 'nature' },
 });
+export const BASIC_WEAPONS = Object.freeze(Object.keys(WEAPONS));
+// 旧档武器 id → 主动技能；迁移时从武器库挪进 magic.equipped。
+export const LEGACY_WEAPON_SKILLS = Object.freeze(['flame', 'bubble', 'blade', 'stars', 'seed', 'firefly']);
 export const UPGRADES = Object.freeze({
   petal: { name: '花瓣护心', hint: '打败 12 只小怪，回血 10', image: 'upgrade-petal', family: 'nature', category: 'survival' },
   armor: { name: '叶片护甲', hint: '每片区域挡一次伤害，不能挡掉坑', image: 'monster-leafshield', family: 'nature', category: 'survival' },
@@ -88,12 +87,12 @@ export const UPGRADES = Object.freeze({
   chain: { maxRank: 3, name: '连锁光点', hint: '光点跳向附近的小怪', image: 'upgrade-chain', family: 'nature' },
   area: { maxRank: 3, name: '范围加宽', hint: '攻击变大，更容易打中', image: 'magic-bubble', family: 'bubble' },
   rapid: { maxRank: 3, name: '轻快连发', hint: '弹道飞得更快，回气更短，本轮结束后再发', image: 'light-wave', family: 'power' },
-  wide: { maxRank: 3, name: '宽宽光刃', hint: '光刃更高，打到更多小怪', image: 'light-wave', family: 'power', weapon: 'blade' },
-  linger: { name: '泡泡滞留', hint: '泡泡爆开后，还会闪两下', image: 'magic-bubble', family: 'bubble', weapon: 'bubble' },
-  fan: { maxRank: 3, name: '满天星雨', hint: '更多星星向上下散开', image: 'collectible-star', family: 'flight', weapon: 'stars' },
+  wide: { maxRank: 3, name: '宽宽光刃', hint: '光刃主动技更高，打到更多小怪', image: 'light-wave', family: 'power', skill: 'blade' },
+  linger: { name: '泡泡滞留', hint: '泡泡主动技爆开后，还会闪两下', image: 'magic-bubble', family: 'bubble', skill: 'bubble' },
+  fan: { maxRank: 3, name: '满天星雨', hint: '星雨主动技更多星星向上下散开', image: 'collectible-star', family: 'flight', skill: 'stars' },
   returnSplit: { name: '回程分裂', hint: '命中后，向后散出两颗星', image: 'upgrade-return-split', family: 'flight', weapon: 'boomerang' },
-  bloom: { name: '再次开花', hint: '花种命中后，再开一朵花', image: 'flower', family: 'nature', weapon: 'seed' },
-  seek: { name: '萤火接力', hint: '多一只萤光，一起追小怪', image: 'weapon-firefly', family: 'nature', weapon: 'firefly' },
+  bloom: { name: '再次开花', hint: '花种主动技命中后，再开一朵花', image: 'flower', family: 'nature', skill: 'seed' },
+  seek: { name: '萤火接力', hint: '萤火主动技多一只萤光，一起追小怪', image: 'weapon-firefly', family: 'nature', skill: 'firefly' },
   magnet: { maxRank: 3, name: '宝物磁吸', hint: '附近宝物，自动飞过来', image: 'upgrade-magnet', family: 'nature' },
   shield: { maxRank: 3, name: '轻碰护罩', hint: '碰到小怪后，保护更久', image: 'magic-bubble', family: 'frost' },
   air: { maxRank: 3, name: '轻盈转向', hint: '在空中轻松飞远一点', image: 'collectible-balloon', family: 'flight' },

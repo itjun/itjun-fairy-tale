@@ -175,7 +175,7 @@ export function buildForestRescue(world, stage, builder, placeBoss) {
   const battlePerch = world.platforms.find(p => p.x === 6 && p.y === 2.4);
   forest.lowerVine = { ...forest.vine, topId: battlePerch.id, maxY: battlePerch.y - .15 };
   const boss = placeBoss(world, stage, room, nest);
-  world.bossArenas = [{ id: 0, bossId: boss.id, floorId: nest.id, exitId: exit.id, left: -15, right: 15, y: 0, layout: 'platform', isLocked: true }];
+  world.bossArenas = [{ id: 0, bossId: boss.id, floorId: nest.id, exitId: exit.id, left: -15, right: 15, y: nest.y, layout: 'platform', isLocked: true }];
   world.supplies.push({ id: 'medkit:0', kind: 'medkit', platformId: nest.id, x: -12, y: 1 });
   const canopyTop = stage.baseId ? Math.max(...world.platforms.filter(p=>!p.isCave).map(p=>p.y)) : crownTop.y;
   Object.assign(room, { startId: nest.id, exitId: exit.id, exitPlatformIds: [exit.id], left: -16, right: 242, bottom: 0, top: canopyTop + 5, fallY: -8 });

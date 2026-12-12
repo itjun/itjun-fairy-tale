@@ -1,15 +1,21 @@
 import { fireSkill, stepWave, damageEnemy } from './combat.js';
-import { upgradePower, weaponShotCount } from './adventure.js';
+import { upgradePower, weaponShotCount, skillRank } from './adventure.js';
 import { WEAPONS } from '../../shared/adventure-catalog.js';
-import { weaponDamage } from './growth.js';
+import { BURST_SKILLS, isBurstSkill } from '../../shared/combat-catalog.js';
+import { weaponDamage, attackDamage } from './growth.js';
 import { placeLightblade, stepLightblade } from './melee.js';
 import { currentWeapon } from './attack-bindings.js';
+import { isBurstReady } from './magic.js';
+
+export const PROJECTILE_KINDS = Object.freeze([
+  ...Object.keys(WEAPONS), ...Object.keys(BURST_SKILLS), 'pulse',
+]);
 
 export function attackSource(wave) {
-  return WEAPONS[wave.firingWeapon] ? wave.firingWeapon : wave.source || wave.kind;
+  return WEAPONS[wave.firingWeapon] || isBurstSkill(wave.firingWeapon) ? wave.firingWeapon : wave.source || wave.kind;
 }
 
-// 只发射当前手上那把武器；换武器由 Q 在游玩中即时切换。
+// 只发射当前手上那把基础武器；换武器由 Q 在游玩中即时切换。
 export function fireLoadout(player, elapsed, bounds, adventure, index = 0, activeWaves = player.weaponWaves || [], weapon = currentWeapon(adventure)) {
   if (!WEAPONS[weapon] || weapon !== currentWeapon(adventure)
       || adventure.magic?.active.length || adventure.magic?.gap > 0
@@ -24,9 +30,7 @@ export function fireLoadout(player, elapsed, bounds, adventure, index = 0, activ
   player.weaponCycles[weapon] = ((player.weaponCycles[weapon] || 0) + 1) % 60;
   if (adventure.qualities?.[`weapon:${weapon}`] === 'legendary') {
     const root = waves[0];
-    if(weapon==='blade')waves.push({...root,direction:-root.direction,remaining:Math.max(2,(root.x-(root.direction>0?bounds.left:bounds.right))*root.direction),damage:Math.round(root.damage*.5),powers:{},hitIds:new Set()});
-    if(weapon==='stars'&&player.weaponCycles[weapon]%4===0)for(const slope of [-.3,0,.3])waves.push({...root,slope,damage:Math.round(root.damage*.5),powers:{},hitIds:new Set()});
-    if(weapon==='flame'&&player.weaponCycles[weapon]%15===0)for(let i=0;i<4;i++)waves.push({...root,kind:'pulse',source:'flame',x:root.x+root.direction*4,y:root.y+1.5,delay:.3*i,age:0,radius:3,damage:Math.round(root.damage*1.5),powers:{}});
+    if(weapon==='boomerang'&&player.weaponCycles[weapon]%1===0){/* 星镖传奇在 step 里处理 */}
   }
   waves.forEach(wave => { wave.firingWeapon = weapon; wave.ownerIndex = index; });
   player.weaponWaves = activeWaves.filter(wave => wave.isActive).concat(waves);
@@ -34,7 +38,8 @@ export function fireLoadout(player, elapsed, bounds, adventure, index = 0, activ
 }
 
 export function fireAdventureWeapon(player, elapsed, bounds, weapon, powers = {}) {
-  const base = fireSkill(player, elapsed, bounds, weapon === 'bubble' ? weapon : 'blade');
+  if (!WEAPONS[weapon]) return [];
+  const base = fireSkill(player, elapsed, bounds, 'blade');
   if (!base.length) return [];
   const root = base[0];
   if (weapon === 'lightblade') {
@@ -53,20 +58,92 @@ export function fireAdventureWeapon(player, elapsed, bounds, weapon, powers = {}
   let shots = base;
   if (weapon === 'boomerang') shots = [{ ...root, kind: weapon, speed: 22 }];
   if (weapon === 'moonblade') shots = [{ ...root, kind:weapon, speed:20, remaining:Math.max(40, root.remaining * 2), targetId:null, headingX:root.direction, headingY:0 }];
-  if (weapon === 'seed') shots = [{ ...root, kind: weapon, speed: 13, slope: 0.08 }];
-  if (weapon === 'firefly') shots = [{ ...root, kind:weapon, speed:18 }];
-  if (weapon === 'flame') shots = [{...root,kind:weapon,speed:32,slope:0}];
-  if (weapon === 'stars') shots = [{ ...root, kind:weapon }];
   const count=weaponShotCount(weapon,powers);
-  shots=shots.flatMap(shot=>Array.from({length:count},(_,i)=>({...shot,y:shot.y+i*Math.min(.65,2/Math.max(1,count-1)),slope:weapon==='stars'?(i-(count-1)/2)*Math.min(.16,.9/Math.max(1,count-1)):shot.slope,hitIds:new Set()})));
+  shots=shots.flatMap(shot=>Array.from({length:count},(_,i)=>({...shot,y:shot.y+i*Math.min(.65,2/Math.max(1,count-1)),slope:shot.slope,hitIds:new Set()})));
   if(weapon==='moonblade')shots.forEach((shot,i)=>{
     const offset=i-(count-1)/2,angle=offset*Math.min(.24,1.2/Math.max(1,count-1));
     shot.y=root.y+offset*Math.min(.4,1.6/Math.max(1,count-1));
     shot.headingX=Math.cos(angle)*root.direction;shot.headingY=Math.sin(angle);shot.targetOffset=i;
   });
   player.nextShot = elapsed + WEAPONS[weapon].interval / (1 + 0.18 * (powers.rapid || 0));
-  return shots.map(shot => ({ ...shot, speed:shot.speed * (1 + 0.18 * (powers.rapid || 0)), flightBounds:{...bounds}, damage:weaponDamage(weapon,powers.attackGrowth || 0,powers.weaponRank || 1), powers: { ...powers }, burstRadius: 3.8 + (powers.area || 0) * 0.7, radius: (weapon==='moonblade'?.7:.25) + (powers.area || 0) * 0.12 + (weapon === 'blade' ? (powers.wide || 0) * 0.25 : 0), hitIds: new Set(shot.hitIds) }));
+  return shots.map(shot => ({ ...shot, speed:shot.speed * (1 + 0.18 * (powers.rapid || 0)), flightBounds:{...bounds}, damage:weaponDamage(weapon,powers.attackGrowth || 0,powers.weaponRank || 1), powers: { ...powers }, burstRadius: 3.8 + (powers.area || 0) * 0.7, radius: (weapon==='moonblade'?.7:.25) + (powers.area || 0) * 0.12, hitIds: new Set(shot.hitIds) }));
 }
+
+// 冷却型主动技：按 K 放一波加强弹道。
+export function fireBurstSkill(player, elapsed, bounds, adventure, skillId, index = 0) {
+  const skill = BURST_SKILLS[skillId];
+  if (!skill || !isBurstReady(adventure.magic, skillId) || adventure.magic?.active.length || adventure.magic?.gap > 0) return [];
+  const powers = upgradePower(adventure, index, skillId);
+  const rank = skillRank(adventure, skillId);
+  const base = fireSkill(player, elapsed, bounds, skillId === 'bubble' ? 'bubble' : 'blade');
+  if (!base.length) return [];
+  const root = base[0];
+  const damage = attackDamage(skillId, powers.attackGrowth || 0, rank);
+  let shots = [{ ...root, kind: skill.kind }];
+  if (skillId === 'boomerang') shots = [{ ...root, kind: skill.kind, speed: 22 }];
+  if (skillId === 'seed') shots = [{ ...root, kind: skill.kind, speed: 13, slope: 0.08 }];
+  if (skillId === 'firefly') shots = [{ ...root, kind: skill.kind, speed: 18 }];
+  // 喷火：五团火散开飞出，用朝向向量拐弯追怪。
+  if (skillId === 'flame') shots = [{ ...root, kind: skill.kind, speed: 20, slope: 0, headingX: root.direction, headingY: 0 }];
+  if (skillId === 'stars') shots = [{ ...root, kind: skill.kind }];
+  if (skillId === 'blade') shots = [{ ...root, kind: skill.kind }];
+  if (skillId === 'bubble') shots = [{ ...root, kind: skill.kind }];
+  let count = skill.shots + (skillId === 'stars' ? (powers.fan || 0) * 2 : 0) + (skillId === 'firefly' ? Number(!!powers.seek) : 0);
+  if (powers.double) count *= 2;
+  shots = shots.flatMap(shot => Array.from({ length: count }, (_, i) => {
+    const spread = i - (count - 1) / 2;
+    if (skillId === 'flame') {
+      const angle = spread * Math.min(.22, 1.1 / Math.max(1, count - 1));
+      return {
+        ...shot,
+        y: root.y + spread * Math.min(.4, 1.6 / Math.max(1, count - 1)),
+        headingX: Math.cos(angle) * root.direction,
+        headingY: Math.sin(angle),
+        direction: root.direction,
+        targetOffset: i,
+        hitIds: new Set(),
+      };
+    }
+    return {
+      ...shot,
+      y: shot.y + i * Math.min(.65, 2 / Math.max(1, count - 1)),
+      slope: skillId === 'stars' ? spread * Math.min(.16, .9 / Math.max(1, count - 1)) : shot.slope,
+      hitIds: new Set(),
+    };
+  }));
+  if (adventure.qualities?.[`spell:${skillId}`] === 'legendary') {
+    powers.legendary = 1;
+    if (skillId === 'blade') {
+      const first = shots[0];
+      shots.push({ ...first, direction: -first.direction, remaining: Math.max(2, (first.x - (first.direction > 0 ? bounds.left : bounds.right)) * first.direction), damage: Math.round(damage * .5), powers: {}, hitIds: new Set() });
+    }
+    if (skillId === 'flame') {
+      for (let i = 0; i < 4; i++) shots.push({ ...shots[0], kind: 'pulse', source: 'flame', x: root.x + root.direction * 4, y: root.y + 1.5, delay: .3 * i, age: 0, radius: 4.5, damage: Math.round(damage * 1.5), powers: {}, hitIds: new Set(), isActive: true });
+    }
+    if (skillId === 'firefly') powers.seek = Math.max(1, powers.seek || 0);
+  }
+  const magic = adventure.magic;
+  magic.cooldowns ||= {};
+  magic.cooldowns[skillId] = skill.cooldown;
+  magic.gap = 0.35;
+  const areaBoost = 1.5;
+  return shots.map(shot => ({
+    ...shot,
+    isActive: true,
+    age: shot.age || 0,
+    speed: (shot.speed || 28) * (1 + 0.18 * (powers.rapid || 0)),
+    flightBounds: { ...bounds },
+    damage: shot.damage || damage,
+    powers: { ...powers },
+    burstRadius: (3.8 + (powers.area || 0) * 0.7) * areaBoost,
+    radius: ((skillId === 'moonblade' ? .7 : .25) + (powers.area || 0) * 0.12 + (skillId === 'blade' ? (powers.wide || 0) * 0.25 : 0)) * areaBoost,
+    firingWeapon: skillId,
+    ownerIndex: index,
+    isBurst: true,
+    hitIds: new Set(shot.hitIds),
+  }));
+}
+
 export function areaAttack(x, y, radius, enemies, elapsed, powers = {}) {
   return enemies.filter(e => !e.isDefeated && !e.isDormant && !e.isHidden && Math.hypot(e.x - x, e.y + e.height / 2 - y) < radius).map(enemy => {
     if (powers.frost) enemy.slowUntil = elapsed + 1.5 + powers.frost;
@@ -85,7 +162,7 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
     wave.burst = { x: wave.x, y: wave.y, radius: wave.radius };
     return { hits: areaAttack(wave.x, wave.y, wave.radius, active, elapsed, {...powers,damage:wave.damage}), spawned };
   }
-  if (wave.kind === 'moonblade') {
+  if (wave.kind === 'moonblade' || wave.kind === 'flame') {
     // 追逐太久就沿当前方向出屏，避免绕圈耗尽射程却在屏幕中间凭空补发。
     if (wave.flightBounds && (wave.age >= 2.5 || wave.remaining <= wave.speed * dt) && !wave.isCoasting) {
       wave.isCoasting = true; wave.targetId = null;
@@ -94,27 +171,30 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
     }
     const targets=[];
     let target=null;
+    const reach = wave.kind === 'flame' ? 576 : 484; // 喷火追得更远一点（约 24）
     for (const enemy of active) {
       if (wave.isCoasting || enemy.isDormant || enemy.isHidden || enemy.isDefeated || wave.hitIds.has(enemy.id) || wave.flightBounds && (enemy.x < wave.flightBounds.left || enemy.x > wave.flightBounds.right)) continue;
       const dx=enemy.x-wave.x,dy=enemy.y+enemy.height/2-wave.y;
-      if (dx*dx+dy*dy>484) continue;
+      if (dx*dx+dy*dy>reach) continue;
       if (enemy.id===wave.targetId) { target=enemy; break; }
       targets.push(enemy);
     }
-    target ||= targets.sort((a,b)=>Math.hypot(a.x-wave.x,a.y+a.height/2-wave.y)-Math.hypot(b.x-wave.x,b.y+b.height/2-wave.y))[(wave.targetOffset || 0)%targets.length];
+    if (targets.length) target ||= targets.sort((a,b)=>Math.hypot(a.x-wave.x,a.y+a.height/2-wave.y)-Math.hypot(b.x-wave.x,b.y+b.height/2-wave.y))[(wave.targetOffset || 0)%targets.length];
     wave.targetId=target?.id ?? null;
     if(target) {
       const dx=target.x-wave.x,dy=target.y+target.height/2-wave.y,distance=Math.hypot(dx,dy);
       if(distance) {
-        const heading=Math.atan2(wave.headingY,wave.headingX),difference=Math.atan2(dy,dx)-heading;
+        const heading=Math.atan2(wave.headingY || 0, wave.headingX || wave.direction),difference=Math.atan2(dy,dx)-heading;
         const turn=Math.atan2(Math.sin(difference),Math.cos(difference));
-        const next=heading+Math.max(-12*dt,Math.min(12*dt,turn));
+        // 喷火拐弯再快一点，五团火更好咬住小怪。
+        const rate = wave.kind === 'flame' ? 14 : 12;
+        const next=heading+Math.max(-rate*dt,Math.min(rate*dt,turn));
         wave.headingX=Math.cos(next);wave.headingY=Math.sin(next);
         wave.direction=Math.sign(wave.headingX) || wave.direction;
       }
     }
   }
-  if (['firefly','stars','flame','seed','boomerang'].includes(wave.kind)) {
+  if (['firefly','stars','seed','boomerang'].includes(wave.kind)) {
     let target, nearest = Infinity;
     for (const enemy of active) {
       if (enemy.isDormant || enemy.isHidden || enemy.isDefeated || (enemy.x - wave.x) * wave.direction <= -0.5 || Math.abs(enemy.x - wave.x) >= 18) continue;
@@ -129,14 +209,14 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
   if (wave.kind !== 'lightblade' && wave.flightBounds && (wave.x < wave.flightBounds.left - 2 || wave.x > wave.flightBounds.right + 2 || wave.y < (wave.flightBounds.bottom ?? -Infinity) - 2 || wave.y > (wave.flightBounds.top ?? Infinity) + 2)) wave.isActive = false;
   if (wave.kind === 'seed' && (hits.length || !wave.isActive)) {
     wave.isActive = false;
-    const radius = 2.8 + (powers.area || 0) * 0.5;
+    const radius = (2.8 + (powers.area || 0) * 0.5) * (wave.isBurst ? 1.5 : 1);
     const ids = new Set(hits.map(h => h.enemy.id));
     hits.push(...areaAttack(wave.x, wave.y, radius, active.filter(e => !ids.has(e.id)), elapsed, {...powers,damage:wave.damage}));
     wave.burst = { x: wave.x, y: wave.y, radius };
     if (powers.bloom || powers.legendary) spawned.push({ kind: 'pulse', x: wave.x + wave.direction * 1.5, y: wave.y, radius, age: 0, delay: 0.6, isActive: true, powers, damage:Math.round(wave.damage * 0.5) });
   }
   if (wave.kind === 'bubble' && wave.burst && (powers.linger || powers.legendary)) {
-    for (let i = 1; i <= 2; i++) spawned.push({ kind: 'pulse', x: wave.x, y: wave.y, radius: 3.8, age: 0, delay: i * 0.65, isActive: true, powers: powers.legendary?{...powers,frost:Math.max(1,powers.frost || 0)}:powers, damage:Math.round(wave.damage * 0.4) });
+    for (let i = 1; i <= 2; i++) spawned.push({ kind: 'pulse', x: wave.x, y: wave.y, radius: 3.8 * (wave.isBurst ? 1.5 : 1), age: 0, delay: i * 0.65, isActive: true, powers: powers.legendary?{...powers,frost:Math.max(1,powers.frost || 0)}:powers, damage:Math.round(wave.damage * 0.4) });
   }
   if (wave.kind === 'boomerang' && hits.length && (powers.returnSplit || powers.legendary)) {
     for (const slope of [-0.2, 0.2]) spawned.push({ ...wave, kind: 'stars', direction:-wave.direction, remaining:8, age:0, isActive:true, slope, powers: {}, hitIds: new Set(wave.hitIds) });

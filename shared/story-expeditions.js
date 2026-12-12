@@ -393,7 +393,7 @@ function arena(world,stage,builder,placeBoss) {
     p.tile(29,8,7,stage.themeId==='snow'?'ice':roof);
   }
   const boss=placeBoss(world,stage,p.room,floor);
-  world.bossArenas.push({id:0,bossId:boss.id,floorId:floor.id,exitId:exit.id,left:floor.x-15,right:floor.x+15,y:0,layout:'platform'});
+  world.bossArenas.push({id:0,bossId:boss.id,floorId:floor.id,exitId:exit.id,left:floor.x-15,right:floor.x+15,y:floor.y,layout:'platform'});
   world.supplies.push({id:'medkit:0',kind:'medkit',platformId:start.id,x:start.x+1,y:1.1});
   p.finish(start,exit);world.finish=exit;
 }
