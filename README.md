@@ -12,6 +12,10 @@
 
 [下载安装最新版](https://github.com/itjun/itjun-fairy-tale/releases/latest) · [问题反馈](https://github.com/itjun/itjun-fairy-tale/issues) · [MIT 许可证](LICENSE)
 
+## Godot 4.8 重写（进行中）
+
+跳台冒险的 Godot 4.8 · 2.5D 工程在 [`godot/`](godot/)，说明见 [`godot/README.md`](godot/README.md)。目标是发行物不再依赖 Electron／React；当前仓库仍保留 Electron 版对照，尚未删除。
+
 ## macOS / Windows 桌面版
 
 Electron 桌面版默认全屏启动，安装后无需 Node 或浏览器，游戏可离线运行；联网时可检查更新。macOS 提供 Apple Silicon / Intel 的 DMG 和 ZIP；Windows 提供 x64 / ARM64 的安装程序。打包产物在 `release/`，不包含家庭 SQLite 数据和测试存档。

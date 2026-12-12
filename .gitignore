@@ -16,3 +16,6 @@ __pycache__/
 *.pyc
 .env
 .env.*
+
+# Godot editor cache
+godot/.godot/
