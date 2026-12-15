@@ -179,3 +179,11 @@ html[data-input-mode="gamepad"] #root .room-touch { display:none; }
 @media(max-width:600px) {
   .room-hud[data-course=true] .room-hud-path { top:70px; max-width:90vw; width:max-content; }
 }
+
+.platform-game[data-route^="course-"][data-boss-active=true] { --damage-min-top: 155px; }
+.platform-game[data-route^="course-"] .boss-health {
+  top: clamp(56px, 8vh, 82px);
+  width: min(94%, 590px);
+  font-size: clamp(18px, 2vw, 23px);
+}
+.platform-game[data-route^="course-"] .boss-health small { color: #873d5c; font-size: clamp(15px, 1.6vw, 18px); }

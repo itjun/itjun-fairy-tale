@@ -119,6 +119,7 @@ export function roomFixture(mode = 'door', levelId = WORLD_ACTS[0].id, { seed = 
   const visited = world.zones.filter(zone => zone.id < room.depth || rooms.cleared.includes(room.id) && zone.id === room.depth).map(zone => zone.id + 1);
   const state = { version: ADVENTURE_GENERATION_VERSION, seed, levelId, elapsed: 20, isCompleted: false, survival, checkpointId: isDown ? world.start.id : safeId, collectedIds: [], defeatedIds, visited, switches: [],
     enemies: world.enemies, players: [{ safeId, safeX, protection: 2, recoveries: 0, facing: 1 }], adventure, journey, supplies: [], mechanisms: [], rooms };
+  if (world.course) Object.assign(state,{courseRevision:world.course.revision,arenaRevision:world.course.arenaRevision});
   if (combatLoot) state.combatLoot = combatLoot;
   if (revival) state.revival = revival;
   const run = { id: crypto.randomUUID(), startedAt: new Date().toISOString(), levelId, players: 1, seed, scoringVersion: 3, generationVersion: ADVENTURE_GENERATION_VERSION, revision: 1, status: mode === 'over' ? 'ended' : 'paused',

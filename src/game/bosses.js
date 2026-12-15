@@ -1,3 +1,4 @@
+import { stepCourseBoss, snowLimit } from './course-bosses.js';
 import { findStage } from '../../shared/levels.js';
 import { bossBaseline, bossTargetHp, BOSS_LIVES_BASE } from '../../shared/boss-health.js';
 import { weaponPressure } from './adventure.js';
@@ -20,7 +21,7 @@ export function constrainBossArena(world, player) {
   const boss=currentBoss(world);
   if (!boss) return;
   const arena=world.bossArenas[boss.arenaId];
-  player.x=Math.max(arena.left+0.5,Math.min(arena.right-0.5,player.x));
+  player.x=Math.max(arena.left+0.5,Math.min(snowLimit(arena,boss)-0.5,player.x));
 }
 function releaseBossSkill(boss, arena, skill, shots) {
   const x=boss.x+boss.direction*boss.width*.35,y=boss.baseY+Math.min(2.4,boss.height*.45);
@@ -72,11 +73,17 @@ export function stepBosses(world, player, dt, elapsed, shots, adventure, lives =
     if (arena.isLocked) continue;
     if (boss.isDormant) {
       const previous=world.bossArenas[arena.id-1];
-      if (previous && !world.enemies[previous.bossId-1].isDefeated || player.x < arena.left || player.x > arena.right || Math.abs(player.y-arena.y)>9) continue;
+      if (previous && !world.enemies[previous.bossId-1].isDefeated || player.x < arena.left || player.x > arena.right || (!world.course && Math.abs(player.y-arena.y)>9)) continue;
       boss.isDormant=false;boss.attackTime=0;
     }
-    if (stage && !boss.elapsed) applyBossToughness(boss, stage, weaponPressure(adventure), world.cycle, lives);
+    if (stage && !boss.elapsed) {
+      applyBossToughness(boss, stage, world.course ? 1 : weaponPressure(adventure), world.cycle, lives);
+    }
     boss.elapsed+=dt;
+    if (world.course) {
+      stepCourseBoss(world,arena,boss,player,dt,shots);
+      continue;
+    }
     // 已经预告的招式先放完，换阶段不取消蓄力，也不重新开始休息。
     if (boss.isWorldBoss && !boss.isEnraged && boss.hp <= boss.maxHp/2 && boss.attackStage === 'rest') boss.isEnraged=true;
     if (boss.boundUntil>elapsed) continue;
@@ -90,7 +97,7 @@ export function stepBosses(world, player, dt, elapsed, shots, adventure, lives =
       // 蓄力时停下，空档主动接近；近身后退开，留出躲避和反击空间。
       const direction=Math.abs(gap)>7?boss.direction:Math.abs(gap)<4?-boss.direction:0;
       boss.x=Math.max(boss.minX,Math.min(boss.maxX,boss.x+direction*(boss.isEnraged?3.3:2.6)*slow*dt));
-      const rest=boss.isEnraged?.15:.2;
+      const rest = boss.isEnraged ? .15 : .2;
       if(boss.attackTime>=rest) {
         boss.attackStage='warning';boss.attackTime=0;boss.isWarning=true;
         boss.warningX=player.x;
@@ -116,12 +123,30 @@ export function bossStatus(world, elapsed) {
   const boss=currentBoss(world);
   if (!boss) return null;
   const arena=world.bossArenas[boss.arenaId],skill=bossSkill(boss);
+  const warning = world.course
+    ? boss.hint
+    : `${skill.name}：${BOSS_WARNINGS[skill.kind]}`;
   return {id:boss.id,name:boss.name,hp:boss.hp,maxHp:boss.maxHp,isWorldBoss:boss.isWorldBoss,isShielded:boss.isShielded,isEnraged:!!boss.isEnraged,
-    shieldSeconds:Math.max(0,Math.ceil(boss.shieldUntil-elapsed)),warning:boss.isWarning?`${skill.name}：${BOSS_WARNINGS[skill.kind]}`:'',
-    casting:boss.attackStage==='attack'?`正在施放：${skill.name}`:'',isWeak:boss.attackStage==='weak',hasPhases:!!boss.hasPhases,
+    hint:boss.hint,
+    shieldSeconds:Math.max(0,Math.ceil(boss.shieldUntil-elapsed)),warning:boss.attackStage === 'warning' ? warning : '',
+    casting:boss.attackStage==='attack'?(boss.hint || `正在施放：${skill.name}`):'',isWeak:boss.attackStage==='weak',hasPhases:!!boss.hasPhases,
     warningX:boss.warningX,warningY:boss.warningY ?? boss.baseY+.8,arena};
 }
 export function isValidBossState(saved, original, elapsed) {
+  if (original.arenaKind) {
+    return typeof saved.isDormant==='boolean' && typeof saved.isEnraged==='boolean' && saved.isShielded===false
+      && ['rest','warning','attack','weak'].includes(saved.attackStage)
+      && Number.isInteger(saved.attackIndex) && saved.attackIndex>=0 && saved.attackIndex<100000
+      && Number.isFinite(saved.attackTime) && saved.attackTime>=0 && saved.attackTime<=60
+      && Number.isInteger(saved.progress) && saved.progress>=0 && saved.progress<=2
+      && Number.isInteger(saved.openingHp) && saved.openingHp>=0 && saved.openingHp<=saved.maxHp
+      && (saved.attackStage!=='weak'||saved.openingHp>=saved.hp)
+      && (saved.bellTime===undefined || Number.isFinite(saved.bellTime)&&saved.bellTime>=0&&saved.bellTime<=saved.elapsed)
+      && Number.isFinite(saved.warningX) && saved.warningX>=original.minX && saved.warningX<=original.maxX
+      && (saved.warningY===undefined || Number.isFinite(saved.warningY)&&Math.abs(saved.warningY-original.baseY)<10)
+      && saved.x>=original.minX && saved.x<=original.maxX && Math.abs(saved.y-original.baseY)<12
+      && (saved.hp===0)===saved.isDefeated;
+  }
   if (saved.hurtUntil !== undefined || saved.hurtTaken !== undefined) {
     if (!Number.isFinite(saved.hurtUntil) || saved.hurtUntil < 0 || saved.hurtUntil > elapsed + 1.51 || !Number.isInteger(saved.hurtTaken) || saved.hurtTaken < 0 || saved.hurtTaken > Math.round(saved.maxHp * 0.12)) return false;
   }

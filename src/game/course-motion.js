@@ -5,11 +5,12 @@ export function ropeHeight(rope, x) {
 }
 
 export function keyLit(p, time) {
+  if (p.inArena) return !!p.lit;
   return Math.floor(time / .64) % 4 === p.beat;
 }
 
 function nearLight(course, p) {
-  return course.lights.find(light => p.usedLight !== light && Math.hypot(p.x - light.x, p.y + .9 - light.y) <= 2.55);
+  return course.lights.find(light => !light.off && p.usedLight !== light && Math.hypot(p.x - light.x, p.y + .9 - light.y) <= 2.55);
 }
 function nearWall(course, p) {
   return course.walls.find(w => Math.abs(p.x - w.x) < 1.6 && p.y >= w.y - .2 && p.y < w.top - 1);
@@ -44,7 +45,7 @@ function lightJump(p, course, input, dt, gravity) {
       p.usedLight = light;
       p.vx = (light.nextX - p.x) / duration;
       p.flight = { vx: p.vx, remaining: duration };
-      p.facing = 1;
+      p.facing = Math.sign(p.vx) || p.facing;
       return launch(p, (light.nextY - p.y) / duration + gravity * (duration + dt) / 2);
     }
     if (nearWall(course, p)) {
@@ -52,7 +53,7 @@ function lightJump(p, course, input, dt, gravity) {
       return launch(p, 13.3);
     }
   }
-  if (p.flight && (input.direction < 0 || input.jump || (p.flight.remaining -= dt) <= 0)) p.flight = null;
+  if (p.flight && (input.direction * p.flight.vx < 0 || input.jump || (p.flight.remaining -= dt) <= 0)) p.flight = null;
   if (p.flight) p.vx = p.flight.vx;
   else if (nearWall(course, p)) p.vy = Math.max(p.vy, -2.3);
   return false;
@@ -92,6 +93,15 @@ function glide(p, course, input, dt) {
   const wind = course.winds.find(w => Math.abs(p.x - w.x) <= w.width / 2 && p.y >= w.y && p.y < w.top);
   p.fallPeak = p.y;
   p.vx = input.direction * (wind ? 5.2 : 7.6);
+  if (course.gust && p.y>course.winds.at(-1).y+7.5) {
+    const direction = course.gust;
+    const target = course.winds.find(w => w.side===direction);
+    if (direction*(target.x-p.x)>0) {
+      p.vx = direction*8.7;
+      p.vy = Math.max(p.vy,-.55);
+      return;
+    }
+  }
   if (wind) p.vy = Math.min(7.2, Math.max(0, p.vy) + 48 * dt);
   else p.vy = Math.max(-2.1, p.vy);
 }
@@ -131,9 +141,13 @@ export function landMotion(p, input, previousX, previousY, previousGround) {
   const ground = p.ground;
   if (!ground) return false;
   resetMotion(p);
-  if (previousGround === ground) return false;
+  // 琴键亮起时，已经站在键面也能被托起。
+  if (previousGround === ground && !(ground.inArena && ground.lit)) return false;
   if (ground.surface === 'cap' || ground.surface === 'drum') {
     ground.pressedAt = elapsed;
+    if (ground.pivot) p.bouncedOn = ground.id;
+    if (ground.soft) return launch(p,input.held ? 17.5 : 11.4);
+    if (ground.inArena && ground.surface==='drum') return launch(p,ground.drumSide ? 15.7 : 11);
     return launch(p, input.held ? 17.5 : 13.8);
   }
   if (ground.surface === 'key' && keyLit(ground, elapsed)) {

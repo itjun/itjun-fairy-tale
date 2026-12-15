@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { playArena } from './helpers/arena-controls.mjs';
 import { headless, run } from './helpers/headless-engine.mjs';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
 import { rescue, RULES } from '../src/game/physics.js';
@@ -39,8 +40,8 @@ for (const who of ['dad','mom','sister','little']) {
   test(who + ' 加速下坡，提前起跳和自动离绳都能接上四段滑索', () => {
     for (const lead of [0, 2.5]) {
       const {game,p,course} = start('snow', who);
-      const ropes = course.ropes.slice(-4);
-      const first = ropes[0], roof = game.platforms.findLast(q => q.surface === 'roof');
+      const ropes = course.ropes.filter(r => !r.inArena).slice(-4);
+      const first = ropes[0], roof = game.platforms.findLast(q => !q.inArena && q.surface === 'roof');
       const slope = game.platforms.findLast(q => q.x < first.x);
       rescue(p, slope, slope.x - 5);
       run(game, 2, () => p.x >= first.x - 3);
@@ -161,8 +162,15 @@ test('四位家人各跑完六张连续地图，沿途不需要停下来选奖�
       const time = (p.vy + Math.sqrt(p.vy ** 2 + 2 * RULES.gravity * (p.y - tile.y))) / RULES.gravity;
       return Math.abs(p.x + Math.max(0, time) * p.vx - tile.x) < tile.width / 2 + .2;
     }
-    run(game, 220, () => {
+    const [arena] = game.world.bossArenas;
+    const boss = game.world.enemies[arena.bossId - 1];
+    run(game, 250, () => {
+      game.snapCamera();
       if (game.isPaused || game.isCompleted) return true;
+      if (!boss.isDormant) {
+        playArena(game);
+        return false;
+      }
       if (p.ground) {
         const edge = p.ground.x + p.ground.width / 2;
         const next = road.find(tile => tile.x > edge);
@@ -171,7 +179,8 @@ test('四位家人各跑完六张连续地图，沿途不需要停下来选奖�
       } else if (p.vy < -8 && !p.isAirJumpUsed && !p.rope && !road.some(canLand)) game.jumps[0] = true;
       return false;
     });
-    assert.ok(game.isCompleted, `${who} / ${stage.id} 停在 ${p.x}`);
+    assert.ok(game.isCompleted, `${who} / ${stage.id} 停在 ${p.x}，首领 ${boss.hp}，角色 ${game.survival.hp}`);
+    assert.ok(boss.isDefeated && game.defeatedIds.includes(boss.id));
     assert.ok(p.ground.isFinish);
     assert.equal(game.journey.pending, null);
   }
@@ -180,10 +189,10 @@ test('四位家人各跑完六张连续地图，沿途不需要停下来选奖�
 test('加怪前的存档保留原位置和击败记录，新增小怪只补一次', () => {
   const saved = new Map();
   const storage = { removeItem:k => saved.delete(k), setItem:(k,v) => saved.set(k,v), getItem:k => saved.get(k) ?? null };
-  for (const stage of COURSE_LEVELS) {
+  for (const stage of COURSE_LEVELS) for (const firstVersion of [false, true]) {
     const { run, state } = roomFixture('room', stage.id);
     const { world } = headless('room', stage.id);
-    const count = ['forest','mushroom','castle'].includes(stage.courseWorld) ? 6 : 3;
+    const count = !firstVersion ? world.course.previousEnemyCount : ['forest','mushroom','castle'].includes(stage.courseWorld) ? 6 : 3;
     state.courseRevision = 2;
     state.enemies.length = count;
     Object.assign(state.enemies[0], { hp: 0, isDefeated: true });
@@ -197,8 +206,9 @@ test('加怪前的存档保留原位置和击败记录，新增小怪只补一�
     assert.equal(restored.checkpointId, flag.id);
     assert.deepEqual(restored.defeatedIds, [1]);
     assert.ok(restored.enemies[0].isDefeated);
-    assert.deepEqual(restored.enemies.map(e => e.id), world.rooms[0].enemyIds);
-    assert.ok(restored.enemies.slice(count).every(e => !e.isDormant && !e.isDefeated));
+    assert.deepEqual(restored.enemies.slice(0,-1).map(e => e.id), world.rooms[0].enemyIds);
+    assert.ok(restored.enemies.at(-1).isDormant);
+    assert.ok(restored.enemies.slice(count,-1).every(e => !e.isDormant && !e.isDefeated));
     writeAdventure(run, restored, storage);
     assert.deepEqual(readAdventure(storage).state.enemies, restored.enemies);
   }

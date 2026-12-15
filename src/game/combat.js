@@ -1,3 +1,5 @@
+import { openingLimit } from './course-bosses.js';
+import { findProjectileClash } from './projectile-clash.js';
 import { breakIcicle } from './hazards.js';
 
 export function damageEnemy(enemy, elapsed = enemy.elapsed, source) {
@@ -10,7 +12,12 @@ export function damageEnemy(enemy, elapsed = enemy.elapsed, source) {
   const reduced = enemy.isShielded ? Math.max(1, Math.round(damage * 0.7)) : damage;
   let actual = reduced;
   // 每 1.5 秒最多掉一成二的血，叠满武器也能看见几轮招式。基础血量不额外加厚。
-  if (enemy.isBoss && enemy.maxHp) {
+  if (enemy.arenaKind) {
+    // 先完成场地动作，再反击。一轮最多打掉四分之一，跨过半血前必定换招。
+    const limit = openingLimit(enemy);
+    actual = enemy.attackStage==='weak' ? Math.min(actual,Math.max(0,enemy.hp-limit)) : 0;
+    if (!actual) { enemy.lastBlocked = damage; return false; }
+  } else if (enemy.isBoss && enemy.maxHp) {
     const cap = Math.max(1, Math.round(enemy.maxHp * 0.12));
     if (!(elapsed < enemy.hurtUntil)) { enemy.hurtUntil = elapsed + 1.5; enemy.hurtTaken = 0; }
     actual = Math.min(actual, Math.max(0, cap - enemy.hurtTaken));
@@ -63,7 +70,7 @@ function contactTime(x, y, dx, dy, centerX, bottom, width, height, radius) {
 function usesHeading(wave) { return wave.isReturning || wave.kind === 'moonblade' || wave.kind === 'flame'; }
 
 const contactScratch = [];
-export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = []) {
+export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = [], hostileShots = []) {
   if (!wave.isActive) return [];
   const source = { x: wave.x, damage: wave.damage };
   let distance = Math.min(wave.remaining, wave.speed * dt);
@@ -100,16 +107,23 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = []) {
       fraction = time;
     }
   }
+  const clash = wave.isCourseShot && findProjectileClash(wave, hostileShots, radius, dx, dy, radius);
+  if (clash && clash.time <= fraction) {
+    fraction = clash.time;
+    iceHit = null;
+    clash.shot.isActive = wave.isActive = false;
+    wave.clash = { x: clash.x, y: clash.y };
+  }
   fraction = Math.min(fraction, 1);
   wave.x += dx * fraction; wave.y += dy * fraction; wave.remaining -= distance; wave.age += dt;
-  if (iceHit) {
-    breakIcicle(wave, iceHit);
+  if (iceHit) breakIcicle(wave, iceHit);
+  if (iceHit || wave.clash) {
     while (contacts.length && contacts.at(-1).time >= fraction) contacts.pop();
   }
   if (wave.remaining <= 0 || isLeavingScreen) wave.isActive = false;
   let targets = (wave.isPiercing ? contacts : contacts.slice(0, 1)).map(hit => hit.enemy);
   if (targets.length && !wave.isPiercing) wave.isActive = false;
-  if (wave.kind === 'bubble' && (contacts.length || !wave.isActive)) {
+  if (wave.kind === 'bubble' && !wave.clash && (contacts.length || !wave.isActive)) {
     wave.isActive = false;
     wave.burst = { x: wave.x, y: wave.y, radius: wave.burstRadius ?? 3.8 };
     // 大型首领边缘已被直接击中，即使中心在爆圈之外也保留这次命中。

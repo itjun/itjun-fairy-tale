@@ -7,6 +7,7 @@ export const BOSS_LIVES_STEP = 0.02; // 每多 1 条命加厚 2%
 export const BOSS_LIVES_CAP = 0.3;   // 命数带来的加厚最多 30%
 
 export function bossBaseline(stage, cycle = 1) {
+  if (stage.structure === 'course') return 336 + stage.index * 24;
   return Math.round((1200 + stage.worldIndex * 68) * cycleModifiers(cycle).health);
 }
 

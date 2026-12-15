@@ -1,9 +1,11 @@
 // 每行走到一块画片。数字是该处高路的落脚高度，星号标出藏画片的尽头。
 // 「怪」保留原有遭遇。patrols 按种类列出加放小怪的平台编号，顺序固定，供存档使用。
+// guards 接在 patrols 后面，依次轮换三种小怪。elites 标出其中的精英和特点。
 export const ROUTES = {
   forest: {
     enemies: ['jelly', 'leaf', 'squirrel'], rainbows: [5,11,17], coins: 16,
     patrols: { jelly: [15,31,50,96], leaf: [6,37,81,121], squirrel: [23,57,73,105] },
+    guards: [10,11,27,18,40,45,61,47,48,76,68,87,93,83,100,106,115,127], elites: { 27: 'big', 61: 'fast', 87: 'shield', 115: 'big' },
     sections: [
       '桩 桩 树3,5,5 溪 怪',
       '上 桩 树3,6,8,8* 下 溪 心',
@@ -18,6 +20,7 @@ export const ROUTES = {
   cave: {
     enemies: ['wool', 'firefly', 'moth'], rainbows: [5,11,17], coins: 16,
     patrols: { wool: [4,35,59,84,118], firefly: [10,46,77,107,129], moth: [16,31,52,64,96] },
+    guards: [8,9,21,14,40,33,39,44,48,67,73,89,91,81,101,93,111,124], elites: { 21: 'big', 44: 'fast', 89: 'shield', 124: 'big' },
     sections: [
       '光3,5,7 石 上 下 石',
       '下 光3,5,7* 石 怪 上 心',
@@ -32,6 +35,7 @@ export const ROUTES = {
   mushroom: {
     enemies: ['round', 'mushroom', 'burrow'], rainbows: [6,13,20], coins: 19,
     patrols: { round: [24,43,62,119], mushroom: [8,32,79,98], burrow: [16,52,101,132] },
+    guards: [5,11,20,27,36,40,55,47,48,74,70,85,96,89,108,112,105,123], elites: { 20: 'big', 55: 'fast', 85: 'shield', 123: 'big' },
     sections: [
       '菇3,5,3 上 石 怪 下',
       '上 菇4,6,8* 菇3,4 心',
@@ -46,6 +50,7 @@ export const ROUTES = {
   snow: {
     enemies: ['snowball', 'icicle', 'snowflower'], rainbows: [6,12,18], coins: 16,
     patrols: { snowball: [11,37,56,93,113,138], icicle: [6,29,51,75,99,132], snowflower: [21,45,68,88,107,119] },
+    guards: [3,9,12,18,23,32,40,36,38,62,64,53,71,78,85,96,116,111,112,143,135], elites: { 18: 'big', 62: 'fast', 85: 'shield', 143: 'big' },
     sections: [
       '坡 绳3,5 石 上 冰',
       '冰 怪 坡 绳3,5,7* 心 上',
@@ -60,6 +65,7 @@ export const ROUTES = {
   sky: {
     enemies: ['puff', 'umbrella', 'leaf'], rainbows: [5,11,17], coins: 16,
     patrols: { puff: [11,34,54,78,108], umbrella: [16,47,85,96,118], leaf: [6,27,66,71,89] },
+    guards: [2,8,19,17,39,30,37,43,50,45,61,75,87,92,100,104,121,124], elites: { 19: 'big', 43: 'fast', 75: 'shield', 121: 'big' },
     sections: [
       '风3,5 云 石 上 云',
       '云 风3,6,8* 怪 下 心',
@@ -74,6 +80,7 @@ export const ROUTES = {
   castle: {
     enemies: ['toy', 'bell', 'pillow'], rainbows: [6,11,16], coins: 13,
     patrols: { toy: [10,56,79,112], bell: [21,62,89,139], pillow: [28,39,101,128] },
+    guards: [4,14,26,24,33,47,42,50,57,54,83,72,105,86,120,107,116,132], elites: { 26: 'big', 50: 'fast', 105: 'shield', 132: 'big' },
     sections: [
       '琴3,4,5,6 石 怪 上',
       '下 琴3,5,7,8* 心 石 摆',

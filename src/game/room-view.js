@@ -57,8 +57,9 @@ export class RoomViews {
       for (const stall of room.stalls || []) this.addStall(room, stall);
     }
     for (const enemy of world.enemies.filter(item => item.trait)) {
-      const sign = this.paper(enemy.x, enemy.y, 2.6, 0.9, 208, 72);
-      sign.draw('trait', (context, width) => this.text(context, ELITE_TRAITS[enemy.trait].name, width / 2, 50, 40, '#a0465f'));
+      const name = ELITE_TRAITS[enemy.trait].name;
+      const sign = this.paper(enemy.x, enemy.y, world.course ? 3.8 : 2.6, 0.9, world.course ? 304 : 208, 72);
+      sign.draw('trait', (context, width) => this.text(context, world.course ? `精英 · ${name}` : name, width / 2, 50, 40, '#a0465f'));
       this.items.push({ roomId: enemy.roomId, update: (state, isCurrent) => {
         sign.mesh.visible = isCurrent && !enemy.isDormant && !enemy.isDefeated && !enemy.isHidden;
         sign.mesh.position.set(enemy.x, enemy.y + enemy.height + 1.3, 1.2);

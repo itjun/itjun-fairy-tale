@@ -2,6 +2,8 @@ import { ADVENTURE_GENERATION_VERSION } from '../adventure-catalog.js';
 import { courseWorld } from './catalog.js';
 import { placeEnemy } from '../room-terrain.js';
 import { randomGenerator } from '../random.js';
+import { applyElite } from '../monster-roles.js';
+import { buildArena } from './arenas.js';
 import { ROUTES } from './routes.js';
 
 // 血条空了从最近一面不在终点上的小红旗满血继续。旗必须是固定平台。
@@ -170,7 +172,8 @@ export function buildCourseWorld(seed, stage) {
     supply('piece', step(7, 1.6));
     step(8, 0, 0, 'rest');
   }
-  step(10, 2, 0, 'rest', { isFinish: true, isOneWay: false });
+  const gate = step(10, 2, 0, 'rest', { isBossCheckpoint: true, isOneWay: false });
+  gate.isCheckpoint = true;
 
   hiddenCoins.forEach((p, i) => {
     supply('piece', p, -1.5);
@@ -189,16 +192,24 @@ export function buildCourseWorld(seed, stage) {
   }
 
   // 在宝物定位后追加，旧局的宝物和小怪编号不变。短台两端留出起跳和落脚的位置。
-  for (const [kind, ids] of Object.entries(route.patrols)) {
-    for (const platformId of ids) {
-      const p = world.platforms[platformId];
-      const enemy = guard(p, kind);
-      const reach = Math.min(1.6, p.width / 2 - 1.8);
-      enemy.isReinforcement = true;
-      enemy.minX = p.x - reach;
-      enemy.maxX = p.x + reach;
-    }
+  function patrol(platformId, kind) {
+    const p = world.platforms[platformId];
+    const enemy = guard(p, kind);
+    const reach = Math.min(1.6, p.width / 2 - 1.8);
+    Object.assign(enemy, { isReinforcement: true, minX: p.x - reach, maxX: p.x + reach });
+    return enemy;
   }
+  for (const [kind, ids] of Object.entries(route.patrols)) {
+    for (const platformId of ids) patrol(platformId, kind);
+  }
+  world.course.previousEnemyCount = world.enemies.length;
+  route.guards.forEach((platformId, i) => {
+    const enemy = patrol(platformId, route.enemies[i % route.enemies.length]);
+    const trait = route.elites[platformId];
+    if (trait) applyElite(enemy, stage, trait);
+  });
+
+  buildArena(world, stage, room, gate, step, platform);
 
   const platforms = room.platformIds.map(id => world.platforms[id]);
   room.startId = room.path[0];

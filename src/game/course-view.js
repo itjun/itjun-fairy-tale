@@ -1,3 +1,4 @@
+import { arenaImages, arenaView } from './course-boss-view.js';
 import * as THREE from 'three';
 import { CHARACTERS } from './characters.js';
 import { keyLit, ropeHeight } from './course-motion.js';
@@ -17,7 +18,7 @@ const BOUNDS = [[24,31,720,322],[24,87,720,210],[24,76,720,232],[24,36,720,311],
 const palette = [0xf44269,0xffb922,0x18c296,0x49aaff,0xad5edf];
 
 export function courseImages(id) {
-  const images = [ART[id][0]];
+  const images = [ART[id][0], ...(arenaImages[id] || [])];
   if (!['sky','castle'].includes(id)) images.push('course-ledges');
   if (['forest','sky','castle'].includes(id)) images.push('course-islands');
   return images;
@@ -82,7 +83,7 @@ export function courseView(game) {
   function deck(group, p) {
     const width = p.width * Math.hypot(1, p.slope || 0);
     const kind = p.surface;
-    if (kind === 'house') {
+    if (kind === 'house' && !p.inArena) {
       tile(group, 'house', 6, 3.6, 1.7, -1);
       tile(group, 'root', 4.3, 6, -3, -1.5);
     }
@@ -91,7 +92,7 @@ export function courseView(game) {
       return;
     }
     if (kind === 'key' || kind === 'drum' || kind === 'cap') {
-      const height = kind === 'key' ? 2 : 2.6;
+      const height = kind === 'key' ? 2 : p.pivot ? 4 : p.soft ? 1.9 : 2.6;
       const part = tile(group, kind, width, height, -height * .39);
       if (kind === 'cap' && p.beat) {
         part.material = game.material(part.material.clone());
@@ -107,13 +108,14 @@ export function courseView(game) {
         if (!group.visible) return;
         if (glow) {
           glow.visible = keyLit(p, game.elapsed);
+          if (p.inArena) part.position.y = glow.visible ? -.57 : -.78;
           part.material.color.set(glow.visible ? 0xffffff : [0xaaceff,0xb5ffeb,0xb8d6ff,0xe3baff][p.beat]);
           part.material.color.multiplyScalar(glow.visible ? 1.55 : .82);
         }
         const age = game.elapsed - p.pressedAt;
         const press = !game.isReducedMotion && age < .4 ? Math.sin(age * 19) * Math.exp(-age * 7) * .85 : 0;
         part.scale.y = height - press;
-        part.position.y = -height * .39 - press / 2;
+        if (!p.inArena || !glow) part.position.y = -height * .39 - press / 2;
       });
       return;
     }
@@ -147,10 +149,11 @@ export function courseView(game) {
       for (let i = 2; i <= 5; i++) {
         const f = i / 7;
         const y = (light.nextY - light.y)*f + 1.9*f*(1-f);
-        dot(g, i, y, .19, 0xffce31, .25);
-        dot(g, i, y, .11, 0xffdf72, 1);
+        dot(g, (light.nextX-light.x)*f, y, .19, 0xffce31, .25);
+        dot(g, (light.nextX-light.x)*f, y, .11, 0xffdf72, 1);
       }
       updates.push((player, time) => {
+        if (light.reversed!==undefined) g.visible = !light.off && (light.off!==undefined || !light.reversed);
         const spent = player.usedLight === light;
         core.scale.setScalar(spent ? .45 : 1 + Math.sin(time * 5) * .13);
         core.rotation.z = Math.sin(time * 3) * .12;
@@ -158,6 +161,7 @@ export function courseView(game) {
     }
     for (const wall of course.walls) {
       const g = effect(wall.x, wall.y);
+      if (wall.inArena) continue;
       for (let i = 0; i < 5; i++) {
         const step = tile(g, 'cliff', 1.4, 2, i * 1.5 + .7, -1, Math.sin(i) * .24);
         step.rotation.z = Math.PI / 2;
@@ -200,6 +204,7 @@ export function courseView(game) {
     });
     for (const w of course.winds) {
       const g = effect(w.x,w.y), height = w.top - w.y;
+      if (w.side) updates.push(()=>{ g.scale.y=(w.top-w.y)/height; });
       for (let j = -1; j <= 1; j++) {
         const line = Array.from({ length: 10 }, (_, i) => [j*1.3 + Math.sin(i*.7)*.47, i*height/9]);
         stroke(g, line, .67, 0x22dddb, -2, .23);
@@ -226,6 +231,7 @@ export function courseView(game) {
       });
     });
   }
+  arenaView(game,{effect,stroke,dot,tile,updates});
   return {
     deck,
     update() {

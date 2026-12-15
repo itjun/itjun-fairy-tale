@@ -26,6 +26,16 @@ import './game.css';
 import './boss.css';
 const initialStats = { flowers: 0, distance: 0, gardens: 0, score: 0, platform: 0, seconds: 0, message: '', positions: [], platforms: 0 };
 function makeSeed(previous) { const value=crypto.getRandomValues(new Uint32Array(1))[0]; return value===previous ? (value+1)>>>0 : value; }
+function bossHint({ boss, route }) {
+  if (route === 'course') {
+    if (boss.hint) return boss.hint;
+    if (boss.warning || boss.casting) return boss.warning || boss.casting;
+    return boss.isWeak ? '快出招，伤害翻倍！' : '打赢首领，去终点旗！';
+  }
+  if (boss.isWeak) return '露出破绽了，快打！伤害翻倍';
+  return boss.isEnraged ? '首领着急了，多了一招' : '这一章的首领';
+}
+
 function restStatus(game) {
   if (game.survival.phase === 'over') return 'ended';
   if (game.survival.phase === 'fallen') return 'fallen';
@@ -299,8 +309,8 @@ export function PlatformGame({ onExit, onBackToWorlds, initialSound = true, entr
     {stats.rooms && stats.survival && !isPauseBook && !['loading','ready','worlds','camp','error','options'].includes(status) && <RoomHud stats={stats} person={person} isGamepad={isGamepad} isPlaying={status === 'playing'} warning={!sync.isSaved && !sync.message.startsWith('正在') ? sync.message : ''} onPause={pause} touchProps={touchProps} />}
     {!isPauseBook && albumNotice && <div key={albumNotice.id} className="album-toast" role="status"><img src="./assets/flower.webp" alt="" />{albumNotice.text}</div>}
     <div className="score-popups" aria-hidden="true">{stats.pickups?.map(pickup=><span key={pickup.id} className="score-popup" style={{left:`${Math.max(12,Math.min(88,pickup.x))}%`,top:`${Math.max(30,Math.min(75,pickup.y))}%`,animationPlayState:status==='playing'?'running':'paused'}}><img src={`./assets/${pickup.kind ? COLLECTIBLES[pickup.kind].image : "enemy-burst"}.webp`} alt=""/>+{pickup.points} 分</span>)}</div>
-    {!isPauseBook && stats.boss && <aside className="boss-health" aria-label="BOSS 生命"><div><strong>{stats.boss.name}</strong><span>{stats.boss.hp} / {stats.boss.maxHp}</span><small className={stats.boss.isWeak ? 'is-weak' : ''}>{stats.boss.isWeak ? '露出破绽了，快打！伤害翻倍' : stats.boss.isEnraged ? '首领着急了，多了一招' : '这一章的首领'}</small></div><progress aria-label={`${stats.boss.name}生命`} value={stats.boss.hp} max={stats.boss.maxHp}/></aside>}
-    {status==='playing'&&(stats.boss?.warning||stats.boss?.casting)&&<div className="boss-warning" role="status">{stats.boss.warning||stats.boss.casting}</div>}
+    {!isPauseBook && stats.boss && <aside className="boss-health" aria-label="BOSS 生命"><div><strong>{stats.boss.name}</strong><span>{stats.boss.hp} / {stats.boss.maxHp}</span><small className={stats.boss.isWeak ? 'is-weak' : ''}>{bossHint(stats)}</small></div><progress aria-label={`${stats.boss.name}生命`} value={stats.boss.hp} max={stats.boss.maxHp}/></aside>}
+    {status==='playing'&&stats.route!=='course'&&(stats.boss?.warning||stats.boss?.casting)&&<div className="boss-warning" role="status">{stats.boss.warning||stats.boss.casting}</div>}
     {status==='playing'&&stats.bossTarget&&<div className="boss-target" aria-hidden="true" style={{left:`${stats.bossTarget.x}%`,top:`${stats.bossTarget.y}%`}}><img src="./assets/enemy-burst.webp" alt=""/><span>躲开这里</span></div>}
     <div className="damage-popups" aria-hidden="true">{stats.damageNumbers?.map(hit=><span key={hit.id} className={hit.isPlayer?'damage-number player-damage':'damage-number'} style={{left:`${Math.max(3,Math.min(95,hit.x))}%`,top:`max(var(--damage-min-top,22%),${Math.min(85,hit.y)}%)`}}>{hit.damage?`−${hit.damage}`:'格挡'}{hit.count>1&&<small>×{hit.count}</small>}{hit.damage>0&&hit.blocked>0&&<small>减伤 {hit.blocked}</small>}</span>)}</div>
     {status === 'playing' && stats.guide && <div className="treasure-guide"><img src="./assets/collectible-star.webp" alt=""/>{stats.guide.direction}</div>}

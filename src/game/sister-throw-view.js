@@ -83,7 +83,7 @@ export function sisterThrowView(game) {
       balance = -.42 * reach;
     }
     const drop = 250 * (1 - Math.cos(stride * motion));
-    root.position.set(player.x + (HIP[0] - SIZE / 2) * scale * direction, player.y + (SIZE * .99 - HIP[1] - drop) * scale, .6);
+    root.position.set(player.x + (HIP[0] - SIZE / 2) * scale * direction, player.y + (SIZE * .99 - HIP[1] - drop) * scale, mesh.position.z);
     torso.rotation.z = lean * motion;
     head.rotation.z = -lean * .45 * motion;
     frontLeg.rotation.z = stride * motion;

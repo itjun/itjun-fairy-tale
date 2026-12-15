@@ -87,6 +87,26 @@ function moveToNewCourse(state, world) {
   state.courseRevision = world.course.revision;
 }
 
+// 第一版首领场地占用旗后的四个编号。旗前所有平台、敌人和画片保持原样。
+function migrateArena(state, world) {
+  const a = world.bossArenas[0];
+  const player = state.players[0];
+  const saved = state.enemies?.[a.bossId-1];
+  if (saved) {
+    const fresh = saveEnemy(world.enemies[a.bossId-1]);
+    state.enemies[a.bossId-1] = { ...fresh, hp:saved.hp, maxHp:saved.maxHp,
+      isDormant:!saved.isDefeated, isDefeated:saved.isDefeated, ...(saved.isDefeated ? { defeatedAt:saved.defeatedAt ?? 0 } : {}) };
+    if (!saved.isDormant || player.safeId>a.checkpointId) state.projectiles = { waves:[], shots:[] };
+  }
+  if (player.safeId>a.checkpointId || state.checkpointId>a.checkpointId) {
+    const flag = saved?.isDefeated || state.isCompleted ? world.finish : world.platforms[a.checkpointId];
+    Object.assign(player, { safeId:flag.id, safeX:flag.x });
+    state.checkpointId = flag.id;
+    if (state.revival) state.revival = { platformId:flag.id, offsetX:0 };
+  }
+  state.arenaRevision = world.course.arenaRevision;
+}
+
 function readSave(key, storage) {
   try {
     let saved;
@@ -122,12 +142,16 @@ function readSave(key, storage) {
     const world=createRoomWorld(run.seed,stage,cycle);
     if (world.course && state.courseRevision === undefined) moveToNewCourse(state, world);
     if (world.course && state.courseRevision !== world.course.revision) return null;
+    if (world.course && state.arenaRevision===undefined) migrateArena(state,world);
+    if (world.course && state.arenaRevision!==world.course.arenaRevision) return null;
     // 第 11 版只在尾部追加守卫；原编号和已清房间保持原样，不重抽本局。
     const originalCount = world.enemies.findIndex(e => e.isReinforcement);
-    if (originalCount >= 0 && Array.isArray(state.enemies) && state.enemies.length === originalCount && isValidRoomState(state.rooms, world)) {
-      for (const enemy of world.enemies.slice(originalCount)) {
+    const savedCount = state.enemies?.length;
+    const needsGuards = savedCount === originalCount || (world.course && savedCount === world.course.previousEnemyCount);
+    if (needsGuards && Array.isArray(state.enemies) && isValidRoomState(state.rooms, world)) {
+      for (const enemy of world.enemies.slice(savedCount)) {
         const isCurrent = enemy.roomId === state.rooms.roomId && !state.rooms.cleared.includes(enemy.roomId);
-        state.enemies.push(saveEnemy({ ...enemy, isDormant:!isCurrent || enemy.wave !== state.rooms.wave }));
+        state.enemies.push(saveEnemy({ ...enemy, isDormant:!!enemy.isBoss || !isCurrent || enemy.wave !== state.rooms.wave }));
       }
       if (world.field) {
         for (const player of state.players) {
@@ -174,7 +198,10 @@ function readSave(key, storage) {
           !Number.isFinite(net.speed) || Math.abs(net.speed) > 30 || !Number.isFinite(net.focus) || Math.abs(net.focus) > 1) return null;
     }
     if(state.enemies.some((e,i)=>world.enemies[i].isBoss&&!isValidBossState(e,world.enemies[i],state.elapsed)))return null;
-    if(state.isCompleted && world.bossArenas.some(a=>!state.defeatedIds.includes(a.bossId)))return null;
+    // 旧图到旗就结束。允许查看当时的结算，不补发首领分。
+    const legacyResult = world.course && needsGuards && run.status === 'completed' &&
+      (world.platforms[state.players[0].safeId].isBossCheckpoint || state.players[0].safeId === world.finish.id);
+    if (state.isCompleted && !legacyResult && world.bossArenas.some(a => !state.defeatedIds.includes(a.bossId))) return null;
     // 房间进度要和地图对得上，人也得站在当前这间房里。
     if (!isValidRoomState(state.rooms, world) || state.players.some(p => world.platforms[p.safeId].roomId !== state.rooms.roomId)) return null;
     for (const player of state.players) {

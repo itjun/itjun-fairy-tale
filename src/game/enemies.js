@@ -1,11 +1,16 @@
 import { damageEnemy } from './combat.js';
 import { RULES } from './physics.js';
 
-const SAVE_FIELDS=['windUntil','frozenUntil','freezeImmuneUntil','hasShell','id','x','y','hp','maxHp','direction','elapsed','isDefeated','defeatedAt','isDormant','slowUntil','lastShotBeat','lastActionBeat','isSummoned','boundUntil','guardHits','isHidden','isGuarding','isShielded','shieldUntil','isEnraged','attackIndex','attackTime','attackStage','warningX','warningY','hurtUntil','hurtTaken'];
+const SAVE_FIELDS=['windUntil','frozenUntil','freezeImmuneUntil','hasShell','id','x','y','hp','maxHp','direction','elapsed','isDefeated','defeatedAt','isDormant','slowUntil','lastShotBeat','lastActionBeat','isSummoned','boundUntil','guardHits','isHidden','isGuarding','isShielded','shieldUntil','isEnraged','attackIndex','attackTime','attackStage','warningX','warningY','hurtUntil','hurtTaken','progress','openingHp','bellTime'];
 export function saveEnemy(enemy) { return Object.fromEntries(SAVE_FIELDS.filter(key=>enemy[key]!==undefined).map(key=>[key,enemy[key]])); }
 export function restoreEnemy(enemy, saved) { for(const key of SAVE_FIELDS) if(Object.hasOwn(saved,key))enemy[key]=saved[key]; }
 
 export function touchEnemy(player, enemy, previousY, elapsed = enemy.elapsed) {
+  // 蟹钳只在冲锋时伤人；换位、翻倒和停摆时可以放心经过。
+  if (enemy.arenaKind) {
+    if (enemy.attackStage==='weak' || ['snow','castle','mushroom'].includes(enemy.arenaKind)) return null;
+    if (enemy.arenaKind==='cave' && (enemy.attackStage!=='attack' || player.y>enemy.y+2.8)) return null;
+  }
   if (enemy.isDefeated || enemy.isHidden || player.protection > 0) return null;
   if (Math.abs(player.x - enemy.x) > enemy.width / 2 + RULES.radius) return null;
   const top = enemy.y + enemy.height;

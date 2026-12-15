@@ -51,7 +51,14 @@ test('每一张地图是一整条固定跳台，小红旗沿路记下，终点�
     assert.equal(world.route, 'course');
     assert.equal(world.continuous, true);
     assert.equal(world.doors.length, 0);
-    assert.equal(world.bossArenas.length, 0);
+    assert.equal(world.bossArenas.length, 1);
+    const [arena] = world.bossArenas;
+    const boss = world.enemies[arena.bossId - 1];
+    assert.ok(boss.isBoss && boss.isDormant && boss.isWorldBoss);
+    assert.equal(world.enemies.filter(e => e.isBoss).length, 1);
+    assert.equal(new Set(boss.patterns).size, 2);
+    assert.equal(arena.exitId, world.finish.id);
+    assert.ok(world.platforms.some(p => p.isBossCheckpoint && p.isCheckpoint && p.x < arena.left));
     assert.equal(world.rooms.length, 1);
     assert.equal(world.version, ADVENTURE_GENERATION_VERSION);
     assert.ok(world.course.hint.includes(stage.name));
@@ -63,7 +70,7 @@ test('每一张地图是一整条固定跳台，小红旗沿路记下，终点�
     const flags = world.platforms.filter(platform => platform.isCheckpoint && !platform.isFinish && !platform.isMoving);
     assert.ok(flags.length >= 4, `${stage.id} 小红旗只有 ${flags.length} 面`);
     assert.equal(flags[0].id, world.start.id);
-    for (let i = 1; i < flags.length; i++) assert.ok(flags[i].x - flags[i - 1].x >= 70, `${stage.id} 红旗太密`);
+    for (let i = 1; i < flags.length; i++) assert.ok(flags[i].isBossCheckpoint || flags[i].x - flags[i - 1].x >= 70, `${stage.id} 红旗太密`);
     const mid = flags[2];
     assert.deepEqual(courseContinuePoint(world, mid.id), { platformId: mid.id, offsetX: 0 });
     assert.equal(courseContinuePoint(world, world.finish.id).platformId, world.start.id);

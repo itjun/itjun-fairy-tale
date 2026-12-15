@@ -171,6 +171,10 @@ export async function runSmoke({ win, requestClose }) {
   const completed = await readRun();
   assert.equal(completed.state.survival.character, 'mom', '离开地图时保存所选人物');
   const map = buildCourseWorld(completed.run.seed, COURSE_LEVELS[0]);
+  // 这里验证通关后的人物与血量继承，载入已经打赢首领、刚到终点旗的局面。
+  const { bossId } = map.bossArenas[0];
+  Object.assign(completed.state.enemies[bossId - 1], { hp: 0, isDefeated: true, isDormant: false });
+  completed.state.defeatedIds.push(bossId);
   Object.assign(completed.state.players[0], { safeId: map.finish.id, safeX: map.finish.x });
   Object.assign(completed.state.survival, { hp: 68, attacks: 3 });
   completed.state.adventure.rainbowRemaining = 12;

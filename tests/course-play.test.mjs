@@ -167,7 +167,7 @@ test('六图各三种怪，八块主路画片和三块藏路画片，固定补�
   let album = emptyAlbum();
   for (const stage of COURSE_LEVELS) {
     const world = buildCourseWorld(42, stage);
-    assert.equal(new Set(world.enemies.map(e=>e.kind)).size, 3);
+    assert.equal(new Set(world.enemies.filter(e => !e.isBoss).map(e=>e.kind)).size, 3);
     assert.deepEqual(world.supplies, buildCourseWorld(110, stage).supplies);
     const pieces = world.supplies.filter(s => s.kind === 'piece');
     assert.equal(pieces.length, 11);
@@ -219,22 +219,31 @@ test('旧局按比例保留血量与命数，清掉搭配。拾取、打怪和�
   run(game, 2);
   assert.equal(game.adventure.rainbowRemaining, remaining);
   game.pause(false);
-  for (const enemy of game.world.enemies) game.rewardEnemy(enemy);
+  for (const enemy of game.world.enemies) if (!enemy.isBoss) game.rewardEnemy(enemy);
   assert.equal(game.combatLoot.pendingId, null);
   assert.equal(game.adventure.resources.balance, 0);
   const ground = game.world.finish;
   Object.assign(game.players[0], {ground, safe:ground, x:ground.x, y:ground.y, isGrounded:true});
+  run(game,1/120);
+  assert.ok(!game.isCompleted);
+  const boss = game.world.enemies.find(e => e.isBoss);
+  Object.assign(boss, { hp: 0, isDefeated: true });
+  game.rewardEnemy(boss);
   run(game,1/120);
   assert.ok(game.isCompleted);
   assert.equal(game.journey.pending, null);
   assert.deepEqual(game.adventure.growth, growth);
 });
 
-test('每张地图分八段，每段有两三只小怪，避开旗子、补给和陷阱', () => {
+test('每张地图分八段，每段有四到六只怪，每张图四只精英，避开旗子、补给和陷阱', () => {
   for (const stage of COURSE_LEVELS) {
     const world = buildCourseWorld(42, stage);
-    const enemies = world.enemies;
-    const perKind = stage.courseWorld === 'snow' ? 7 : 6;
+    const enemies = world.enemies.filter(e => !e.isBoss);
+    const elites = enemies.filter(e => e.isElite);
+    assert.equal(elites.length, 4);
+    assert.deepEqual(new Set(elites.map(e => e.trait)), new Set(['fast','big','shield']));
+    assert.ok(elites.every(e => e.hp >= 54 && e.showBar));
+    const perKind = stage.courseWorld === 'snow' ? 14 : 12;
     assert.equal(enemies.length, perKind * 3, stage.name);
     const occupied = new Set([...world.hazards, ...world.supplies, ...world.treasures].map(o => o.platformId));
     for (const group of Object.values(Object.groupBy(enemies, e => e.kind))) {
@@ -252,9 +261,9 @@ test('每张地图分八段，每段有两三只小怪，避开旗子、补给�
     let start = world.start.x;
     for (const end of world.supplies.filter(s => s.kind === 'piece' && !world.platforms[s.platformId].isSecret)) {
       const count = xs.filter(x => x > start && x < end.x).length;
-      assert.ok(count === 2 || count === 3, stage.name + ' ' + end.id);
+      assert.ok(count >= 4 && count <= 6, stage.name + ' ' + end.id);
       start = end.x;
     }
-    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i-1] >= 18 && xs[i] - xs[i-1] <= 92, stage.name);
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i-1] >= 7 && xs[i] - xs[i-1] <= 60, stage.name);
   }
 });

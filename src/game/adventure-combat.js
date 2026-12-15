@@ -226,7 +226,7 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
   }
   const hits = wave.kind === 'lightblade'
     ? stepLightblade(wave, active, dt, elapsed, owner, hostileShots, icicles)
-    : stepWave(wave, active, platforms, dt, elapsed, icicles);
+    : stepWave(wave, active, platforms, dt, elapsed, icicles, hostileShots);
   if (isSisterThrow && !wave.isReturning && wave.remaining <= 0 && !wave.clash) {
     wave.isReturning = true;
     wave.targetId = null;

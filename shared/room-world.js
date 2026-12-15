@@ -8,8 +8,7 @@ import { buildFlowerValley } from './flower-valley.js';
 import { WORLD_MAPS, FLOWER_VALLEY, WATERWAYS, CLOCK_TOWER, SNOW_EXPEDITION, FOREST_RESCUE, themeFor } from './levels.js';
 import { LEVEL_COLLECTIBLES } from './collectibles.js';
 import { ADVENTURE_GENERATION_VERSION, EXPANDED_THEME_MONSTERS, MONSTERS } from './adventure-catalog.js';
-import { bossBaseline } from './boss-health.js';
-import { BOSS_THEMES, bossSkills } from './boss-skills.js';
+import { placeBoss } from './boss-skills.js';
 import { ELITE_TRAITS, monsterVitality, applyElite } from './monster-roles.js';
 import { ARENAS, LAYER, ROOM_SHAPES, addTraps, createBuilder, homesOf, patternsFor, pickHome, placeEnemy } from './room-terrain.js';
 import { buildDesertRoute, finishTraversal } from './room-traversal.js';
@@ -315,24 +314,6 @@ function buildBoss(world, builder, stage, room) {
   const floor = builder.next(0, 32, 1.1, { isCheckpoint: true, isBossFloor: true, isOneWay: false });
   for (const [x, level] of [[-10, 1], [-5.5, 2], [10, 1]]) builder.place(floor.x + x, floor.y + LAYER * level, 6);
   return { floor, boss: placeBoss(world, stage, room, floor) };
-}
-
-function placeBoss(world, stage, room, floor) {
-  const theme = BOSS_THEMES[world.themeId];
-  // 前半段只用第一招，半血后两招轮着来。
-  const skills = bossSkills(world.themeId);
-  const hp = bossBaseline(stage);
-  const boss = {
-    id: world.enemies.length + 1, kind: theme.kinds[0], image: theme.image, name: theme.leader,
-    isBoss: true, isWorldBoss: true, hasPhases: true, arenaId: 0, combatVersion: 2, roomId: room.id,
-    platformId: floor.id, zone: room.depth, x: floor.x + 7, y: floor.y, baseY: floor.y, minX: floor.x - 10, maxX: floor.x + 11, direction: -1, speed: 0,
-    width: 5.8, height: 7.5, hp, maxHp: hp, elapsed: 0, phase: 0, points: 250, family: theme.family,
-    skills, patterns: skills.map(skill => skill.kind), isDormant: true, isDefeated: false, isShielded: false,
-    shieldUntil: 0, attackIndex: 0, attackTime: 0, attackStage: 'rest', warningX: floor.x, drop: null,
-  };
-  world.enemies.push(boss);
-  room.bossId = boss.id;
-  return boss;
 }
 
 // 2026-12-11：取消关卡里的热气球，不再生成。

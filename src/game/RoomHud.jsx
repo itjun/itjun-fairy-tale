@@ -8,7 +8,7 @@ import './painting.css';
 // 画面顶部只留一条提醒：刚发生的事优先，否则是当前这一句引导。不再铺一排房间节点。
 function playNotice(stats) {
   const rooms = stats.rooms;
-  if (stats.boss?.warning || stats.boss?.casting) return '';
+  if ((stats.route === 'course' && stats.boss) || stats.boss?.warning || stats.boss?.casting) return '';
   if (stats.message && stats.message !== rooms.forest?.hint) return stats.message;
   if (stats.enemyGuide?.isNearBarrier) return '打完这片小怪，栅栏就会打开';
   if (rooms.prompt) return rooms.prompt;

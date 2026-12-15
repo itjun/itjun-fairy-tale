@@ -1,5 +1,5 @@
-// 检查敌弹上一帧到当前帧的路径，避免高速弹丸穿过刀光。
-export function findProjectileClash(wave, shots, halfWidth) {
+// 用两枚弹丸的相对位移求首次相交的时刻。近战刀光的位移为零。
+export function findProjectileClash(wave, shots, halfWidth, dx = 0, dy = 0, halfHeight = wave.halfHeight) {
   let nearest = null;
   for (const shot of shots) {
     if (!shot.isActive) continue;
@@ -7,8 +7,8 @@ export function findProjectileClash(wave, shots, halfWidth) {
     const size = shot.size || .7;
     let enter = 0, leave = 1;
     for (const [position, delta, extent] of [
-      [sx - wave.x, shot.x - sx, halfWidth + (shot.width ?? size) / 2],
-      [sy - wave.y, shot.y - sy, wave.halfHeight + (shot.height ?? size) / 2],
+      [sx - wave.x, shot.x - sx - dx, halfWidth + (shot.width ?? size) / 2],
+      [sy - wave.y, shot.y - sy - dy, halfHeight + (shot.height ?? size) / 2],
     ]) {
       if (Math.abs(delta) < 1e-9) { if (Math.abs(position) > extent) { enter = 2; break; } }
       else {

@@ -1,3 +1,5 @@
+import { bossBaseline } from './boss-health.js';
+
 // 每个世界一位首领：样子、名字，还有它带的小怪种类和偏向的本领一类。
 export const BOSS_THEMES = Object.freeze({
   rainbow: { image:'boss-flower', leader:'彩虹花王', kinds:['jelly','puff','flowerpot'], family:'power' },
@@ -62,4 +64,36 @@ const SKILLS = {
 export function bossSkills(themeId) {
   const skills=SKILLS[themeId],first=FIRST_SKILL[themeId];
   return [skills[first],skills[(first+1)%skills.length]];
+}
+
+const COURSE_BOSSES = {
+  forest: { theme:'forest', shot:'weapon-seed', moves:['溪面扫根','树冠扫根'] },
+  cave: { theme:'desert', name:'岩洞蟹王', shot:'collectible-shell', moves:['下层冲锋','上层冲锋'] },
+  mushroom: { theme:'sweet', name:'蘑菇大王', image:'boss-mushroom', shot:'collectible-mushroom', moves:['左侧弹跳','右侧弹跳'] },
+  snow: { theme:'snow', shot:'enemy-snowball', moves:['雪坡追逐','屋顶拦截'] },
+  sky: { theme:'meadow', shot:'enemy-leaf', moves:['向右乘风','向左乘风'] },
+  castle: { theme:'family', shot:'collectible-star', moves:['双钟合奏','星环变拍'] },
+};
+
+export function placeBoss(world, stage, room, floor) {
+  const course = COURSE_BOSSES[world.course?.id];
+  const themeId = course?.theme ?? world.themeId;
+  const theme = BOSS_THEMES[themeId];
+  // 前半段只用第一招，半血后两招轮着来。
+  const skills = course ? course.moves.map(name => ({name, kind:name, image:course.shot})) : bossSkills(themeId);
+  const hp = bossBaseline(stage);
+  const boss = {
+    id: world.enemies.length + 1, kind: theme.kinds[0], image: theme.image, name: theme.leader,
+    isBoss: true, isWorldBoss: true, hasPhases: true, arenaId: 0, combatVersion: 2, roomId: room.id,
+    platformId: floor.id, zone: room.depth, x: floor.x + 7, y: floor.y, baseY: floor.y, minX: floor.x - 10, maxX: floor.x + 11, direction: -1, speed: 0,
+    width: 5.8, height: 7.5, hp, maxHp: hp, elapsed: 0, phase: 0, points: 250, family: theme.family,
+    skills, patterns: skills.map(skill => skill.kind), isDormant: true, isDefeated: false, isShielded: false,
+    shieldUntil: 0, attackIndex: 0, attackTime: 0, attackStage: 'rest', warningX: floor.x, drop: null,
+  };
+  if (course) Object.assign(boss, {
+    name: course.name ?? theme.leader, image: course.image ?? theme.image,
+  });
+  world.enemies.push(boss);
+  room.bossId = boss.id;
+  return boss;
 }

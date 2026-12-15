@@ -397,7 +397,7 @@ export class GardenEngine {
     if (!this.world.forest && !this.world.valley && !this.world.expedition) this.sprite(this.newTowerMaterial, 5, this.world.start.y + 2.2, 2.2, 4.4, -2);
     const tower = this.world.finish;
     if (!this.world.forest && !this.world.expedition) this.sprite(this.newTowerMaterial, tower.x + 4, tower.y + 5, 4, 10, -1.5);
-    for(const arena of this.world.bossArenas || []) { const exit=this.platforms[arena.exitId];this.sprite(this.bossGateMaterial,exit.x+1,exit.y+2,4,4,-.3);this.sprite(this.bossChestMaterial,exit.x-2,exit.y+.8,2.4,1.8,.6); }
+    if (!this.world.course) for(const arena of this.world.bossArenas || []) { const exit=this.platforms[arena.exitId];this.sprite(this.bossGateMaterial,exit.x+1,exit.y+2,4,4,-.3);this.sprite(this.bossChestMaterial,exit.x-2,exit.y+.8,2.4,1.8,.6); }
   }
   copyPauseFrame(canvas) {
     const source = this.renderer.domElement;
@@ -593,7 +593,17 @@ export class GardenEngine {
     const averageX = this.players.reduce((sum, player) => sum + player.x, 0) / this.players.length;
     const averageY = this.players.reduce((sum, player) => sum + player.y, 0) / this.players.length;
     const boss=currentBoss(this.world);
-    if (boss) { const arena=this.world.bossArenas[boss.arenaId]; return { x: (arena.left+arena.right)/2, y: arena.y+4.5 }; }
+    if (boss) {
+      const a = this.world.bossArenas[boss.arenaId];
+      if (a.layout==='snow') {
+        const x = Math.max(a.left+8, Math.min(a.right-6, averageX+5));
+        const floor = a.y-Math.min(3,(x-a.left)/4)-Math.max(0,Math.min(3,(x-a.left-36)/4));
+        return { x, y: Math.max(floor+5,averageY+2) };
+      }
+      const focusY = a.y+(a.cameraHeight ?? 4.5);
+      const lift = boss.arenaKind ? Math.min(2.6,Math.max(0,averageY-focusY-1.7)) : 0;
+      return { x: (a.left+a.right)/2, y: focusY+lift };
+    }
     const room = currentRoom(this.world, this.roomState);
     const cave = caveForPlayer(room, this.players[0]);
     if (cave) {
@@ -962,7 +972,16 @@ export class GardenEngine {
   revive() {
     if (!reviveSurvival(this.survival)) return false;
     const isCargoReturned = this.recoverAt(this.revival || revivalPoint(this.players[0], this.platforms, true));
-    if (this.world.course) this.snapCamera();
+    if (this.world.course) {
+      const boss = currentBoss(this.world);
+      if (boss) {
+        Object.assign(boss, { isDormant: true, isWarning: false, attackStage: 'rest', attackTime: 0, progress:0 });
+        this.world.course.gust = 0;
+        this.waves = [];
+        this.enemyShots = this.enemyShots.filter(shot => shot.bossId !== boss.id);
+      }
+      this.snapCamera();
+    }
     this.revival = undefined; this.players[0].protection=3;
     if(this.adventure.revivalWaves){this.adventure.revivalWaves--;this.enemyShots=this.enemyShots.filter(shot=>shot.bossId||Math.hypot(shot.x-this.players[0].x,shot.y-this.players[0].y)>18);this.skillEffects.burst(this.players[0].x,this.players[0].y+1,this.elapsed,true);}
     this.clearInput(); this.publish(isCargoReturned ? '甜品还在，带着它再上车吧！' : (this.world.course ? '回到小红旗，继续加油！' : '就在这里接着走，继续加油！'));
@@ -1002,7 +1021,15 @@ export class GardenEngine {
     });
     const previousBoss=currentBoss(this.world),previousStage=previousBoss?.attackStage;
     stepBosses(this.world,this.players[0],STEP,this.elapsed,this.enemyShots,this.adventure,this.survival.lives);
-    const nextBoss=currentBoss(this.world);if(nextBoss?.attackStage==='warning'&&previousStage!=='warning')this.callbacks.onSound('boss-warning');
+    const nextBoss = currentBoss(this.world);
+    if (nextBoss?.arenaKind==='castle' && nextBoss.bellTime===nextBoss.elapsed) this.callbacks.onSound('tower-chime');
+    if (nextBoss?.arenaKind && nextBoss.attackStage==='weak' && previousStage!=='weak') this.callbacks.onSound('flower');
+    if (nextBoss?.attackStage === 'warning' && previousStage !== 'warning') this.callbacks.onSound('boss-warning');
+    // 即使从高路跳过小红旗，首领战也能从场外再试。
+    if (this.world.course && nextBoss && !previousBoss) {
+      this.checkpointId = this.world.bossArenas[nextBoss.arenaId].checkpointId;
+      this.callbacks.onCheckpoint?.(this.snapshot());
+    }
     const spawned = [];
     const attackBounds = this.attackBounds();
     const icicles = this.waves.length ? icicleTargets(this.world, this.roomState.roomId, this.elapsed) : [];
@@ -1126,6 +1153,11 @@ export class GardenEngine {
         const contact = touchEnemy(player, enemy, previousY, this.elapsed);
         if (contact === 'stomp' || contact === 'hit') { this.recordHit({enemy,isDefeated:contact==='stomp',damage:enemy.lastDamage,blocked:enemy.lastBlocked});this.callbacks.onSound('hit'); }
         if (contact === 'bump') { player.protection += (powers.shield || 0); this.hurt(false, (enemy.isBoss?20:enemy.touchDamage || (enemy.behavior==='charge'?15:10)) * cycleModifiers(this.adventure.cycle).damage); if (this.survival.phase !== 'alive') return; }
+      }
+      if (nextBoss?.hazardHit && !nextBoss.isDefeated && player.protection<=0) {
+        player.protection = 1.5;
+        this.hurt(false, 15);
+        if (this.survival.phase !== 'alive') return;
       }
       if (powers.cleanse && !resourcesFor(this.adventure).cleanseCooldown) {
         const nearbyShots = this.enemyShots.filter(shot => shot.isActive && Math.hypot(shot.x-player.x, shot.y-player.y-0.8) < 4).slice(0,3);
@@ -1275,13 +1307,14 @@ export class GardenEngine {
     this.defeatedIds.push(enemy.id); enemy.defeatedAt=this.elapsed;
     const points = enemy.points + (enemy.drop ? COLLECTIBLES[enemy.drop].points : 0);
     this.pickups.push({ id: 'enemy-' + enemy.id, kind: enemy.drop, points, x: enemy.x, y: enemy.y + 2, at: this.elapsed });
+    if (enemy.isBoss) for (const shot of this.enemyShots) if (shot.bossId === enemy.id) shot.isActive = false;
     if (this.world.course) {
-      this.publish('打败小怪，+' + points + ' 分！');
+      if (enemy.isBoss) this.callbacks.onSound('boss-defeat');
+      this.publish(enemy.isBoss ? `打赢了${enemy.name}！往右走到终点旗。` : `打败${enemy.isElite ? '精英怪' : '小怪'}，+${points} 分！`);
       return;
     }
     // 普通小怪低频掉一份补给，靠近后才弹出选择；首领、分裂出来的和召唤出来的不掉。
     rollCombatLoot(this.combatLoot ||= newCombatLoot(), this.world, enemy, this.players[0], this.adventure);
-    if(enemy.isBoss)for(const shot of this.enemyShots)if(shot.bossId===enemy.id)shot.isActive=false;
     if (enemy.kind === 'candy' || enemy.trait === 'split') releaseCandyChildren(enemy, this.world.enemies);
     // 打倒小怪留下一片画片，就是它自己的样子。
     const piece = this.givePaintingPiece(enemy);
@@ -1316,7 +1349,7 @@ export class GardenEngine {
   }
   exportAdventure() { return structuredClone(this.adventure); }
   exportState() {
-    return {courseRevision: this.world.course?.revision, projectiles:saveProjectiles(this.waves,this.enemyShots),combatLoot:structuredClone(this.combatLoot || newCombatLoot()),supplies:[...(this.claimedSupplies || [])],mechanisms:mechanismSave(this.world),survival:structuredClone(this.survival),checkpointId:this.checkpointId,revival:this.revival ? {...this.revival} : undefined,isCompleted:this.isCompleted,version:this.world.version,lure:this.lure,seed:this.seed,levelId:(this.stage || this.level).id,elapsed:this.elapsed,collectedIds:this.collectedIds,defeatedIds:this.defeatedIds,
+    return {arenaRevision:this.world.course?.arenaRevision,courseRevision: this.world.course?.revision, projectiles:saveProjectiles(this.waves,this.enemyShots),combatLoot:structuredClone(this.combatLoot || newCombatLoot()),supplies:[...(this.claimedSupplies || [])],mechanisms:mechanismSave(this.world),survival:structuredClone(this.survival),checkpointId:this.checkpointId,revival:this.revival ? {...this.revival} : undefined,isCompleted:this.isCompleted,version:this.world.version,lure:this.lure,seed:this.seed,levelId:(this.stage || this.level).id,elapsed:this.elapsed,collectedIds:this.collectedIds,defeatedIds:this.defeatedIds,
       adventure: structuredClone(this.adventure), journey: structuredClone(this.journey), rooms: structuredClone(this.roomState),
       visited:[...this.visited],switches:this.world.switches.filter(s=>s.isOpen).map(s=>s.id),
       brokenIcicles: this.world.hazards.filter(hazard => hazard.isBroken).map(hazard => hazard.id),
@@ -1393,7 +1426,9 @@ export class GardenEngine {
     const score=campaignScore(this.world,this.collectedIds,this.defeatedIds,this.isCompleted,(this.stage || this.level).bonus);
     const project = (x, y) => { const p = new THREE.Vector3(x, y, 0.5).project(this.camera); return { x: (p.x + 1) * 50, y: (1 - p.y) * 50 }; };
     this.damageNumbers=this.damageNumbers.filter(hit=>this.elapsed-hit.at<1.1).slice(-24);
+    const boss = bossStatus(this.world, this.elapsed);
     const common = {
+      boss, bossTarget: !this.world.course && boss?.warning ? project(boss.warningX, boss.warningY) : null,
       ...score, survival: structuredClone(this.survival), skillRevision: this.adventure.revision,
       damageNumbers: this.damageNumbers.map(hit => ({...hit, ...project(hit.x,hit.y+(this.elapsed-hit.at)*1.4)})),
       requiredFlowers: this.world.requiredFlowers, totalProgress: this.world.zones.length,
@@ -1412,9 +1447,8 @@ export class GardenEngine {
     };
     const powers = upgradePower(this.adventure);
     const treasure = powers.guide ? this.world.treasures.filter(t => !this.collectedIds.includes(t.id) && Math.abs(t.x-this.players[0].x) < 35).sort((a,b) => Math.abs(a.x-this.players[0].x)-Math.abs(b.x-this.players[0].x))[0] : null;
-    const boss=bossStatus(this.world,this.elapsed);
     const paintingGuide=this.paintingGuide();
-    return { ...common, boss, bossTarget:boss?.warning?project(boss.warningX,boss.warningY):null,
+    return { ...common,
       weaponStats:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponDamage(id,this.adventure.growth?.power || 0,weaponRank(this.adventure,id))])), weaponCounts:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponShotCount(id,upgradePower(this.adventure,0,id))])), activeWeapons:activeWeapons(this.adventure), timedEffects:{...this.adventure.effects}, hazards:(this.world.hazards || []).filter(h=>Math.abs(h.x-this.players[0].x)<12).map(h=>({...h,...hazardState(h,this.elapsed),...project(h.x,h.y+3)})), skill:this.adventure.loadouts[0].weapon, currentWeapon:currentWeapon(this.adventure), selectedSkill:selectedSkillId(this.adventure),
       adventure: structuredClone(this.adventure), pendingReward: this.journey.pending ? structuredClone(this.journey.pending) : null,
       busyAttacks: [...new Set([...this.adventure.magic.active.map(effect => effect.id), ...this.waves.map(attackSource)])],
@@ -1514,6 +1548,8 @@ export class GardenEngine {
         const view=this.enemyShotViews.get(shot);view.position.set(shot.x,shot.y,1.5);
         if(shot.bossId&&!this.isReducedMotion)view.rotation.z=shot.kind==='vine'?Math.sin(shot.age*12)*.1:shot.age*3;
       }
+      // 钟、首领和弱点都在人物后方，顶钟和滑索交会时也能看到手脚。
+      const inArena = this.world.course && currentBoss(this.world);
       this.players.forEach((player, index) => {
         const mesh = this.playerViews[index], size = CHARACTERS[this.survival.character].height * (this.world.course ? 1.18 : 1);
         if (this.adventure.effects?.hotAirBalloon && !player.crawl) {
@@ -1530,7 +1566,7 @@ export class GardenEngine {
         const height = size * (player.crawl ? .6 : player.grip ? .93 : 1);
         const width = pose ? height * pose.map.image.width / pose.map.image.height : size;
         const gripOffset = player.grip && !player.grip.point.side ? width * .37 * player.facing : 0;
-        mesh.position.set(player.x - gripOffset, player.y + height * (pose || this.world.course ? .49 : .43), 0.6 + index * 0.2);
+        mesh.position.set(player.x - gripOffset, player.y + height * (pose || this.world.course ? .49 : .43), inArena ? 1.45 : 0.6 + index * 0.2);
         mesh.rotation.z = !this.isReducedMotion && !this.isPaused && player.grip && (player.grip.isMoving || player.grip.move) ? Math.sin(this.elapsed * 14) * .045 * player.facing : !this.isReducedMotion && !this.isPaused && player.isGrounded ? Math.sin(this.elapsed * 16) * Math.abs(player.vx) * 0.006 : 0;
         if (!this.isReducedMotion && reaching) mesh.rotation.z = player.gliding ? -.013 * player.vx : -.028 * player.vx;
         const isAttacking = player.rope || this.elapsed < (player.attackUntil || 0);
@@ -1557,6 +1593,10 @@ export class GardenEngine {
           mesh.rotation.z=warning?Math.sin(enemy.attackTime*16)*.035:cast?-enemy.direction*.1:Math.sin(enemy.elapsed*6)*.025;
           mesh.scale.y*=cast?1+Math.sin(Math.min(1,enemy.attackTime/.45)*Math.PI)*.08:1;
         }
+        if (enemy.arenaKind==='mushroom') {
+          mesh.rotation.z = enemy.attackStage==='weak' ? Math.PI*(this.isReducedMotion ? 1 : Math.min(1,enemy.attackTime/.68)) : 0;
+        }
+        if (enemy.arenaKind==='castle' && enemy.attackStage==='weak') mesh.rotation.z = 0;
         mesh.position.set(enemy.x, enemy.y + (enemy.isDefeated ? 0.12 : enemy.height / 2), enemy.isBoss?1:0.5);
       }
       this.roomViews?.update();
