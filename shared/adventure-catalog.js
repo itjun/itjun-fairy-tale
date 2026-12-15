@@ -1,5 +1,5 @@
-// 服务端和游戏共用怪物奖励定义。地图第 15 版：加入箱庭区域与层的数据（区域之间单向推进，区域内层与层之间可回环）；进行中的第 14 版及更早冒险会被清除，成绩本历史保留。
-export const ADVENTURE_GENERATION_VERSION = 15;
+// 服务端和游戏共用怪物奖励定义。地图第 20 版：六个世界各一张连续地图，小红旗是存档点；进行中的第 19 版及更早冒险会被清除，成绩本历史保留。
+export const ADVENTURE_GENERATION_VERSION = 20;
 export const MONSTERS = Object.freeze({
   plane:{name:'纸飞机怪',points:25,family:'flight',behavior:'swoop',image:'monster-plane'},
   balloon:{name:'气球团',points:25,family:'flight',behavior:'balloon',image:'monster-balloon'},

@@ -27,7 +27,7 @@ test('沙漠两扇门都保留主题地形，同种子可恢复，旧世界入�
     const world = createRoomWorld(seed, desert);
     assert.deepEqual(world.rooms.map(room => room.traversal.name), [names[0], names[1], names[1], names[2], names[2], names[3], names[3], names[4]]);
     assert.ok(world.rooms.filter(room => room.depth === 1).every(room => room.traversal.grips.some(point => point.isJumpOnly)));
-    for (const room of world.rooms.filter(room => room.depth === 3)) {
+    for (const room of world.rooms.filter(room => room.traversal?.cave)) {
       const { cave, legacyCave } = room.traversal;
       caveNames.add(cave.name);
       assert.ok(cave.right - cave.left > 28 && cave.floorY < legacyCave.floorY - 30);
@@ -217,7 +217,7 @@ test('下坠时按上能抓住下方凸石，再松手只计算第二段落差',
 });
 
 test('风车遗迹可从矮墙接力跳抓石柱和横梁', () => {
-  const { game, room, player } = fixtureAt(2);
+  const { game, room, player } = fixtureAt(3);
   const floor = game.platforms[room.path[1]], [low, pillar, beam] = room.traversal.walls;
   rescue(player, floor, low.x - .8);
   input(game, 1, false, true);
@@ -233,7 +233,7 @@ test('风车遗迹可从矮墙接力跳抓石柱和横梁', () => {
 });
 
 test('洞窟两端连通，洞里存档恢复后可出洞，地表隔断只能走洞', () => {
-  const { game, room, player, fixture } = fixtureAt(3);
+  const { game, room, player, fixture } = fixtureAt(5);
   const cave = room.traversal.cave, [mouth, , , exit] = cave.mouths;
   const surface = game.platforms[mouth.platformId];
   rescue(player, surface, mouth.x);

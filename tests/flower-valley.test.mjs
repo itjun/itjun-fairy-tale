@@ -4,7 +4,7 @@ import { FLOWER_VALLEY, WATERWAYS, PLAYABLE_WORLDS } from '../shared/levels.js';
 import { createRoomWorld } from '../shared/room-world.js';
 import { canLeaveValley, newWaterState, syncWaterRoutes, waterUnderfoot } from '../shared/flower-valley.js';
 import { createPlayer, rescue, stepPlayer } from '../src/game/physics.js';
-import { doorAt, encounterBarrier, enterDoor, newRoomState, stepRoom } from '../src/game/rooms.js';
+import { encounterBarrier, newRoomState, stepRoom, walkIntoRoom } from '../src/game/rooms.js';
 import { headless } from './helpers/headless-engine.mjs';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
 import { readAdventure, writeAdventure } from '../src/game/save.js';
@@ -62,17 +62,17 @@ test('四位角色从岸边出发，用普通跳跃走完两种河谷和两条�
     const state = newRoomState(world);
     state.water = water;
     assert.ok(stepRoom(world,state,player,dt).some(event=>event.type === 'clear'));
-    walk(world.platforms[room.exitId].x + world.doors[0].offsetX);
-    enterDoor(world,state,doorAt(world,state,player));
+    walkIntoRoom(world, state, world.rooms[1]);
     assert.equal(state.roomId,1);
     assert.ok(encounterBarrier(world,state));
     for (const id of world.rooms[1].enemyIds) world.enemies[id-1].isDefeated = true;
     stepRoom(world,state,player,dt);
     assert.equal(encounterBarrier(world,state),null);
     assert.ok(stepRoom(world,state,player,dt).some(event=>event.type === 'clear'));
-    assert.equal(world.rooms[1].reward,'weapon');
+    assert.equal(world.rooms[1].reward, null, '一镜到底途中不挂选卡门牌');
     assert.ok(world.platforms.some(p=>p.roomId === 2 && p.channel === side && p.isEnabled));
     assert.equal(world.enemies.at(-1).skills[0].kind,'wave');
+    assert.equal(world.doors.length, 0);
   }
 });
 
@@ -155,7 +155,8 @@ test('新冒险入口与旧河谷续关、成绩使用各自的地图', () => {
       const storage={getItem:()=>JSON.stringify({run,state}),removeItem(){}};
       assert.equal(readAdventure(storage).run.levelId,id);
       assert.equal(store.save(run).levelId,id);
-      assert.equal(world.zones.length,id === FLOWER_VALLEY.id ? 3 : 5);
+      assert.equal(world.zones.length, world.rooms.length);
+      assert.equal(world.continuous, true);
     }
   } finally { store.close(); }
 });

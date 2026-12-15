@@ -123,23 +123,30 @@ test('按住 K 不会打开面板（6 岁的孩子按不住长按），只有按
   assert.equal(game.isPaused, true, '打开时暂停，选完再回');
 });
 
-test('引擎把 onSkillPicker 记进回调表，选技能面板才叫得出来', () => {
-  const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-  const table = source.split('this.callbacks = {')[1]?.split('}')[0] || '';
-  assert.ok(table.includes('onSkillPicker'), '引擎回调表里必须有 onSkillPicker');
-  const platform = readFileSync(new URL('../src/game/PlatformGame.jsx', import.meta.url), 'utf8');
-  assert.ok(platform.includes('onSkillPicker:'), '界面把打开面板的回调交给引擎');
+test('六张跳台图里旧按键和面板入口都不能改招式', () => {
+  const game = headless('room');
+  game.world.course = {};
+  const before = structuredClone(game.adventure);
+  for (const code of ['KeyQ', 'KeyK', 'KeyL']) game.keyDown({ code });
+  for (const action of ['spell','switch','use']) game.setTouch(action, true);
+  game.setGamepadInput({ actions: new Set(['interact','next','previous','back','spell']) });
+  assert.equal(game.openSkillPicker(), false);
+  assert.equal(game.switchWeapon(), false);
+  assert.equal(game.selectSkill('stars'), false);
+  assert.deepEqual(game.adventure, before);
+  assert.equal(game.isPaused, false);
+  assert.equal(game.isInteracting || false, false);
+  assert.equal(game.gamepad.size, 0);
 });
 
-test('选技能面板里保留「看看本领」的入口，本领一览没有丢', () => {
-  const picker = readFileSync(new URL('../src/game/SkillPicker.jsx', import.meta.url), 'utf8');
-  assert.ok(picker.includes('看看本领'), '面板里能进本领一览');
-  assert.ok(picker.includes('data-picker-overview'), '入口有标记，手柄能点到');
-  const platform = readFileSync(new URL('../src/game/PlatformGame.jsx', import.meta.url), 'utf8');
-  assert.ok(platform.includes("openOverview('skills')"), '面板里的一览能回到面板');
+test('选角、游玩和暂停都不再显示搭配和技能菜单', () => {
+  for (const name of ['CharacterCamp','PlatformGame','PauseBook','RoomHud']) {
+    const source = readFileSync(new URL('../src/game/' + name + '.jsx', import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /StarterPicker|SkillPicker|WeaponPicker|RunOverview|换武器|选技能|本领一览/);
+  }
 });
 
-test('本领一览和暂停页都能换当前主动技，学会两个也能切', () => {
+test('旧版存档能解析多个主动技的切换', () => {
   const game = headless('room'), adventure = game.adventure;
   adventure.magic = newMagic();
   grant(adventure, 'spell', 'stars', 'epic');
@@ -149,13 +156,6 @@ test('本领一览和暂停页都能换当前主动技，学会两个也能切',
   assert.equal(selectedSkillId(adventure), 'flame');
   assert.equal(selectSkill(adventure, 'stars'), true);
   assert.equal(selectedSkillId(adventure), 'stars');
-  const overview = readFileSync(new URL('../src/game/RoomHud.jsx', import.meta.url), 'utf8');
-  assert.ok(overview.includes('onSelectSkill'), '本领一览能点主动技切换');
-  assert.ok(overview.includes('换上它'), '卡片上写清可以换');
-  const pause = readFileSync(new URL('../src/game/PauseBook.jsx', import.meta.url), 'utf8');
-  assert.ok(pause.includes("data-pause-action=\"skills\""), '暂停页有选技能按钮');
-  const platform = readFileSync(new URL('../src/game/PlatformGame.jsx', import.meta.url), 'utf8');
-  assert.ok(platform.includes('chooseSkillInOverview'), '一览点选后留在本页');
 });
 
 test('选中的技能随存档保留，旧档没有就按第一个大招算', () => {

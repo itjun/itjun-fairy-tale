@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORLD_ACTS } from '../shared/levels.js';
-import { createRoomWorld, doorPosition, spotPosition } from '../shared/room-world.js';
+import { createRoomWorld } from '../shared/room-world.js';
 import { GardenEngine } from '../src/game/engine.js';
 import { newJourney } from '../src/game/adventure.js';
 import { openRoomReward } from '../src/game/room-rewards.js';
@@ -9,7 +9,7 @@ import { starterAdventure, recommendedStarter } from '../src/game/starter-build.
 import { newSurvival } from '../src/game/characters.js';
 import { resourcesFor } from '../src/game/expedition.js';
 import { createPlayer } from '../src/game/physics.js';
-import { newRoomState, dropPosition, isValidRoomState, isRoomCleared } from '../src/game/rooms.js';
+import { newRoomState, isValidRoomState, isRoomCleared } from '../src/game/rooms.js';
 
 // 不起画面，只拿引擎里管房间的那几段来跑。
 function engine({ seed = 42, act = WORLD_ACTS[0], difficulty = 'normal', locked } = {}) {
@@ -26,11 +26,6 @@ function engine({ seed = 42, act = WORLD_ACTS[0], difficulty = 'normal', locked 
 }
 const step = game => game.stepRooms(game.players[0], {});
 const stand = (game, platform, x = platform.x) => Object.assign(game.players[0], createPlayer(platform, x - platform.x));
-const land = (game, world, door) => {
-  const platform = world.platforms[door.platformId];
-  stand(game, platform, doorPosition(world, door).x);
-  step(game);
-};
 function clearIntro(game, world) {
   stand(game, world.platforms[world.rooms[0].exitId]); step(game);
   game.elapsed += 1; step(game);
@@ -49,100 +44,56 @@ test('新冒险记下难度和画册里还锁着的东西', () => {
   assert.equal(easy.world.enemies.filter(enemy => !enemy.isBoss).every(enemy => Math.abs(enemy.period - enemy.basePeriod * 1.15) < 1e-9), true, '读档再套一次不会越放越慢');
 });
 
-test('清完开场房不弹选卡，跳到发光的门上才进下一间', () => {
+test('清完开场房不弹选卡；一镜到底走到下一段出口才接上', () => {
   const { game, world, log } = engine();
+  assert.equal(world.continuous, true);
+  assert.equal(world.doors.length, 0);
   step(game);
   assert.equal(game.journey.pending, null);
   stand(game, world.platforms[world.rooms[0].exitId]); step(game);
-  assert.equal(isRoomCleared(game.roomState), true);
+  // 同一帧清关并接进下一段，所以当前房是 1，开场房记在 cleared 里。
+  assert.ok(isRoomCleared(game.roomState, 0));
+  assert.equal(game.roomState.roomId, 1, '站在出口上接进下一段');
   assert.deepEqual(log.album, [{ type: 'stars', count: 3 }]);
   game.elapsed += 1; step(game);
   assert.equal(game.journey.pending, null, '开场房不给选卡');
   assert.deepEqual([log.pauses, log.rewards], [0, 0]);
-  assert.equal(game.roomState.roomId, 0, '站在出口上不会自动进门');
-  const door = world.doors.find(item => item.roomId === 0);
-  land(game, world, door);
-  assert.equal(game.roomState.roomId, door.targetRoomId);
 });
 
-test('跳到门上进下一间：人到新房间起点，镜头只看这一间，旧子弹清掉', () => {
+test('一镜到底：镜头跟整张地图，接到下一段时清旧子弹', () => {
   const { game, world, player } = engine();
   clearIntro(game, world);
-  const exit = world.platforms[world.rooms[0].exitId], door = world.doors.filter(item => item.roomId === 0)[1];
-  stand(game, exit, exit.x - exit.width / 2 + 0.6);
-  assert.equal(game.canInteract(), false);
-  game.isInteracting = true; step(game);
-  assert.equal(game.roomState.roomId, 0, '没跳到门上不会进');
-  assert.equal(game.roomSnapshot().prompt, '');
-  assert.equal(game.roomSnapshot().doors.some(item => item.name || item.reward), false, '门上不写后面是什么');
-  land(game, world, door);
-  const room = world.rooms[door.targetRoomId], start = world.platforms[room.startId];
-  assert.equal(game.roomState.roomId, room.id);
+  assert.equal(game.roomState.roomId, 1);
+  const room = world.rooms[1], start = world.platforms[room.startId];
   assert.equal(player.ground, start);
-  assert.equal(player.recoveries, 0, '进门不算掉坑');
-  assert.deepEqual([game.waves, game.enemyShots, game.checkpointId], [[], [], start.id]);
-  assert.deepEqual(game.roomBounds(), { minX: room.left + 0.3, maxX: room.right - 0.3, minY: room.fallY });
-  for (const x of [room.left + 1, (room.left + room.right) / 2, room.right - 1]) {
-    player.x = x;
-    const target = game.cameraTarget();
-    assert.ok(target.x - game.camera.right >= room.left - 3.01 && target.x + game.camera.right <= room.right + 3.01 || room.right - room.left < game.camera.right * 2 - 6, `镜头 ${target.x} 出了房间`);
-  }
+  assert.equal(game.checkpointId, start.id);
+  assert.ok(Array.isArray(game.waves));
+  assert.ok(Array.isArray(game.enemyShots));
+  player.x = (world.minX + world.maxX) / 2;
+  const target = game.cameraTarget();
+  assert.ok(target.x >= world.minX - 1 && target.x <= world.maxX + 1, `镜头 ${target.x} 出了地图`);
   const view = game.roomSnapshot();
-  assert.deepEqual([view.roomId, view.depth, view.isCleared], [room.id, 1, false]);
-  assert.deepEqual(view.layers.map(layer => layer.kind), ['intro', room.kind, null, null, 'boss']);
-  assert.equal(view.layers[0].stars, 3);
+  assert.equal(view.roomId, room.id);
+  assert.equal(view.prompt, '');
+  assert.equal(view.doors.length, 0);
   assert.equal(isValidRoomState(structuredClone(game.roomState), world), true);
 });
 
-test('掉在门边的爱心、碎片和贴纸各有各的用处', () => {
-  for (const [kind, check] of [
-    ['heart', ({ game }) => assert.equal(game.survival.hp, 100)],
-    ['fragments', ({ game }) => assert.equal(resourcesFor(game.adventure).balance, 12)],
-    ['sticker', ({ log }) => assert.deepEqual(log.album.filter(event => event.type === 'gift'), [{ type: 'gift' }])],
-  ]) {
-    let found = null;
-    for (let seed = 1; seed < 80 && !found; seed++) for (const act of WORLD_ACTS) {
-      const run = engine({ seed, act }), room = run.world.rooms.find(item => item.depth === 1 && item.kind === 'mechanism' && item.reward === kind);
-      if (room) { found = { ...run, room }; break; }
-    }
-    const { game, world, room } = found;
-    clearIntro(game, world);
-    resourcesFor(game.adventure).balance = 0;
-    land(game, world, world.doors.find(door => door.targetRoomId === room.id));
-    game.survival.hp = 40;
-    const exit = world.platforms[room.exitId];
-    stand(game, exit, exit.x); step(game);
-    assert.equal(game.journey.pending, null, '这种门不弹三选一');
-    stand(game, exit, dropPosition(world, room).x); step(game);
-    check(found);
-    game.elapsed += 2; step(game);
-    assert.equal(game.journey.pending, null);
+test('通关奖励只在首领房；途中房间不挂选卡门牌', () => {
+  const { world } = engine();
+  for (const room of world.rooms) {
+    if (room.kind === 'boss') continue;
+    assert.equal(room.reward, null, room.kind);
   }
+  assert.ok(world.rooms.some(room => room.kind === 'boss'));
 });
 
-test('小店站到摊位前按上买，卖完和碎片不够都有话说', () => {
-  let found = null;
-  for (let seed = 1; seed < 200 && !found; seed++) {
-    const run = engine({ seed }), room = run.world.rooms.find(item => item.depth === 1 && item.kind === 'shop');
-    if (room) found = { ...run, room };
+test('一镜到底没有小店购买流程', () => {
+  for (const act of WORLD_ACTS) {
+    const { world } = engine({ act });
+    assert.equal(world.doors.length, 0, act.id);
+    assert.equal(world.continuous, true, act.id);
   }
-  const { game, world, room, log } = found;
-  clearIntro(game, world);
-  land(game, world, world.doors.find(door => door.targetRoomId === room.id));
-  const stall = room.stalls.find(item => item.id === 'reroll');
-  stand(game, world.platforms[stall.platformId], spotPosition(world, stall).x);
-  resourcesFor(game.adventure).balance = 0;
-  assert.equal(game.roomSnapshot().prompt, '买重抽券');
-  game.isInteracting = true; step(game);
-  assert.match(log.messages.at(-1), /碎片不够/);
-  resourcesFor(game.adventure).balance = 20;
-  game.isInteracting = true; step(game);
-  assert.equal(resourcesFor(game.adventure).rerolls, 1);
-  assert.equal(resourcesFor(game.adventure).balance, 15);
-  game.isInteracting = true; step(game);
-  assert.equal(log.messages.at(-1), '这个摊位卖完了。');
-  assert.equal(game.roomSnapshot().prompt, '卖完了');
-  assert.equal(resourcesFor(game.adventure).balance, 15);
 });
 
 test('选奖励时用重抽券换一批，重复点不多扣', () => {

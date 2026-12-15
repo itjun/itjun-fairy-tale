@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Star } from '@phosphor-icons/react';
 import { HomePage } from '../HomePage.jsx';
-import { readAlbum, albumPages, albumPieces, albumSources, unlockName, unlockImage, ALBUM_PAGES, PIECES_PER_PAGE } from './album.js';
+import { readAlbum, albumPages, albumPieces, ALBUM_PAGES, PIECES_PER_PAGE } from './album.js';
+import { COURSE_WORLDS } from '../../shared/courses/catalog.js';
 import './album.css';
 
 const picture = index => `./slideshow/${String(index + 1).padStart(2, '0')}.webp`;
@@ -24,11 +25,12 @@ export function AlbumPage({ onBack }) {
         <figcaption>第 {index + 1} 页　{page.name}　{page.pieces} / {PIECES_PER_PAGE}</figcaption>
       </figure>
       <aside className="album-unlock">
-        <h2>{page.isComplete ? '已经解锁' : '集满解锁'}</h2>
-        {page.unlocks.map(item => <p key={`${item.type}:${item.id}`} className={page.isComplete ? 'is-open' : ''}><img src={`./assets/${unlockImage(item)}.webp`} alt="" />{unlockName(item)}</p>)}
-        <h2>贴纸从哪里来</h2>
-        <ul>{albumSources(album).map(source => <li key={source.name}>{source.name}<b>{source.count}{source.limit ? ` / ${source.limit}` : ''}</b></li>)}</ul>
-        <small>一共点亮 {total} / {ALBUM_PAGES.length * PIECES_PER_PAGE} 块。画册只解锁新东西，不加攻击和血量。</small>
+        <h2>找到的画片</h2>
+        <ul>{COURSE_WORLDS.map(world => <li key={world.id}>{world.name}
+          <b>{album.coursePieces?.filter(id => id.split(':')[1] === world.id).length || 0} / 11</b>
+        </li>)}</ul>
+        <small>每个世界有 8 块在大路上，3 块藏在小路上。每集齐 6 块就拼好一幅画。</small>
+        <small>连同以前收集的画片，已经点亮 {total} / {ALBUM_PAGES.length * PIECES_PER_PAGE} 块。</small>
       </aside>
     </div>
     <nav className="album-pages" aria-label="画册页" data-gamepad-tabs="翻页">

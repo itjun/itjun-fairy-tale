@@ -29,11 +29,14 @@ test('首领血量按命数换算，存档上限跟着放宽', () => {
 });
 
 test('开局命数多时首领当场加厚，默认五条命就是基准血量', () => {
+  const strip = game => { game.adventure.growth = { collected: 0, power: 0, hearts: 0 }; game.adventure.effects = {}; game.adventure.weaponRanks = {}; };
   const plain = headless('boss', 'forest-world');
+  strip(plain);
   plain.tick();
   const base = bossBaseline(plain.stage);
   assert.equal(currentBoss(plain.world).maxHp, base, '五条命不加厚');
   const rich = headless('boss', 'forest-world');
+  strip(rich);
   rich.survival.lives = 12;
   rich.tick();
   assert.equal(currentBoss(rich.world).maxHp, Math.round(base * 1.14), '12 条命加厚 14%');

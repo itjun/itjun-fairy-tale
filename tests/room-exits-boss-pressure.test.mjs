@@ -7,7 +7,7 @@ import { createPlayer, stepPlayer } from '../src/game/physics.js';
 import { damageEnemy } from '../src/game/combat.js';
 import { readAdventure, writeAdventure } from '../src/game/save.js';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
-import { newRoomState, stepRoom, doorAt } from '../src/game/rooms.js';
+import { newRoomState, stepRoom } from '../src/game/rooms.js';
 import { headless, run } from './helpers/headless-engine.mjs';
 
 function jumpToPlatform(world, from, to, startX = from.x, targetX = to.x) {
@@ -48,25 +48,16 @@ test('首领场地左右和中间都有跳台，至少八块，能连续换三�
   }
 });
 
-test('出口前的两级台阶只往前跳就能进高门，低门直接往前走', () => {
+test('一镜到底没有高低门；出口旗仍可走到并清关', () => {
   for (const act of WORLD_ACTS) for (const seed of [1, 7, 42, 137, 999]) {
     const world = createRoomWorld(seed, act);
-    for (const room of world.rooms.filter(item => item.depth < 4)) {
-      const exit = world.platforms[room.exitId], doors = world.doors.filter(door => door.roomId === room.id);
-      const low = doors.at(-1);
-      assert.equal(low.platformId, exit.id);
-      if (doors.length === 1) continue;
-      const high = world.platforms[doors[0].platformId];
-      const step = world.platforms.find(platform => platform.roomId === room.id && platform.y > exit.y && platform.y < high.y && Math.abs(platform.x - exit.x) < 1);
-      assert.ok(step);
-      assert.ok(jumpToPlatform(world, exit, step, exit.x, exit.x + 0.5));
-      assert.ok(jumpToPlatform(world, step, high, exit.x + 0.5));
-      if (room.kind === 'intro' || room.kind === 'mechanism') {
-        const state = newRoomState(world); state.roomId = room.id;
-        const player = createPlayer(high);
-        assert.ok(stepRoom(world, state, player, 1 / 120).some(event => event.type === 'clear'), '直接跳上高门也算走到尽头，不必再下来踩旗子');
-        assert.equal(doorAt(world, state, player), doors[0]);
-      }
+    assert.equal(world.doors.length, 0, act.id);
+    assert.equal(world.continuous, true, act.id);
+    for (const room of world.rooms.filter(item => ['intro', 'mechanism'].includes(item.kind))) {
+      const exit = world.platforms[room.exitId];
+      const state = newRoomState(world); state.roomId = room.id;
+      const player = createPlayer(exit);
+      assert.ok(stepRoom(world, state, player, 1 / 120).some(event => event.type === 'clear'), `${act.id} ${room.id} 出口清关`);
     }
   }
 });

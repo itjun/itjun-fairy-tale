@@ -6,7 +6,7 @@ import { isValidAdventure, isValidJourney, migrateAdventure, migratePendingRewar
 import { bossBaseline, bossMaxHp } from '../../shared/boss-health.js';
 import { ADVENTURE_GENERATION_VERSION, WEAPONS, LEGACY_WEAPON_SKILLS } from '../../shared/adventure-catalog.js';
 import { isValidBossState } from './bosses.js';
-import { isValidCombatLoot } from './combat-loot.js';
+import { isValidCombatLoot, newCombatLoot } from './combat-loot.js';
 import { findStage } from '../../shared/levels.js';
 import { validStoryState } from '../../shared/story-mechanisms.js';
 import { WATER_CHANNELS, growthFraction } from '../../shared/flower-valley.js';
@@ -64,6 +64,29 @@ function fitSavedPosition(platform, x, center, margin) {
   return Math.abs(offset) > limit ? center + Math.sign(offset) * limit : x;
 }
 
+// 第一版连续地图没有 courseRevision。原来的平台编号和机关坐标已失效，
+// 按走过的距离折算到新图的上一面旗，保留同一次冒险的分数、画片和生命。
+const originalFinishX = { forest: 528.01, cave: 563.94, mushroom: 812.91, snow: 859.24, sky: 663.62, castle: 597.05 };
+function moveToNewCourse(state, world) {
+  const player = state.players[0];
+  const distance = ((player.safeX ?? 8) - 8) / (originalFinishX[world.course.id] - 8);
+  const x = world.start.x + distance * (world.finish.x - world.start.x);
+  const flag = state.isCompleted ? world.finish : world.platforms.findLast(p => p.isCheckpoint && !p.isFinish && p.x <= x) ?? world.start;
+  Object.assign(player, { safeId: flag.id, safeX: flag.x });
+  state.checkpointId = flag.id;
+  if (state.revival) state.revival = { platformId: flag.id, offsetX: 0 };
+  state.enemies.forEach((enemy, i) => {
+    const spawn = world.enemies[i];
+    enemy.x = spawn.x;
+    enemy.y = spawn.y;
+  });
+  state.mechanisms = [];
+  state.brokenIcicles = [];
+  state.combatLoot = newCombatLoot();
+  state.projectiles = { waves: [], shots: [] };
+  state.courseRevision = world.course.revision;
+}
+
 function readSave(key, storage) {
   try {
     let saved;
@@ -97,6 +120,8 @@ function readSave(key, storage) {
     if (!isValidAdventure(state.adventure, 1) || !isValidJourney(state.journey, 1)) return null;
     const cycle = state.adventure.cycle || 1;
     const world=createRoomWorld(run.seed,stage,cycle);
+    if (world.course && state.courseRevision === undefined) moveToNewCourse(state, world);
+    if (world.course && state.courseRevision !== world.course.revision) return null;
     // 第 11 版只在尾部追加守卫；原编号和已清房间保持原样，不重抽本局。
     const originalCount = world.enemies.findIndex(e => e.isReinforcement);
     if (originalCount >= 0 && Array.isArray(state.enemies) && state.enemies.length === originalCount && isValidRoomState(state.rooms, world)) {

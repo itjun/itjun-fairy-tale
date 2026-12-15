@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WEAPONS } from '../shared/adventure-catalog.js';
-import { fireAdventureWeapon, stepAdventureWave } from '../src/game/adventure-combat.js';
+import { fireAdventureWeapon, fireBurstSkill, stepAdventureWave } from '../src/game/adventure-combat.js';
+import { newAdventure } from '../src/game/adventure.js';
+import { grantActiveSkill } from '../src/game/magic.js';
 import { saveProjectiles, restoreProjectiles } from '../src/game/projectile-state.js';
 import { headless, run } from './helpers/headless-engine.mjs';
 const owner={x:0,y:0,facing:1}, bounds={left:-25,right:25};
@@ -37,7 +39,11 @@ test('所有远程武器穿过小怪和 BOSS 的弹丸，继续打中敌人', ()
   }
 });
 test('远程脉冲和光刀分裂出的星弹都没有砍碎敌弹的能力', () => {
-  const [seed] = fireAdventureWeapon({ ...owner }, 0, bounds, 'seed', { bloom: 1 });
+  const seeded = newAdventure(1);
+  grantActiveSkill(seeded, 'seed');
+  seeded.loadouts[0].upgrades = ['bloom'];
+  seeded.upgrades.bloom = 1;
+  const [seed] = fireBurstSkill({ ...owner }, 0, bounds, seeded, 'seed');
   const [lightblade] = fireAdventureWeapon({ ...owner }, 0, bounds, 'lightblade', { split: 1 });
   for (const root of [seed, lightblade]) {
     const result = stepAdventureWave(root, [enemy(2)], [], .2, .2, owner);
@@ -87,7 +93,7 @@ test('真实引擎中与远程攻击重叠的敌弹仍可打伤玩家', () => {
     game.world.enemies.forEach(enemy => { enemy.isDormant = true; });
     const player = game.players[0];
     player.protection = 0;
-    game.waves = fireAdventureWeapon({ ...player, nextShot: 0 }, game.elapsed, { left: player.x - 20, right: player.x + 20 }, 'blade');
+    game.waves = fireAdventureWeapon({ ...player, nextShot: 0 }, game.elapsed, { left: player.x - 20, right: player.x + 20 }, 'moonblade');
     game.enemyShots = [hostile(game.waves[0].x, { y: game.waves[0].y, bossId, damage: 35 })];
     const hp = game.survival.hp;
     run(game, 1 / 120);

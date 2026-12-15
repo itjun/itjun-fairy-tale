@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { WORLD_ACTS } from '../shared/levels.js';
 import { createRoomWorld } from '../shared/room-world.js';
 import { MONSTER_ROLES } from '../shared/monster-roles.js';
-import { newRoomState, stepRoom, isRoomCleared, enterDoor, encounterBarrier } from '../src/game/rooms.js';
+import { newRoomState, stepRoom, isRoomCleared, walkIntoRoom, encounterBarrier } from '../src/game/rooms.js';
 import { createPlayer } from '../src/game/physics.js';
 import { enemyTiming, stepAdventureEnemies } from '../src/game/adventure-enemies.js';
 import { readAdventure, writeAdventure } from '../src/game/save.js';
@@ -42,10 +42,11 @@ test('长房间有三段真实地形，怪数随世界上升且分散在三个�
 
 test('战区依次推进波次，召唤子怪没清掉不能跳波，读档仍停在同一波', () => {
   const world = createRoomWorld(42, WORLD_ACTS[0]);
-  const room = world.rooms.find(item => item.depth === 1 && item.kind === 'battle');
+  const room = world.rooms.find(item => item.kind === 'battle' && item.encounters);
+  assert.ok(room);
   const state = newRoomState(world), player = createPlayer(world.platforms[world.rooms[0].exitId]);
   stepRoom(world, state, player, 1 / 120);
-  enterDoor(world, state, world.doors.find(door => door.targetRoomId === room.id));
+  walkIntoRoom(world, state, room);
   Object.assign(player, createPlayer(world.platforms[room.startId]));
   const parent = room.enemyIds.map(id => world.enemies[id - 1]).filter(enemy => enemy.wave === 0).at(-1);
   const child = { ...parent, id: world.enemies.length + 1, parentId: parent.id, childIds: undefined, wave: undefined, isDormant: true };

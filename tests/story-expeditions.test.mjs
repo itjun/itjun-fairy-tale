@@ -15,24 +15,24 @@ import { openStore } from '../server/store.mjs';
 const previous=[WATERWAYS,CLOCK_TOWER,SNOW_EXPEDITION];
 const stages=[...previous,...PLAYABLE_WORLDS.filter(s=>previous.some(p=>p.id===s.baseId))], dt=1/120;
 const roomTiles=(world,room)=>room.platformIds.map(id=>world.platforms[id]);
-test('三个世界八个区段分别进入选关、成绩与续关，旧地图继续可读',()=>{
+test('三个故事世界一镜到底：无门、途中不挂选卡，旧地图继续可读',()=>{
   const store=openStore(':memory:');
   try {
     for(const stage of stages) {
       assert.equal(PLAYABLE_WORLDS[stage.worldIndex].baseId,stage.baseId || stage.id);
       const w=createRoomWorld(1,stage), other=createRoomWorld(2,stage);
+      assert.equal(w.continuous, true, stage.id);
+      assert.equal(w.doors.length, 0, stage.id);
       assert.equal(w.rooms.length,12);
-      // 武器／本领／大招三种门牌各出现一次，另外还有一间宝箱房送碎片。
-      for (const reward of ['weapon','upgrade','spell']) assert.equal(w.rooms.filter(r=>r.reward===reward).length,1,stage.name+' '+reward);
-      assert.equal(w.rooms.filter(r=>r.reward==='fragments').length,1);
+      // 一镜到底：途中房间不再挂门牌奖励，通关选卡留给首领后。
+      for (const room of w.rooms) {
+        if (room.kind !== 'boss') assert.equal(room.reward, null, stage.name+' '+room.kind);
+      }
       assert.equal(w.rooms.filter(r=>r.kind==='battle').length,2);
       assert.equal(w.rooms.filter(r=>r.kind==='elite').length,1);
-      assert.equal(w.rooms.filter(r=>r.kind==='shop').length,1);
-      assert.equal(w.rooms.filter(r=>r.kind==='puzzle').length,1);
       assert.equal(w.rooms.at(-1).kind,'boss');
       assert.ok(w.rooms.reduce((n,r)=>n+r.right-r.left,0)>850);
       assert.notEqual(w.signature,other.signature);
-      for(const room of w.rooms.slice(0,-1)) assert.equal(w.doors.find(d=>d.roomId===room.id).targetRoomId,room.id+1);
     }
     for(const id of [...stages.map(s=>s.id),'rainbow-flower-valley','family-world','snow-world']) {
       const {run,state}=roomFixture('room',id);
@@ -136,6 +136,7 @@ test('雪球途中保存后位置一致；错过岔轨可再发一次，破冰�
 test('九个新世界的落脚面有净空，战区能逐波清场并跳上高处的终点',()=>{
   for (const stage of PLAYABLE_WORLDS) {
     const w=createRoomWorld(42,stage);
+    assert.equal(w.doors.length, 0, stage.name);
     for (const room of w.rooms) {
       const tiles=roomTiles(w,room);
       const fixed=tiles.filter(p=>!p.isMoving && !p.slope && !p.snowDepth);
@@ -146,7 +147,8 @@ test('九个新世界的落脚面有净空，战区能逐波清场并跳上高�
       const start=w.platforms[room.startId];
       const near=tiles.filter(p=>p.caveId===start.caveId && Math.abs(p.x-start.x)<26);
       assert.ok(Math.max(...near.map(p=>p.y))-Math.min(...near.map(p=>p.y))>=2.4-1e-6,stage.name+' '+room.name+' 入口高差');
-      if (!room.encounters) continue;
+      // 连续三层野外关的可达性由 continuous-world 测覆盖；旧式战区仍按栅栏逐波核对。
+      if (!room.encounters || w.rooms.length <= 2) continue;
       for (const enemyId of room.enemyIds) {
         const foe=w.enemies[enemyId-1];
         const gate=room.encounters.find(e=>e.lastWave>=foe.wave);

@@ -1,3 +1,4 @@
+import { applyMotion, landMotion, resetMotion } from './course-motion.js';
 import { landOnNet, netOffset } from './safety-net.js';
 export { randomGenerator } from '../../shared/random.js';
 export const RULES = Object.freeze({ speed: 6, gravity: 23, jump: 12.6, radius: 0.28, coyote: 0.14, buffer: 0.16 });
@@ -17,6 +18,7 @@ export function createPlayer(platform, offset = 0) {
 export function rescue(player, platform = player.safe, x = platform.x) {
   Object.assign(player, { x, y: platformY(platform,x), vx: 0, vy: 0, isGrounded: true, ground: platform, coyote: RULES.coyote, buffer: 0, protection: 2, knockTime: 0, dropTime: 0, springTime: 0, isAirJumpUsed: false, grip: null, launch: null, crawl: null });
   if (!platform.isMoving) { player.safe = platform; player.safeX = x; }
+  resetMotion(player);
   player.recoveries += 1;
 }
 export function revivalPoint(player, platforms, isFall) {
@@ -50,7 +52,7 @@ function stepWalkingVelocity(player, input, dt) {
     player.vy = RULES.jump; player.buffer = 0; player.coyote = 0; player.isGrounded = false; isJumped = true;
   }
   if (!isJumped && input.jump && !player.isGrounded && !player.isAirJumpUsed && player.dropTime <= 0) {
-    player.vy = player.character === 'little' ? RULES.jump * 1.16 : RULES.jump;
+    player.vy = !player.isCourse && player.character === 'little' ? RULES.jump * 1.16 : RULES.jump;
     player.buffer = 0; player.coyote = 0; player.isAirJumpUsed = true; isJumped = true;
   }
   player.vy -= RULES.gravity * dt;
@@ -71,7 +73,9 @@ export function stepPlayer(player, input, platforms, dt, bounds = {}) {
     player.vy = input.vertical * scale;
     if (input.direction) player.facing = Math.sign(input.direction);
   } else {
+    const previousVx = player.vx;
     isJumped = stepWalkingVelocity(player, input, dt);
+    if (input.course) isJumped = applyMotion(player, input, dt, previousVx, RULES.gravity) || isJumped;
   }
   const support = (!input.isFlying || player.vy <= 0) && player.isGrounded && player.ground && (player.ground.slope || player.ground.isSeesaw || player.ground.skin === 'safety-net') && Math.abs(player.y-platformY(player.ground,player.x))<.05 ? player.ground : null;
   const previousY = player.y, previousX = player.x;
@@ -99,7 +103,8 @@ export function stepPlayer(player, input, platforms, dt, bounds = {}) {
     // 记录最近站稳的平台及横向位置，掉坑后不退回平台中央或检查点。
     if (!landing.isMoving && !landing.isCrumbling && !landing.isSeesaw && Math.abs(player.x - landing.x) < landing.width / 2 - 0.35) { player.safe = landing; player.safeX = player.x; }
   }
+  if (input.course) isJumped = landMotion(player, input, previousX, previousY, previousGround) || isJumped;
   const isRescued = player.y < (bounds.minY ?? -7);
   if (isRescued && !bounds.isFiniteLife) rescue(player);
-  return { isJumped, isRescued };
+  return { isJumped, isRescued, note: input.course && landing?.pressedAt === input.elapsed && input.course.id === 'castle' };
 }

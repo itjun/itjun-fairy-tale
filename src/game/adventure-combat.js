@@ -1,4 +1,5 @@
 import { fireSkill, stepWave, damageEnemy } from './combat.js';
+import { THROW_RELEASE, trackSisterTarget } from './course-play.js';
 import { upgradePower, weaponShotCount, skillRank } from './adventure.js';
 import { WEAPONS } from '../../shared/adventure-catalog.js';
 import { BURST_SKILLS, isBurstSkill } from '../../shared/combat-catalog.js';
@@ -155,6 +156,18 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
   if (!wave.isActive) return { hits: [], spawned: [] };
   const powers = wave.powers || {}, spawned = [];
   const active = enemies;
+  const isSisterThrow = wave.isCourseShot && wave.kind === 'boomerang';
+  if (isSisterThrow && wave.isWindingUp) {
+    // 按下时锁定方向。跳跃和跑动仍会带着手里的飞来骨一起走。
+    wave.x = owner.x + wave.direction * 1.2;
+    wave.y = owner.y + 1.05;
+    wave.remaining = Math.max(0, (wave.turnX - wave.x) * wave.direction);
+    const windup = Math.min(dt, Math.max(0, THROW_RELEASE - wave.age));
+    wave.age += windup;
+    if (wave.age < THROW_RELEASE) return { hits: [], spawned };
+    wave.isWindingUp = false;
+    dt -= windup;
+  }
   if (wave.kind === 'pulse') {
     wave.age += dt;
     if (wave.age < wave.delay) return { hits: [], spawned };
@@ -194,7 +207,15 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
       }
     }
   }
-  if (['firefly','stars','seed','boomerang'].includes(wave.kind)) {
+  if (wave.isReturning) {
+    const dx = owner.x - wave.x, dy = owner.y + 1.05 - wave.y;
+    const distance = Math.hypot(dx, dy);
+    wave.headingX = dx / (distance || 1);
+    wave.headingY = dy / (distance || 1);
+    wave.remaining = distance;
+  } else if (isSisterThrow) {
+    trackSisterTarget(wave, active, dt);
+  } else if (!wave.isCourseShot && ['firefly','stars','seed','boomerang'].includes(wave.kind)) {
     let target, nearest = Infinity;
     for (const enemy of active) {
       if (enemy.isDormant || enemy.isHidden || enemy.isDefeated || (enemy.x - wave.x) * wave.direction <= -0.5 || Math.abs(enemy.x - wave.x) >= 18) continue;
@@ -206,6 +227,15 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
   const hits = wave.kind === 'lightblade'
     ? stepLightblade(wave, active, dt, elapsed, owner, hostileShots, icicles)
     : stepWave(wave, active, platforms, dt, elapsed, icicles);
+  if (isSisterThrow && !wave.isReturning && wave.remaining <= 0 && !wave.clash) {
+    wave.isReturning = true;
+    wave.targetId = null;
+    wave.isActive = true;
+    wave.hitIds.clear();
+  } else if (isSisterThrow && wave.isReturning && !wave.isActive && !wave.clash && !wave.slope) {
+    owner.caughtAt = elapsed;
+    owner.catchDirection = wave.direction;
+  }
   if (wave.kind !== 'lightblade' && wave.flightBounds && (wave.x < wave.flightBounds.left - 2 || wave.x > wave.flightBounds.right + 2 || wave.y < (wave.flightBounds.bottom ?? -Infinity) - 2 || wave.y > (wave.flightBounds.top ?? Infinity) + 2)) wave.isActive = false;
   if (wave.kind === 'seed' && (hits.length || !wave.isActive)) {
     wave.isActive = false;

@@ -152,12 +152,17 @@ export function doorAt(world, state, player) {
 }
 export function enterDoor(world, state, door) {
   const room = world.rooms[door.targetRoomId];
+  return walkIntoRoom(world, state, room);
+}
+/** 一镜到底：走进下一段时切换房间状态，不传送。 */
+export function walkIntoRoom(world, state, room) {
   for (const id of room.enemyIds) {
     const enemy = world.enemies[id - 1];
     if (enemy.isReinforcement && enemy.wave === 0 && !enemy.isDefeated) enemy.isDormant = false;
+    if (room.kind === 'boss' && enemy.wave === 0) enemy.isDormant = false;
   }
   Object.assign(state, { roomId: room.id, regionId: room.regionId ?? state.regionId, wave: 0, isHurt: false, isFallen: false, downs: 0, puzzle: newPuzzle(room) });
-  state.path.push(room.id);
+  if (!state.path.includes(room.id)) state.path.push(room.id);
   return room;
 }
 export function stallAt(world, state, player) {

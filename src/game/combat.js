@@ -60,7 +60,7 @@ function contactTime(x, y, dx, dy, centerX, bottom, width, height, radius) {
 }
 
 // 弯刀和喷火用朝向向量拐弯追怪；其他弹道仍用 direction + slope。
-function usesHeading(wave) { return wave.kind === 'moonblade' || wave.kind === 'flame'; }
+function usesHeading(wave) { return wave.isReturning || wave.kind === 'moonblade' || wave.kind === 'flame'; }
 
 const contactScratch = [];
 export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = []) {
@@ -68,17 +68,17 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = []) {
   const source = { x: wave.x, damage: wave.damage };
   let distance = Math.min(wave.remaining, wave.speed * dt);
   let isLeavingScreen = false;
+  const headingX = usesHeading(wave) ? wave.headingX : wave.direction;
+  const headingY = usesHeading(wave) ? wave.headingY : wave.trackingSlope ?? wave.slope;
   if (wave.flightBounds) {
     const b = wave.flightBounds;
-    const headingX = usesHeading(wave) ? wave.headingX : wave.direction;
-    const headingY = usesHeading(wave) ? wave.headingY : wave.slope;
     for (const [position, heading, low, high] of [[wave.x, headingX, b.left - 2, b.right + 2], [wave.y, headingY, (b.bottom ?? -Infinity) - 2, (b.top ?? Infinity) + 2]]) {
       if (!heading) continue;
       const toEdge = Math.max(0, ((heading > 0 ? high : low) - position) / heading);
       if (toEdge <= distance) { distance = toEdge; isLeavingScreen = true; }
     }
   }
-  const dx = (usesHeading(wave) ? wave.headingX : wave.direction) * distance, dy = (usesHeading(wave) ? wave.headingY : wave.slope) * distance;
+  const dx = headingX * distance, dy = headingY * distance;
   const radius = wave.kind === 'bubble' ? 0.65 : (wave.radius ?? 0.25);
   const minX = Math.min(wave.x, wave.x + dx) - radius, maxX = Math.max(wave.x, wave.x + dx) + radius;
   const minY = Math.min(wave.y, wave.y + dy) - radius, maxY = Math.max(wave.y, wave.y + dy) + radius;
@@ -91,7 +91,7 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = []) {
   }
   if (contactScratch.length > 1) contactScratch.sort((a, b) => a.time - b.time);
   const contacts = contactScratch;
-  let iceHit, fraction = contacts[0]?.time ?? Infinity;
+  let iceHit, fraction = wave.isPiercing ? Infinity : contacts[0]?.time ?? Infinity;
   for (const target of icicles) {
     if (!target.isActive) continue;
     const time = contactTime(wave.x, wave.y, dx, dy, target.x, target.y - target.height / 2, target.width, target.height, radius);
@@ -104,11 +104,11 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = []) {
   wave.x += dx * fraction; wave.y += dy * fraction; wave.remaining -= distance; wave.age += dt;
   if (iceHit) {
     breakIcicle(wave, iceHit);
-    contacts.length = 0;
+    while (contacts.length && contacts.at(-1).time >= fraction) contacts.pop();
   }
   if (wave.remaining <= 0 || isLeavingScreen) wave.isActive = false;
-  let targets = contacts.slice(0, 1).map(hit => hit.enemy);
-  if (targets.length) wave.isActive = false;
+  let targets = (wave.isPiercing ? contacts : contacts.slice(0, 1)).map(hit => hit.enemy);
+  if (targets.length && !wave.isPiercing) wave.isActive = false;
   if (wave.kind === 'bubble' && (contacts.length || !wave.isActive)) {
     wave.isActive = false;
     wave.burst = { x: wave.x, y: wave.y, radius: wave.burstRadius ?? 3.8 };

@@ -8,7 +8,7 @@ function backupName(id) { return `${Number(id.slice(4, 6))} 月 ${Number(id.slic
 // 桌面版的备份和恢复都在应用里完成，不弹系统文件窗口。成绩本和花园进度一起存。
 export function DesktopBackups({ progress, onImport }) {
   const [items, setItems] = useState([]);
-  const [message, setMessage] = useState('备份会把成绩本、花园进度和画册一起存到这台电脑的备份文件夹，最多留 20 份。');
+  const [message, setMessage] = useState('备份会把成绩本、画册和旧版进度一起存到这台电脑的备份文件夹，最多留 20 份。');
   const [isBusy, setIsBusy] = useState(false);
   const isBusyRef = useRef(false);
   useEffect(() => {
@@ -39,7 +39,7 @@ export function DesktopBackups({ progress, onImport }) {
         if (album) writeAlbum(mergeAlbums(readAlbum(), album));
         onImport(current => mergeGardenProgress(current, incoming));
       }
-      setMessage(`恢复好了。成绩本合并了 ${reply.result.runs} 条记录，重复的不会重复计分；小成就、贴纸和画册也合并了。`);
+      setMessage(`恢复好了。成绩本合并了 ${reply.result.runs} 条记录，相同的记录只计一次。画册和旧版进度也合并了。`);
     });
   }
   return <div className="garden-backup">

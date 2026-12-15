@@ -5,7 +5,7 @@ import { createRoomWorld } from '../../shared/room-world.js';
 import { newAdventure, newJourney } from '../../src/game/adventure.js';
 import { newCombatLoot } from '../../src/game/combat-loot.js';
 import { WORLD_ACTS } from '../../shared/levels.js';
-import { newRoomState, enterDoor } from '../../src/game/rooms.js';
+import { newRoomState, enterDoor, walkIntoRoom } from '../../src/game/rooms.js';
 import { openRoomReward } from '../../src/game/room-rewards.js';
 import { starterAdventure, recommendedStarter } from '../../src/game/starter-build.js';
 
@@ -37,6 +37,11 @@ function clearRoom(world, rooms, defeatedIds) {
   return room;
 }
 function firstDoor(world, room) { return world.doors.find(door => door.roomId === room.id); }
+function enterNext(world, rooms, fromRoom, targetId) {
+  const door = world.doors.find(d => d.roomId === fromRoom.id && d.targetRoomId === targetId) || firstDoor(world, fromRoom);
+  if (door) return enterDoor(world, rooms, door);
+  return walkIntoRoom(world, rooms, world.rooms[fromRoom.id + 1]);
+}
 
 // 第 11 版选门闯房间的固定存档。mode 决定人站在哪儿、带着什么：
 // door 开场房清完站在出口，不站在门上，恢复后不会马上被送走；stack 同上但叠了三把武器和限时道具；reward 开场房清完、奖励还没选；
@@ -69,7 +74,7 @@ export function roomFixture(mode = 'door', levelId = WORLD_ACTS[0].id, { seed = 
   while (rooms.roomId !== targetId) {
     const passed = clearRoom(world, rooms, defeatedIds);
     journey.claimed.push(`room:${key}:${passed.id}`);
-    enterDoor(world, rooms, world.doors.find(door => door.roomId === passed.id && door.targetRoomId === targetId) || firstDoor(world, passed));
+    enterNext(world, rooms, passed, targetId);
   }
   const room = world.rooms[rooms.roomId], inRoom = platform => platform.roomId === room.id;
   let safeId = room.startId, safeX, doorKind, combatLoot, revival;
@@ -77,7 +82,8 @@ export function roomFixture(mode = 'door', levelId = WORLD_ACTS[0].id, { seed = 
   if (['door', 'stack', 'reward'].includes(mode)) {
     clearRoom(world, rooms, defeatedIds);
     const exit = world.platforms[room.exitId];
-    safeId = exit.id; safeX = exit.x; doorKind = firstDoor(world, room).kind;
+    safeId = exit.id; safeX = exit.x;
+    doorKind = firstDoor(world, room)?.kind || world.rooms[room.id + 1]?.kind || 'boss';
     if (mode === 'reward') openRoomReward(adventure, journey, survival, `room:${key}:${room.id}`, room.reward ? `door-${room.reward}` : 'door-upgrade', 'power');
     else journey.claimed.push(`room:${key}:${room.id}`);
   }

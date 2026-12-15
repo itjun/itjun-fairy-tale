@@ -6,6 +6,12 @@ export const CHARACTERS = Object.freeze({
   sister: { name: '姐姐', image: 'sister-player', attack: 'sister-attack', height: 2.2, talent: '星雨连击', icon: 'collectible-star', hint: '每第四轮武器攻击附上星光，伤害提高 25%。', detail: '可以和每一种武器搭配。' },
   little: { name: '妹妹', image: 'little-player', attack: 'little-attack', height: 1.9, talent: '更高的二段跳', icon: 'lift-leaf', hint: '大家都能再跳一次，妹妹这一下跳得更高。', detail: '落地后恢复，按住不会自动连跳。' },
 });
+export const COURSE_ATTACKS = {
+  dad: { kind: 'blade', name: '彩虹光波', hint: '光波能穿过一排小怪' },
+  mom: { kind: 'bubble', name: '花朵泡泡', hint: '泡泡一破，附近的小怪就慢下来' },
+  sister: { kind: 'boomerang', name: '飞来骨', hint: '飞来骨会追着小怪飞，回来还能再打一次' },
+  little: { kind: 'moonblade', name: '小月亮', hint: '小月亮会拐弯找小怪' },
+};
 export const INITIAL_HP = 100;
 export function newSurvival(character = 'sister') {
   return { version: 5, character, lives: INITIAL_LIVES, hp: INITIAL_HP, maxHp: INITIAL_HP, phase: 'alive', shieldRemaining: 0, attacks: 0, revision: 0 };
@@ -38,10 +44,10 @@ export function addLife(s, amount = 1) {
   if (s.phase !== 'alive' || s.lives >= 999) return false;
   s.lives = Math.min(999, s.lives + amount); s.revision++; return true;
 }
-export function takeDamage(s, isFall = false, amount = isFall ? 25 : 10) {
+export function takeDamage(s, isFall = false, amount = isFall ? 25 : 10, canShield = true) {
   if (s.phase !== 'alive') return false;
   s.revision++;
-  if (!isFall && s.character === 'dad' && s.shieldRemaining <= 0) { s.shieldRemaining = 20; return 'shield'; }
+  if (canShield && !isFall && s.character === 'dad' && s.shieldRemaining <= 0) { s.shieldRemaining = 20; return 'shield'; }
   s.hp = Math.max(0, s.hp - Math.max(1, Math.round(amount)));
   if (!s.hp) { s.lives = Math.max(0, s.lives - 1); s.phase = s.lives ? 'fallen' : 'over'; return 'death'; }
   return 'hurt';

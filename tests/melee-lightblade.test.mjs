@@ -136,7 +136,7 @@ test('换成光刀就能接着挥斩，弯刀那发仍在飞也不挡', () => {
   assert.deepEqual(waves.map(w => w.kind), ['moonblade']);
   step(waves, [], p, .45);
   assert.equal(waves[0].isActive, true);
-  switchWeapon(a);
+  switchWeapon(a, -1);
   const slash = fireLoadout(p, .45, bounds, a, 0, waves);
   assert.deepEqual(slash.map(w => w.kind), ['lightblade']);
   step(slash, [], p, .5, .45);

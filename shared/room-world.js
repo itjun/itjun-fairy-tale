@@ -16,6 +16,8 @@ import { buildDesertRoute, finishTraversal } from './room-traversal.js';
 import { expandDesertExpedition } from './desert-expedition.js';
 import { SHOP_STALLS } from './trails/battle-room.js';
 import { assignRegions, computeRegionLinks, shiftRoomData } from './regions.js';
+import { findCourse } from './courses/catalog.js';
+import { buildCourseWorld } from './courses/build-course.js';
 
 export const ROOM_KINDS = Object.freeze({
   intro: { name: '开场房', hint: '先熟悉这个世界的机关' },
@@ -339,8 +341,9 @@ function placeBalloons() {}
 // 一章是开场房、三层各两间候选房和首领房。门负责把人送到下一间，种子决定门后是什么。
 export function createRoomWorld(seed, selected, cycle = 1) {
   const requestedId = typeof selected === 'string' ? selected : selected.id;
-  const stage = WORLD_MAPS.find(item => item.id === requestedId);
+  const stage = WORLD_MAPS.find(item => item.id === requestedId) || findCourse(requestedId);
   if (!stage) throw new Error('找不到这个世界关');
+  if (stage.structure === 'course') return buildCourseWorld(seed, stage);
   const theme = themeFor(stage);
   const random = randomGenerator((seed ^ Math.imul(stage.worldIndex + 1, 0x2c1b3c6d)) >>> 0);
   const world = {
@@ -360,6 +363,8 @@ export function createRoomWorld(seed, selected, cycle = 1) {
     placeBalloons(world);
     applyCycleHealth(world, cycle);
     shiftRoomData(world);
+    // 一镜到底：去掉门切关；非首领房不再挂选卡门牌。
+    makeContinuous(world);
     assignRegions(world);
     computeRegionLinks(world);
     return world;
@@ -460,9 +465,31 @@ export function createRoomWorld(seed, selected, cycle = 1) {
   placeBalloons(world);
   applyCycleHealth(world, cycle);
   shiftRoomData(world);
+  makeContinuous(world);
   assignRegions(world);
   computeRegionLinks(world);
   return world;
+}
+
+/** 一镜到底：清空门，非首领房不弹选卡，镜头跟全图；房间 depth 改成一路递增。 */
+function makeContinuous(world) {
+  world.continuous = true;
+  world.doors = [];
+  for (const [index, room] of world.rooms.entries()) {
+    room.depth = index;
+    if (room.kind !== 'boss') room.reward = null;
+  }
+  // 存档校验用 zones 长度卡住 path；连续推进时保证每间房都有对应 zone。
+  if (world.zones.length < world.rooms.length) {
+    for (let i = world.zones.length; i < world.rooms.length; i++) {
+      const room = world.rooms[i];
+      world.zones.push({
+        id: i, kind: room.kind, name: room.name, isBoss: room.kind === 'boss',
+        roomIds: [room.id], startId: room.startId, exitId: room.exitId,
+        platformIds: room.platformIds, minX: room.left, maxX: room.right, baseY: 0,
+      });
+    }
+  }
 }
 
 // 原图生成完才追加平台，保留随机数序列和已有编号。

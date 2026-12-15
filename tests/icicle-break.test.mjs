@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WEAPONS } from '../shared/adventure-catalog.js';
-import { fireAdventureWeapon, stepAdventureWave } from '../src/game/adventure-combat.js';
+import { fireAdventureWeapon, fireBurstSkill, stepAdventureWave } from '../src/game/adventure-combat.js';
+import { grantActiveSkill } from '../src/game/magic.js';
 import { starterAdventure } from '../src/game/starter-build.js';
 import { hazardState, icicleTargets, touchingHazard } from '../src/game/hazards.js';
 import { rescue } from '../src/game/physics.js';
@@ -69,10 +70,15 @@ test('挥斩能打掉悬挂中的冰锥，破坏状态随第 11 版存档恢复'
 });
 
 test('远程光刃只碰到路径上的第一个目标，隐藏的冰锥不挡弹道', () => {
-  const { game, ice, player } = scenario('blade');
+  const { game, ice, player } = scenario('moonblade');
+  grantActiveSkill(game.adventure, 'blade');
   player.x = ice.x - 5;
   const bounds = { left: player.x - 20, right: player.x + 20 };
-  const fire = () => fireAdventureWeapon({ ...player, nextShot: 0 }, game.elapsed, bounds, 'blade')[0];
+  const fire = () => {
+    game.adventure.magic.cooldowns.blade = 0;
+    game.adventure.magic.gap = 0;
+    return fireBurstSkill({ ...player, nextShot: 0 }, game.elapsed, bounds, game.adventure, 'blade')[0];
+  };
   const enemy = { id: 1, x: ice.x - 2, y: player.y, width: 1, height: 1.55, hp: 16, combatVersion: 2 };
   const iceInPlay = icicleTargets(game.world, game.roomState.roomId, game.elapsed);
   assert.ok(iceInPlay.some(target => target.hazard === ice));

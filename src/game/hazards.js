@@ -58,6 +58,10 @@ export function takeRoomSupply(world,claimed,player,survival,adventure,powers={}
     && !player.safe.isCave && !player.crawl && Math.abs(player.x-s.x)<1&&Math.abs(player.y+.8-s.y)<1.5);
   if(!item||survival.phase!=='alive')return null;
   if(item.bossId && !world.enemies[item.bossId-1]?.isDefeated)return null;
+  if (item.kind === 'piece') {
+    claimed.push(item.id);
+    return item;
+  }
   if (item.kind === 'hotAirBalloon') {
     adventure.effects.hotAirBalloon = TIMED_ITEMS.hotAirBalloon.duration;
     adventure.revision++;

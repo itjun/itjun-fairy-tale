@@ -4,7 +4,7 @@ import { createRoomWorld } from '../shared/room-world.js';
 import { PLAYABLE_WORLDS } from '../shared/levels.js';
 import { LAYER } from '../shared/room-terrain.js';
 import { REGION_RULES, REGION_STEP, assignRegions, isRegionLayoutForward, layerOf, platformsInLayer, regionAt, regionCountFor, regionIndexOfRoom, regionOfRoom, regionProgress } from '../shared/regions.js';
-import { enterDoor, isValidRoomState, newRoomState } from '../src/game/rooms.js';
+import { enterDoor, isValidRoomState, newRoomState, walkIntoRoom } from '../src/game/rooms.js';
 
 const SEED = 20261210;
 const SINGLE_ROOM = PLAYABLE_WORLDS.filter(stage => stage.id === 'forest-rescue-terraces');
@@ -21,11 +21,15 @@ test('区域数量按房间数算出来', () => {
   assert.equal(regionIndexOfRoom(11), 3);
 });
 
-test('每个世界切成 4~6 个区域，房间连续且全部归入', () => {
+test('每个世界的房间都归入区域，一镜到底世界区域数随房间数走', () => {
   for (const stage of MULTI_ROOM) {
     const world = createRoomWorld(SEED, stage);
-    assert.ok(world.regions.length >= REGION_RULES.min && world.regions.length <= REGION_RULES.max,
-      `${stage.id}：切了 ${world.regions.length} 个区域`);
+    const expected = regionCountFor(world.rooms.length);
+    assert.equal(world.regions.length, expected, `${stage.id}：切了 ${world.regions.length} 个区域，期望 ${expected}`);
+    if (!world.continuous) {
+      assert.ok(world.regions.length >= REGION_RULES.min && world.regions.length <= REGION_RULES.max,
+        `${stage.id}：切了 ${world.regions.length} 个区域`);
+    }
     const roomIds = world.regions.flatMap(region => region.roomIds);
     assert.deepEqual(roomIds, world.rooms.map(room => room.id), `${stage.id}：区域里的房间不连续`);
     for (const region of world.regions) {
@@ -101,18 +105,23 @@ test('区域与层的反查和标注一致', () => {
   }
 });
 
-test('房间状态带着区域号，进门后跟着换区域', () => {
+test('房间状态带着区域号；一镜到底走进下一段后跟着换区域', () => {
   for (const stage of MULTI_ROOM) {
     const world = createRoomWorld(SEED, stage);
     const state = newRoomState(world);
     assert.equal(state.regionId, world.rooms[0].regionId);
     assert.equal(isValidRoomState(state, world), true);
-    const door = world.doors.find(item => item.targetRoomId !== undefined);
-    if (!door) continue;
-    const room = world.rooms[door.targetRoomId];
-    enterDoor(world, state, door);
+    if (world.rooms.length < 2) continue;
+    const room = world.rooms[1];
+    if (world.continuous) {
+      walkIntoRoom(world, state, room);
+    } else {
+      const door = world.doors.find(item => item.targetRoomId === room.id);
+      if (!door) continue;
+      enterDoor(world, state, door);
+    }
     assert.equal(state.roomId, room.id);
-    assert.equal(state.regionId, room.regionId, `${stage.id}：进门后区域号没跟着换`);
+    assert.equal(state.regionId, room.regionId, `${stage.id}：换段后区域号没跟着换`);
     assert.equal(regionProgress(world, state).regionId, room.regionId);
   }
 });

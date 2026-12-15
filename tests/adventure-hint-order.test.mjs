@@ -32,26 +32,12 @@ function hintViews(world, player) {
   };
 }
 
-test('按订单顺序显示路牌，先路过交货处或完成后折返都不提前提示', () => {
-  const world = createRoomWorld(42, 'sweet-banquet'), room = world.rooms[0];
-  const [cone, berry, counter] = room.stops.map(stop => world.platforms[stop.platformId]);
-  const player = createPlayer(counter), state = { roomId: room.id, field: {} };
-  // 这间房只绘制任务物品和提示牌。
-  const views = hintViews({ ...world, rooms: [{ ...room, props: [] }] }, player);
-  addFieldViews(views);
-  const [first, second, last] = views.signs;
-  const stand = pad => Object.assign(player, createPlayer(pad));
-  const collect = () => stepField(world, state, player, 1);
-  assert.equal(collect(), null);
-  assert.deepEqual(views.visibleSigns(state), []);
-  for (const [pad, sign] of [[cone, first], [berry, second], [counter, last]]) {
-    stand(pad);
-    assert.deepEqual(views.visibleSigns(state), [sign]);
-    assert.ok(collect());
-    assert.deepEqual(views.visibleSigns(state), []);
-  }
-  stand(cone);
-  assert.deepEqual(views.visibleSigns(structuredClone(state)), []);
+test('甜品城堡现在是一条连续的路，不再按订单摆交货点', () => {
+  const world = createRoomWorld(42, 'sweet-banquet');
+  assert.equal(world.rooms.some(room => room.name === '悬空甜品车' || room.name === '饼干烤坊'), false);
+  assert.equal(world.rooms.reduce((count, room) => count + (room.stops?.length || 0), 0), 0);
+  assert.ok(world.platforms.some(platform => platform.isFinish));
+  assert.equal(fieldHint(world, { roomId: 0, field: {} }, createPlayer(world.start), 0), '');
 });
 
 test('树根先集齐萤火虫才显示点灯提示，点灯后才显示下一处机关', () => {
@@ -74,14 +60,9 @@ test('树根先集齐萤火虫才显示点灯提示，点灯后才显示下一�
   assert.equal(visibleAt(bridge), true);
 });
 
-test('饼干烤坊先点烤炉，提前站在蛋筒旁也只引导当前步骤', () => {
-  const world = createRoomWorld(42, 'sweet-banquet'), room = world.rooms.find(r => r.name === '饼干烤坊');
-  const state = { roomId: room.id, field: {} };
-  const [oven, cone] = room.stops;
-  const player = createPlayer(world.platforms[cone.platformId]);
-  assert.ok(fieldHint(world, state, player, 0).endsWith(oven.label));
-  assert.equal(stepField(world, state, player, 0), null);
-  assert.equal(stepField(world, state, createPlayer(world.platforms[oven.platformId]), 1), oven);
-  assert.ok(fieldHint(world, state, player, 1).endsWith(cone.label));
-  assert.equal(stepField(world, state, player, 2), cone);
+test('连续甜品路上站在起点不会弹出旧烤炉提示', () => {
+  const world = createRoomWorld(42, 'sweet-banquet-terraces');
+  const player = createPlayer(world.start);
+  assert.equal(stepField(world, { roomId: 0, field: {} }, player, 1), null);
+  assert.equal(fieldHint(world, { roomId: 0, field: {} }, player, 1), '');
 });

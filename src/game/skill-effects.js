@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { THROW_RELEASE } from './course-play.js';
 
 export const SKILL_ART = {
   lightblade:'weapon-lightblade', blade:'light-wave', bubble:'magic-bubble', stars:'collectible-star',
@@ -26,7 +27,10 @@ export class SkillEffects {
       this.add(group,'flame',3.2,1.2).position.x=2;
     } else if (wave.kind === 'lightblade') {
       this.add(group, 'lightblade', wave.reach-.25, wave.halfHeight*2);
+    } else if (wave.isCourseShot && wave.kind === 'boomerang') {
+      this.add(group, 'sisterBoomerang', 3.2, 1.6);
     } else if (wave.kind === 'blade') {
+      if (wave.radius > 1) group.scale.y = 2;
       this.add(group, 'blade', 3.8, 1.5);
       this.add(group, 'blade', 2.6, 0.95).position.x = -1.6;
       this.add(group, 'blade', 1.5, 0.55).position.x = -2.9;
@@ -69,7 +73,7 @@ export class SkillEffects {
   update(waves, players, elapsed, cameraX, halfWidth, playerKinds) {
     // 高叠加只简化绘制，全部弹道仍由战斗层结算。已经画出来的继续用，避免每帧拆掉重建。
     const budget = 120, reach = halfWidth + 5, wanted = [];
-    for (const wave of waves) if (wave.isActive && (wave.kind !== 'lightblade' || wave.age>=wave.delay) && (wave.kind !== 'pulse' || wave.source==='flame' && wave.delay>.8) && Math.abs(wave.x-cameraX)<=reach) wanted.push(wave);
+    for (const wave of waves) if (wave.isActive && !wave.isWindingUp && (wave.kind !== 'lightblade' || wave.age>=wave.delay) && (wave.kind !== 'pulse' || wave.source==='flame' && wave.delay>.8) && Math.abs(wave.x-cameraX)<=reach) wanted.push(wave);
     const wantedSet = new Set(wanted);
     for (const [wave, group] of this.shots) if (!wantedSet.has(wave)) { this.scene.remove(group); this.shots.delete(wave); }
     let created = 0;
@@ -90,7 +94,13 @@ export class SkillEffects {
     } else for (const wave of wanted) if (!this.shots.has(wave) && Math.abs(wave.x-cameraX) < halfWidth * 0.45) admit(wave);
     for (const [wave, group] of this.shots) {
       group.position.set(wave.x, wave.y, 1.1); group.scale.x = wave.direction;
-      if (wave.kind === 'stars' && !this.isReducedMotion) group.children[0].rotation.z = elapsed * 6;
+      if (wave.isCourseShot && wave.kind === 'boomerang') {
+        const spin = this.isReducedMotion ? 0 : -(wave.age - THROW_RELEASE) * 14;
+        // 接近手心时结束旋转，避免最后一帧竖着挡住脸。
+        const hand = wave.isReturning && wave.remaining > 0 ? 1 - THREE.MathUtils.smoothstep(wave.remaining, 0, 3) : 0;
+        group.children[0].rotation.z = spin - hand * Math.atan2(Math.sin(spin), Math.cos(spin));
+        group.position.x += hand * wave.direction * .95;
+      } else if ((wave.kind === 'stars' || wave.kind === 'boomerang') && !this.isReducedMotion) group.children[0].rotation.z = elapsed * 6;
       if (wave.kind === 'moonblade') {
         group.scale.x=1;group.rotation.z=Math.atan2(wave.headingY,wave.headingX);
         if(!this.isReducedMotion)group.children[0].rotation.z=-wave.age*10;

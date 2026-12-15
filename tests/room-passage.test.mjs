@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlayer } from '../src/game/physics.js';
-import { doorAt, isRoomCleared } from '../src/game/rooms.js';
+import { isRoomCleared } from '../src/game/rooms.js';
 import { readAdventure, writeAdventure } from '../src/game/save.js';
 import { headless, run } from './helpers/headless-engine.mjs';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
@@ -9,6 +9,7 @@ import { roomFixture } from './helpers/adventure-fixtures.mjs';
 test('战区清怪后才放行，读档保留封锁和波次，全部清完才开出口', () => {
   for (const difficulty of ['easy', 'normal', 'hard']) {
     const game = headless('room'), room = game.world.rooms.find(item => item.kind === 'battle');
+    assert.ok(room, '要有战斗房');
     const fixture = roomFixture('room', 'rainbow-world', { roomId: room.id });
     fixture.state.adventure.difficulty = difficulty;
     fixture.state.rooms.wave = 1;
@@ -36,9 +37,6 @@ test('战区清怪后才放行，读档保留封锁和波次，全部清完才�
     run(game, 0.6);
     assert.equal(game.roomState.wave, 2);
     assert.ok(game.players[0].x > floor.x + 2, '这一战区清完即可往前走');
-    const door = game.world.doors.find(item => item.roomId === room.id);
-    Object.assign(game.players[0], createPlayer(game.world.platforms[door.platformId], door.offsetX));
-    assert.equal(doorAt(game.world, game.roomState, game.players[0]), null, '走到出口不能跳过战斗');
     game.keys.clear();
     Object.assign(game.players[0], createPlayer(floor));
     for (const id of [...room.enemyIds, ...room.childIds]) {
@@ -46,7 +44,6 @@ test('战区清怪后才放行，读档保留封锁和波次，全部清完才�
     }
     run(game, 0.1);
     assert.ok(isRoomCleared(game.roomState, room.id), '所有波次打完仍正常清房');
-    Object.assign(game.players[0], createPlayer(game.world.platforms[door.platformId], door.offsetX));
-    assert.equal(doorAt(game.world, game.roomState, game.players[0]), door);
+    assert.equal(game.world.doors.length, 0, '一镜到底没有门');
   }
 });

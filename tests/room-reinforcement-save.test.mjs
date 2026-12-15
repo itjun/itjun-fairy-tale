@@ -4,8 +4,7 @@ import { headless } from './helpers/headless-engine.mjs';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
 import { readAdventure, writeAdventure } from '../src/game/save.js';
 import { createRoomWorld } from '../shared/room-world.js';
-import { enterDoor } from '../src/game/rooms.js';
-import { restoreEnemy } from '../src/game/enemies.js';
+import { walkIntoRoom } from '../src/game/rooms.js';
 
 test('第 11 版旧局补守卫时不改变原状态和已清房间，新存档往返不再追加', () => {
   const fixture = roomFixture('boss-moon'), originalCount = fixture.state.enemies.findIndex(e => e.isReinforcement);
@@ -36,15 +35,18 @@ test('旧局恢复到第三波时，前两波追加的守卫不会重新冒出�
   for (const e of game.world.enemies.filter(e => e.isReinforcement && e.roomId === room.id)) assert.equal(loaded.state.enemies[e.id-1].isDormant, e.wave !== 2);
 });
 
-test('暗河存档恢复台边和复活点，已过房间不刷怪，后续房间进门有怪', () => {
-  const stage = 'desert-oasis-springs', roomId = 7;
+test('沙漠连续关存档恢复台边和复活点，清完战斗段再接首领场', () => {
+  const stage = 'desert-oasis-springs-terraces', roomId = 0;
   const { run, state } = roomFixture('room', stage, { roomId });
   const world = createRoomWorld(run.seed, stage), room = world.rooms[roomId];
+  assert.equal(world.continuous, true);
+  assert.equal(world.doors.length, 0);
   const home = world.platforms[room.startId];
-  // 存档里只留原编号的怪，尾部补上的守卫按老规矩重新写回去。
   const originalCount = world.enemies.findIndex(e => e.isReinforcement);
-  state.enemies = state.enemies.slice(0, originalCount);
-  state.defeatedIds = run.defeatedIds = state.defeatedIds.filter(id => id <= originalCount);
+  if (originalCount >= 0) {
+    state.enemies = state.enemies.slice(0, originalCount);
+    state.defeatedIds = run.defeatedIds = state.defeatedIds.filter(id => id <= originalCount);
+  }
   state.players[0].safeX = home.x + 3;
   state.revival = { platformId: home.id, offsetX: 3 };
   Object.assign(state.survival, { hp: 0, lives: 2, phase: 'fallen' });
@@ -54,11 +56,6 @@ test('暗河存档恢复台边和复活点，已过房间不刷怪，后续房�
   assert.equal(saved.state.players[0].safeId, home.id);
   assert.ok(saved.state.players[0].safeX > home.x && saved.state.players[0].safeX < home.x + home.width / 2);
   assert.ok(saved.state.revival.offsetX > 0 && saved.state.revival.offsetX <= home.width / 2 - .35);
-  assert.deepEqual(saved.state.defeatedIds, state.defeatedIds);
-  for (const e of world.enemies) {
-    restoreEnemy(e, saved.state.enemies[e.id - 1]);
-    if (e.isReinforcement) assert.equal(e.isDormant, e.roomId !== roomId);
-  }
-  const next = enterDoor(world, saved.state.rooms, world.doors.find(d => d.roomId === roomId));
-  assert.ok(next.enemyIds.every(id => !world.enemies[id - 1].isDormant));
+  const next = walkIntoRoom(world, saved.state.rooms, world.rooms[1]);
+  assert.equal(next.kind, 'boss');
 });

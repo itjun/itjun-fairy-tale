@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { trapFocus } from './AdventurePanels.jsx';
 
-export function DeathPanel({ survival, heldKeys, onContinue, onRestart }) {
+export function DeathPanel({ survival, heldKeys, onContinue, onRestart, atFlag = false }) {
   const root = useRef(null), isSubmitted = useRef(false);
   const blocked = useRef(new Set(heldKeys));
   const [isWaiting, setIsWaiting] = useState(blocked.current.size > 0);
@@ -28,8 +28,8 @@ export function DeathPanel({ survival, heldKeys, onContinue, onRestart }) {
   }}>
     <img className="death-bottle" src="./assets/life-potion.webp" alt=""/>
     <h2 id="death-title">这条血用完了</h2>
-    <p>{survival.lives ? `还剩 ${survival.lives} 条命，可以在附近满血继续。` : '命数用完了，重新出发吧。'}</p>
-    <p>继续保留地图、武器和成长。<br/>重来会从第一个世界出发，重置本次成长。</p>
+    <p>{survival.lives ? (atFlag ? `还剩 ${survival.lives} 条命，从小红旗满血继续。` : `还剩 ${survival.lives} 条命，可以在附近满血继续。`) : '命数用完了，重新出发吧。'}</p>
+    <p>重来会回到第一个世界。</p>
     {isWaiting && <small role="status">先松开按键，再选一次。</small>}
     <div className="adventure-menu-actions"><button className="primary-button" disabled={isWaiting || isBusy || !survival.lives} onClick={() => choose(false)}>继续{!survival.lives ? '（没有剩余命数）' : ''}</button><button className="text-button" disabled={isWaiting || isBusy} onClick={() => choose(true)}>重来</button></div>
   </section></div>;

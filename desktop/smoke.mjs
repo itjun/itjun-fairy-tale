@@ -1,14 +1,17 @@
-import { roomFixture } from '../tests/helpers/adventure-fixtures.mjs';
-import { ADVENTURE_GENERATION_VERSION, TIMED_ITEMS } from '../shared/adventure-catalog.js';
-import { PLAYABLE_WORLDS } from '../shared/levels.js';
+import { ADVENTURE_GENERATION_VERSION } from '../shared/adventure-catalog.js';
+import { COURSE_LEVELS } from '../shared/courses/catalog.js';
+import { buildCourseWorld } from '../shared/courses/build-course.js';
 import { app } from 'electron';
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export async function runSmoke({ win, requestClose }) {
   const wc = win.webContents, profile = app.getPath('userData');
-  const evaluate = code => wc.executeJavaScript(code);
+  const evaluate = code => wc.executeJavaScript(code).catch(async error => {
+    console.error(await wc.executeJavaScript("document.body.innerText.slice(-480)"));
+    throw new Error('桌面检查失败 ' + code.slice(0, 120), { cause: error });
+  });
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function capture() {
     win.show(); win.focus();
@@ -46,39 +49,12 @@ export async function runSmoke({ win, requestClose }) {
   assert.equal(await evaluate('typeof window.require'), 'undefined');
   assert.equal(await evaluate('typeof window.gardenDesktop.quit'), 'function');
   if (!isReopen) await evaluate('window.gardenDesktop.setWindowMode("windowed")');
-  // 通过实际界面记录三个独立盘面，退出桌面再打开后仍恢复同一局。
-  const miniProofPath = join(profile, 'mini-games.json');
-  const miniProof = isReopen ? JSON.parse(await readFile(miniProofPath, 'utf8')) : {};
-  await evaluate(`Array.from(document.querySelectorAll('.home-navigation button')).find(button => button.textContent === '小游戏').click()`);
-  await until('!!document.querySelector(".home-games .quest-card")');
-  for (const [index, id] of ['rainbow', 'garden', 'treat'].entries()) {
-    await evaluate(`document.querySelectorAll('.quest-card')[${index}].click()`);
-    await until(`document.querySelector('.mini-${id} .mini-stage') !== null`);
-    try { await until('document.querySelector(".mini-game audio")?.readyState >= 2'); }
-    catch { throw new Error('离线引导未就绪：' + await evaluate('JSON.stringify({src:document.querySelector("audio")?.src, ready:document.querySelector("audio")?.readyState, error:document.querySelector("audio")?.error?.message})')); }
-    assert.equal(await evaluate('document.querySelector(".mini-game audio").error'), null);
-    if (!isReopen) {
-      if (id === 'rainbow') await evaluate(`document.querySelector('[aria-label="找到' + document.querySelector('.find-clue strong').textContent + '"]').click()`);
-      if (id === 'garden') {
-        await evaluate(`document.querySelector('[aria-label="' + document.querySelector('.plant-need span').textContent.slice(1) + '种子"]').click()`);
-        await evaluate(`document.querySelector('.plant-target').click()`);
-      }
-      if (id === 'treat') {
-        await evaluate(`document.querySelector('.mini-pick[aria-label="蛋筒"]').click()`);
-        await evaluate(`document.querySelector('.icecream-drop').click()`);
-      }
-    }
-    const evidence = await evaluate(`JSON.stringify({progress:document.querySelector('.mini-progress-copy').textContent, clue:document.querySelector('.mini-stage').getAttribute('aria-label'), images:Array.from(document.querySelectorAll('${id === 'garden' ? '.plant-target' : id === 'treat' ? '.icecream-drop' : '.find-clue'} img'),image=>image.alt)})`);
-    if (isReopen) assert.equal(evidence, miniProof[id], `${id} 退出后盘面应保持不变`);
-    else miniProof[id] = evidence;
-    await until('Array.from(document.querySelectorAll(".mini-game img")).every(image => image.complete && image.naturalWidth > 0)');
-    await writeFile(join(profile, `${id}-${isReopen ? 'reopen' : 'play'}.png`), (await capture()).toPNG());
-    await evaluate('document.querySelector(".mini-header .quiet-button").click()');
-    await until('!!document.querySelector(".quest-card")');
+  assert.doesNotMatch(await evaluate('document.querySelector(".home-navigation").textContent'), /小游戏|我的花园/);
+  for (const [label, selector] of [['画展', '.home-gallery'], ['跳台画册', '.home-album'], ['选项', '.home-options']]) {
+    await evaluate("Array.from(document.querySelectorAll('.home-navigation button')).find(b=>b.textContent==='" + label + "').click()");
+    await until('!!document.querySelector("' + selector + ' .home-back")');
+    await evaluate('document.querySelector(".home-back").click()');
   }
-  await evaluate('document.querySelector(".home-back").click()');
-  await until('!!document.querySelector(".home-play")');
-  if (!isReopen) await writeFile(miniProofPath, JSON.stringify(miniProof));
   const from = new Date(); from.setDate(from.getDate() - 1);
   const untilDate = new Date(); untilDate.setDate(untilDate.getDate() + 1);
   const reportCode = `fetch('/api/scores?from=${from.toISOString()}&until=${untilDate.toISOString()}').then(r=>r.json())`;
@@ -96,15 +72,15 @@ export async function runSmoke({ win, requestClose }) {
     await evaluate('document.querySelector(".death-menu .text-button").click()');
     await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
     const fresh = await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1"))');
-    // 旧局重来时，从当前第一世界的河谷重新出发。
-    assert.equal(fresh.state.levelId,PLAYABLE_WORLDS[0].id);assert.equal(fresh.state.version,ADVENTURE_GENERATION_VERSION);assert.equal(fresh.state.rooms.roomId,0);assert.equal(fresh.state.survival.lives,3);assert.equal(fresh.state.survival.hp,100);assert.equal(fresh.state.survival.character,'mom');
+    // 重来时回到森林。
+    assert.equal(fresh.state.levelId,COURSE_LEVELS[0].id);assert.equal(fresh.state.version,ADVENTURE_GENERATION_VERSION);assert.equal(fresh.state.rooms.roomId,0);assert.equal(fresh.state.survival.lives,5);assert.equal(fresh.state.survival.hp,100);assert.equal(fresh.state.survival.character,'mom');
     await writeFile(join(profile,'zero-life-reopen.png'),(await capture()).toPNG());
     requestClose(); return;
   }
   await evaluate('localStorage.setItem("desktop-test-marker","retained")');
   await evaluate('document.querySelector(".home-play").click()');
   await until('!!document.querySelector(".atlas-page .atlas-mark")');
-  assert.equal(await evaluate('document.querySelectorAll(".atlas-mark").length'), 10);
+  assert.equal(await evaluate('document.querySelectorAll(".atlas-mark").length'), 6);
   await until('document.querySelector(".atlas-art")?.naturalWidth > 0');
   assert.equal(await evaluate('!!document.querySelector(".family-grid")'), false);
   assert.equal(await evaluate('!!document.querySelector(".adventure-menu .desktop-update-status")'), false);
@@ -114,27 +90,26 @@ export async function runSmoke({ win, requestClose }) {
   await evaluate('document.querySelector(".atlas-page .departure-confirm").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "camp"');
   assert.equal(await evaluate('document.querySelectorAll(".family-portrait").length'),4);
-  await evaluate('document.querySelectorAll(".family-portrait")[1].click()');
+  await until('document.activeElement.matches(".family-portrait[aria-pressed=true]")');
+  await evaluate('document.querySelector("[data-character=mom]").focus()');
+  await until('document.querySelector("[data-character=mom]").getAttribute("aria-pressed") === "true"');
   assert.equal(await evaluate('document.querySelector(".family-portrait[aria-pressed=true]").dataset.character'), 'mom');
-  await evaluate('document.querySelector(".family-page .departure-secondary").click()');
-  await until('!!document.querySelector(".character-try-row button")');
-  await evaluate('document.querySelector(".character-try-row button").click()');
-  await wait(1600);
-  await evaluate('document.querySelector(".loadout-page .departure-back").click()');
-  await until('!!document.querySelector(".family-grid")');
+  assert.match(await evaluate('document.querySelector(".departure-preview").textContent'), /泡泡/);
+  assert.equal(await evaluate('document.querySelector(".family-page [data-gamepad-settings]")'), null);
   await writeFile(join(profile,'characters.png'),(await capture()).toPNG());
   await evaluate('document.querySelector(".character-depart-action").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
   assert.equal(await evaluate('document.querySelectorAll(".reward-panel").length'),0);
-  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.lives'),3);
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.lives'),5);
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.hp'),100);
-  // 新花谷的进度条包含八个区域。
-  await until('document.querySelectorAll(".room-hud-path li").length === 8');
+  // 顶部只留一条提醒，不再铺一排房间节点。
+  await until('!!document.querySelector(".room-hud-path p")');
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.rooms.roomId'),0);
+  await wait(600);
   await writeFile(join(profile, 'room.png'), (await capture()).toPNG());
-  await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
+  if (!await evaluate('!!document.querySelector(".pause-book")')) await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".pause-actions button"), button => button.textContent.trim())'), ['换世界', '回花园', '本领一览', '选项']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".pause-actions button"), button => button.textContent.trim())'), ['换世界', '重新开始', '回首页', '选项']);
   assert.equal(await evaluate('document.activeElement.dataset.pauseAction'), 'resume');
   // 模拟本机存档写满。离开关卡的两个入口都必须留在画册里，让孩子可以重试。
   await evaluate(`(() => {
@@ -149,31 +124,18 @@ export async function runSmoke({ win, requestClose }) {
     } finally { Storage.prototype.setItem = setItem; }
   })()`);
   await until('!!document.querySelector(".pause-book [role=alert]")');
-  await evaluate('document.querySelector("[data-pause-action=overview]").click()');
-  await until('document.querySelector(".platform-game")?.dataset.gameStatus === "overview"');
-  assert.equal(await evaluate('document.querySelectorAll(".platform-game [role=dialog], .platform-game .adventure-overlay").length'),0,'本领一览是整页，不是弹窗');
-  await writeFile(join(profile, 'overview.png'), (await capture()).toPNG());
-  await evaluate('document.querySelector(".run-overview .home-back").click()');
-  await until('document.activeElement.dataset.pauseAction === "overview"');
   await evaluate('document.querySelector("[data-pause-action=options]").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "options"');
   await writeFile(join(profile, 'game-options.png'), (await capture()).toPNG());
   await evaluate('document.querySelector(".home-options .home-back").click()');
   await until('document.activeElement.dataset.pauseAction === "options"');
-  // 稀疏宝物不保证出现在任意随机路线；用固定局的真实宝物验证键盘拾取。
-  await evaluate('document.querySelector("[data-pause-action=garden]").click()');
-  await until('!!document.querySelector(".home-play")');
-  const scoring=roomFixture('score');
-  await evaluate(`localStorage.setItem('garden-active-adventure-v1',${JSON.stringify(JSON.stringify(scoring))})`);
-  await new Promise(resolve=>{wc.once('did-finish-load',resolve);wc.reload();});
-  await until('!!document.querySelector(".home-play")');
-  await evaluate('document.querySelector(".home-play").click()');
-  await until('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"');
   await evaluate('document.querySelector("[data-gamepad-resume]").click()');
-  win.focus(); await wait(800);
-  if (await evaluate('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"')) {
-    await evaluate('document.querySelector("[data-gamepad-resume]").click()');
+  await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
+  for (const keyCode of ['Q','K','L','J']) {
+    wc.sendInputEvent({ type:'keyDown', keyCode });
+    wc.sendInputEvent({ type:'keyUp', keyCode });
   }
+  assert.equal(await evaluate('document.querySelector(".platform-game").dataset.gameStatus'), 'playing');
   // Real key events exercise physics and collectible scoring before closing mid-run.
   for (let attempt = 0; attempt < 20; attempt++) {
     if (await evaluate('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"')) await evaluate('document.querySelector("[data-gamepad-resume]").click()');
@@ -183,7 +145,7 @@ export async function runSmoke({ win, requestClose }) {
     await wait(350);
     wc.sendInputEvent({ type: 'keyUp', keyCode: 'Right' });
     await wait(400);
-    if (Number(await evaluate('document.querySelector(".score-total").textContent')) > 0) break;
+    if (Number(await evaluate('document.querySelector(".score-total")?.textContent')) > 0) break;
   }
   assert.ok(Number(await evaluate('document.querySelector(".score-total").textContent')) > 0, 'Real gameplay must collect a treasure: ' + await evaluate('JSON.stringify(document.querySelector(".platform-game").dataset)'));
   await writeFile(join(profile, 'playing.png'), (await capture()).toPNG());
@@ -200,56 +162,43 @@ export async function runSmoke({ win, requestClose }) {
   await evaluate('window.gardenDesktop.setWindowMode("windowed")'); assert.equal(win.isMaximized(),false);
   // 最小化会自动暂停，恢复窗口后也要由玩家主动继续。
   if (await evaluate('document.querySelector(".platform-game").dataset.gameStatus === "playing"')) {
-    await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
+    if (!await evaluate('!!document.querySelector(".pause-book")')) await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
   }
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"');
   await evaluate('document.querySelector("[data-pause-action=garden]").click()');
   await until('!!document.querySelector(".home-play")');
-  const completed = roomFixture('finish');
-  completed.state.adventure = roomFixture('stack').state.adventure;
-  completed.state.survival.character='mom';completed.state.survival.attacks=3;
-  await evaluate(`localStorage.setItem('garden-active-adventure-v1',${JSON.stringify(JSON.stringify(completed))})`);
-  await new Promise(resolve => { wc.once('did-finish-load',resolve); wc.reload(); }); await until('!!document.querySelector(".home-play")');
+  const readRun = () => evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1"))');
+  const completed = await readRun();
+  assert.equal(completed.state.survival.character, 'mom', '离开地图时保存所选人物');
+  const map = buildCourseWorld(completed.run.seed, COURSE_LEVELS[0]);
+  Object.assign(completed.state.players[0], { safeId: map.finish.id, safeX: map.finish.x });
+  Object.assign(completed.state.survival, { hp: 68, attacks: 3 });
+  completed.state.adventure.rainbowRemaining = 12;
+  await evaluate("localStorage.setItem('garden-active-adventure-v1'," + JSON.stringify(JSON.stringify(completed)) + ")");
+  await new Promise(resolve => { wc.once('did-finish-load',resolve); wc.reload(); });
+  await until('!!document.querySelector(".home-play")');
   await evaluate('document.querySelector(".home-play").click()');
-  await until('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"');
+  await until('!!document.querySelector("[data-gamepad-resume]")');
   await evaluate('document.querySelector("[data-gamepad-resume]").click()');
-  await until('document.querySelector(".platform-game")?.dataset.gameStatus === "reward"');
-  assert.equal(await evaluate('document.activeElement.classList.contains("reward-panel")'), true);
-  assert.equal(await evaluate('document.querySelector(".reward-confirm").disabled'), true);
-  const beforeReward = await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state');
-  const pendingBefore = JSON.stringify(beforeReward.journey.pending);
-  wc.focus();
-  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
-  for (let i = 0; i < 6; i++) wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space', isAutoRepeat: true });
-  wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
-  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
-  wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
-  await wait(700);
-  assert.equal(await evaluate('document.querySelector(".platform-game").dataset.gameStatus'), 'reward');
-  assert.equal(await evaluate('document.querySelectorAll(".reward-choice[aria-pressed=true]").length'), 0);
-  await writeFile(join(profile, 'reward.png'), (await capture()).toPNG());
-  await evaluate('document.querySelectorAll(".reward-choice")[0].click()');
-  await wait(400);
-  assert.equal(await evaluate('document.querySelector(".platform-game").dataset.gameStatus'), 'reward');
-  assert.equal(await evaluate('JSON.stringify(JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.journey.pending)'), pendingBefore);
-  assert.equal(await evaluate('document.querySelectorAll(".reward-choice")[0].getAttribute("aria-pressed")'), 'true');
-  await evaluate('document.querySelector(".reward-confirm").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "completed"');
-  const afterReward = await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state');
-  const picked = beforeReward.journey.pending.choices[0], expectedEffects = {...beforeReward.adventure.effects};
-  if (picked.type === 'timed') expectedEffects[picked.id] = Math.min(TIMED_ITEMS[picked.id].duration * 2, (expectedEffects[picked.id] || 0) + TIMED_ITEMS[picked.id].duration);
-  assert.deepEqual(afterReward.adventure.effects, expectedEffects, '领奖等待期间不耗时，限时奖励按规则续时');
+  assert.equal((await readRun()).state.survival.character, 'mom', '恢复地图后保留人物');
+  assert.equal((await readRun()).state.journey.pending, null);
   await evaluate('document.querySelector(".adventure-menu-actions .primary-button").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
-  const carried = await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state');
-  // 下一关是第二个世界的开场房；角色、命数、血量、攻击累计和武器都带过去，不补满。
-  assert.equal(carried.levelId,PLAYABLE_WORLDS[1].id);assert.equal(carried.version,ADVENTURE_GENERATION_VERSION);assert.equal(carried.rooms.roomId,0);
-  assert.equal(carried.survival.character,'mom');assert.equal(carried.survival.hp,afterReward.survival.hp);assert.equal(carried.survival.lives,afterReward.survival.lives);assert.equal(carried.survival.attacks,3);assert.ok(carried.adventure.loadouts[0].weapons.length>=3);
-  for (const [id, remaining] of Object.entries(expectedEffects)) assert.ok(carried.adventure.effects[id] > remaining - 1 && carried.adventure.effects[id] <= remaining, `${id} 的领奖后时长应带入下一关`);
-  await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
+  const { state: carried } = await readRun();
+  assert.equal(carried.levelId, COURSE_LEVELS[1].id);
+  assert.equal(carried.survival.character, 'mom');
+  assert.equal(carried.survival.hp, 68);
+  assert.equal(carried.survival.attacks, 0);
+  assert.ok(carried.adventure.rainbowRemaining > 10 && carried.adventure.rainbowRemaining <= 12);
+  if (!await evaluate('!!document.querySelector(".pause-book")')) await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
   await evaluate('document.querySelector("[data-pause-action=garden]").click()');
   await until('!!document.querySelector(".home-play")');
-  const fallen=roomFixture('fallen');
+  const fallen = await readRun();
+  const flag = buildCourseWorld(fallen.run.seed, COURSE_LEVELS[1]).platforms.find(p => p.id && p.isCheckpoint);
+  Object.assign(fallen.state.survival, { lives: 2, hp: 0, phase: 'fallen' });
+  fallen.state.revival = { platformId: flag.id, offsetX: 0 };
+  fallen.state.checkpointId = flag.id;
   await evaluate(`localStorage.setItem('garden-active-adventure-v1',${JSON.stringify(JSON.stringify(fallen))})`);
   await new Promise(resolve => { wc.once('did-finish-load',resolve); wc.reload(); }); await until('!!document.querySelector(".home-play")');
   await evaluate('document.querySelector(".home-play").click()');
@@ -260,12 +209,13 @@ export async function runSmoke({ win, requestClose }) {
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.hp'),100);
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.lives'),2);
-  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.players[0].safeX'),fallen.state.players[0].safeX);
-  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.players[0].safeId'),fallen.state.players[0].safeId);
-  await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.players[0].safeX'),flag.x);
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.players[0].safeId'),flag.id);
+  if (!await evaluate('!!document.querySelector(".pause-book")')) await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
   await evaluate('document.querySelector("[data-pause-action=garden]").click()');
   await until('!!document.querySelector(".home-play")');
-  const over=roomFixture('over');
+  const over = await readRun();
+  Object.assign(over.state.survival, { lives: 0, hp: 0, phase: 'over' });
   await evaluate(`localStorage.setItem('garden-active-adventure-v1',${JSON.stringify(JSON.stringify(over))})`);
   await new Promise(resolve => { wc.once('did-finish-load',resolve); wc.reload(); }); await until('!!document.querySelector(".home-play")');
   await evaluate('document.querySelector(".home-play").click()');

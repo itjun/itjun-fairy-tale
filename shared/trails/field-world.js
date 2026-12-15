@@ -4,6 +4,7 @@ import { LEVEL_COLLECTIBLES } from '../collectibles.js';
 import { fieldThemes } from './themes.js';
 import { ELITE_TRAITS, applyElite, monsterVitality } from '../monster-roles.js';
 import { buildChestRoom, buildShopRoom, roomReward, roomTraps } from './battle-room.js';
+import { buildContinuousFieldWorld } from './continuous-world.js';
 
 // Each trail contains explicit turns, bridges and balconies. Only long stretches
 // between landmarks are subdivided to keep single jumps within the kids' reach.
@@ -184,39 +185,7 @@ function guardRoom(p,theme,variant=0) {
   p.prop(theme.landmark,ground[3],8,7);p.prize(high[2]);p.finish(ground[0],ground.at(-1));
 }
 
-export function buildFieldWorld(world,stage,builder,placeBoss) {
-  const theme=fieldThemes.find(t=>t.id===(stage.baseId || stage.id));
-  world.field=theme.theme;
-  for(const chapter of theme.chapters(builder.random)) {
-    const build=typeof chapter[1]==='function'?chapter[1]:null;
-    const variant=chapter[2];
-    const kind=build?'mechanism':variant==='elite'?'elite':variant==='shop'?'shop':variant==='puzzle'?'puzzle':'battle';
-    const p=roomBuilder(world,builder,stage,chapter[0],kind,theme);
-    if(kind==='shop') p.shopRoom();
-    else if(kind==='puzzle') p.chestRoom();
-    else if(build) build(p);
-    else guardRoom(p,theme,variant==='elite'?'elite':(variant||0));
-    roomTraps(world,p.room,builder,kind==='battle'||kind==='elite'?2:kind==='mechanism'?3:0);
-  }
-  const arena=roomBuilder(world,builder,stage,theme.arena,'boss',theme);
-  const start=arena.tile(0,0,14,{isCheckpoint:true}),floor=arena.tile(27,0,34,{isOneWay:false,isBossFloor:true});
-  const flag=arena.tile(54,stage.baseId?7.8:0,14,{isFinish:true});
-  for(const [x,y] of [[16,2.7],[24,5.4],[36,2.7]]) arena.tile(x,y,6.5);
-  if (stage.baseId) {
-    arena.tile(44,5.3,7);
-    arena.tile(32,8,7);
-  }
-  const boss=placeBoss(world,stage,arena.room,floor);
-  // arena.y 必须跟首领台同高：区域抬高后若仍写 0，孩子站在台上也唤不醒首领。
-  world.bossArenas.push({id:0,bossId:boss.id,floorId:floor.id,exitId:flag.id,left:floor.x-16,right:floor.x+16,y:floor.y,layout:'platform'});
-  world.supplies.push({id:'medkit:0',kind:'medkit',platformId:start.id,x:start.x+1,y:1.2});
-  arena.prop(theme.landmark,floor,11,9);arena.finish(start,flag);world.finish=flag;
-  theme.finishWorld?.(world,builder);
-  for(const r of world.rooms.slice(0,-1)) {
-    const next=world.rooms[r.id+1];
-    world.doors.push({id:r.id,roomId:r.id,targetRoomId:next.id,platformId:r.exitId,offsetX:2.5,kind:next.kind,reward:next.reward});
-  }
-  Object.assign(world,{minX:world.rooms[0].left,maxX:world.rooms.at(-1).right,
-    minY:Math.min(...world.rooms.map(r=>r.fallY))-3,maxY:Math.max(...world.rooms.map(r=>r.top))+7,
-    requiredFlowers:0,signature:world.rooms.map(r=>r.name+':'+r.stops.map(s=>s.key+'@'+s.platformId).join(',')).join('|')});
+export function buildFieldWorld(world, stage, builder, placeBoss) {
+  // 第 17 版：一镜到底三层路，另有升降台和渡船可选路。
+  buildContinuousFieldWorld(world, stage, builder, placeBoss);
 }

@@ -1,5 +1,5 @@
 import { WEAPONS, UPGRADES, MONSTERS } from '../../shared/adventure-catalog.js';
-import { SPELLS } from '../../shared/combat-catalog.js';
+import { BURST_SKILLS, SPELLS } from '../../shared/combat-catalog.js';
 import { LEVELS } from '../../shared/levels.js';
 
 // 画册：11 页对应 11 幅原画，每页 6 块。集满一页解锁新东西，不加数值。
@@ -27,23 +27,34 @@ export const ALBUM_STAMPS = Object.freeze({
   rainbow: { name: '彩虹', image: 'collectible-rainbow' }, icecream: { name: '冰淇淋', image: 'icecream' }, balloon: { name: '气球', image: 'collectible-balloon' },
   shell: { name: '贝壳', image: 'collectible-shell' }, snowflake: { name: '雪花', image: 'collectible-snowflake' }, mushroom: { name: '蘑菇', image: 'collectible-mushroom' },
 });
+function catalogEntry(type, id) {
+  if (type === 'weapon') return WEAPONS[id] || BURST_SKILLS[id];
+  if (type === 'spell') return SPELLS[id] || BURST_SKILLS[id];
+  if (type === 'upgrade') return UPGRADES[id];
+  return ALBUM_STAMPS[id];
+}
 export function unlockName(item) {
-  if (item.type === 'weapon') return `武器 ${WEAPONS[item.id].name}`;
-  if (item.type === 'spell') return `大招 ${SPELLS[item.id].name}`;
-  if (item.type === 'upgrade') return `本领 ${UPGRADES[item.id].name}`;
-  return `花园贴纸 ${ALBUM_STAMPS[item.id].name}`;
+  const entry = catalogEntry(item.type, item.id);
+  if (item.type === 'weapon' && BURST_SKILLS[item.id] && !WEAPONS[item.id]) return `本领 ${entry.name}`;
+  if (item.type === 'weapon') return `武器 ${entry.name}`;
+  if (item.type === 'spell') return `大招 ${entry.name}`;
+  if (item.type === 'upgrade') return `本领 ${entry.name}`;
+  return `花园贴纸 ${entry.name}`;
 }
 export function unlockImage(item) {
-  return (item.type === 'weapon' ? WEAPONS : item.type === 'spell' ? SPELLS : item.type === 'upgrade' ? UPGRADES : ALBUM_STAMPS)[item.id].image;
+  return catalogEntry(item.type, item.id).image;
 }
 
 export function emptyAlbum() { return { version: 1, claimed: [], stars: 0, chests: 0, gifts: 0, kills: {}, owned: [], paintings: [] }; }
 const THEMES = LEVELS.map(level => level.id);
 const isClaim = id => typeof id === 'string' && /^(boss|elite):[a-z]+$/.test(id) && THEMES.includes(id.split(':')[1]);
-const isOwned = id => typeof id === 'string' && /^(weapon|upgrade|spell):[a-zA-Z]+$/.test(id) && Object.hasOwn({ weapon: WEAPONS, upgrade: UPGRADES, spell: SPELLS }[id.split(':')[0]], id.split(':')[1]);
+const isOwned = id => typeof id === 'string' && /^(weapon|upgrade|spell):[a-zA-Z]+$/.test(id) && !!catalogEntry(...id.split(':'));
 const isCount = value => Number.isInteger(value) && value >= 0 && value <= 1000000;
+const isPiece = id => typeof id === 'string' && /^piece:(forest|cave|mushroom|snow|sky|castle):([0-9]|10)$/.test(id);
 export function isValidAlbum(album) {
   return album?.version === 1 && Array.isArray(album.claimed) && album.claimed.length <= 16 && new Set(album.claimed).size === album.claimed.length && album.claimed.every(isClaim)
+    && (album.coursePieces === undefined || Array.isArray(album.coursePieces) && album.coursePieces.length <= 66
+      && album.coursePieces.every(isPiece) && new Set(album.coursePieces).size === album.coursePieces.length)
     && isCount(album.stars) && isCount(album.chests) && isCount(album.gifts)
     && !!album.kills && !Array.isArray(album.kills) && Object.entries(album.kills).every(([kind, count]) => Object.hasOwn(MONSTERS, kind) && isCount(count))
     && Array.isArray(album.owned) && new Set(album.owned).size === album.owned.length && album.owned.every(isOwned)
@@ -74,7 +85,7 @@ export function albumSources(album) {
   ];
 }
 export function albumPieces(album) {
-  return Math.min(ALBUM_PAGES.length * PIECES_PER_PAGE, albumSources(album).reduce((total, source) => total + source.count, 0));
+  return Math.min(ALBUM_PAGES.length * PIECES_PER_PAGE, (album.coursePieces?.length || 0) + albumSources(album).reduce((total, source) => total + source.count, 0));
 }
 export function albumPages(album) {
   const pieces = albumPieces(album);
@@ -99,7 +110,9 @@ export function unlockedStamps(album) {
 // 记一件事，返回新画册、这次点亮了几块、刚集满的页。
 export function recordAlbum(album, event) {
   const next = { ...album, claimed: [...album.claimed], kills: { ...album.kills } };
-  if (event.type === 'boss' || event.type === 'elite') {
+  if (event.type === 'piece' && isPiece(event.id)) {
+    next.coursePieces = [...new Set([...(album.coursePieces || []), event.id])];
+  } else if (event.type === 'boss' || event.type === 'elite') {
     const id = `${event.type}:${event.themeId}`;
     if (isClaim(id) && !next.claimed.includes(id)) next.claimed.push(id);
   } else if (event.type === 'chest') next.chests++;
@@ -120,5 +133,6 @@ export function unlockOwned(album, adventure) {
 export function mergeAlbums(current, incoming) {
   const kills = { ...current.kills };
   for (const [kind, count] of Object.entries(incoming.kills)) kills[kind] = Math.max(kills[kind] || 0, count);
-  return { version: 1, claimed: [...new Set([...current.claimed, ...incoming.claimed])], stars: Math.max(current.stars, incoming.stars), chests: Math.max(current.chests, incoming.chests), gifts: Math.max(current.gifts, incoming.gifts), kills, owned: [...new Set([...current.owned, ...incoming.owned])], paintings: [...new Set([...(current.paintings || []), ...(incoming.paintings || [])])] };
+  const pieces = new Set([...(current.coursePieces || []), ...(incoming.coursePieces || [])]);
+  return { version: 1, ...(pieces.size ? { coursePieces: [...pieces] } : {}), claimed: [...new Set([...current.claimed, ...incoming.claimed])], stars: Math.max(current.stars, incoming.stars), chests: Math.max(current.chests, incoming.chests), gifts: Math.max(current.gifts, incoming.gifts), kills, owned: [...new Set([...current.owned, ...incoming.owned])], paintings: [...new Set([...(current.paintings || []), ...(incoming.paintings || [])])] };
 }

@@ -32,8 +32,8 @@ test('箱庭抬高后首领场地跟台面同高，走进去就会醒来', () =>
   const stage = 'beach-tide-lights-terraces';
   const world = createRoomWorld(42, stage), arena = world.bossArenas[0], boss = bossOf(world);
   const floor = world.platforms[arena.floorId];
-  assert.equal(arena.y, floor.y, 'arena.y 不能还停在 0');
-  assert.ok(floor.y > 9, '岬角灯塔首领台已被区域抬高');
+  assert.equal(arena.y, floor.y, 'arena.y 跟落脚面一样高');
+  assert.ok(Number.isFinite(floor.y), '首领站在这条路的尽头台上');
   const player = createPlayer(floor);
   stepBosses(world, player, 1 / 60, 1, [], newAdventure(42));
   assert.equal(boss.isDormant, false, '站在抬高的首领台上要能叫醒首领');

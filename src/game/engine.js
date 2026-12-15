@@ -1,3 +1,6 @@
+import { courseImages, courseView } from './course-view.js';
+import { sisterThrowView } from './sister-throw-view.js';
+import { motionHint } from './course-motion.js';
 import { airParticles } from './air-particles.js';
 import { pushInWind } from '../../shared/trails/wind.js';
 import { fieldHint, recoverFieldCargo, stepField, syncField } from '../../shared/trails/field-progress.js';
@@ -13,9 +16,11 @@ import { FOLLOWING, HOME, syncForestRoutes } from '../../shared/forest-rescue.js
 import { saveProjectiles, restoreProjectiles } from './projectile-state.js';
 import { applyCycleHealth, cycleModifiers } from '../../shared/adventure-cycle.js';
 import { stepMagic, consumeMagicShield, shieldCounter, newMagic } from './magic.js';
-import { CHARACTERS, newSurvival, migrateSurvival, reviveSurvival, applyWeaponTalent, bloomAtHit } from './characters.js';
+import { padPlayIntent } from './pad-shortcuts.js';
+import { aimSisterThrow, courseAdventure, courseSurvival, fireCourseAttack } from './course-play.js';
+import { CHARACTERS, takeDamage, newSurvival, migrateSurvival, reviveSurvival, applyWeaponTalent, bloomAtHit } from './characters.js';
 import { resourcesFor, damageWithBuild, recordDefeat, completeEncounter, tickResources, useRecovery, heal } from './expedition.js';
-import { newRoomState, currentRoom, stepRoom, recordCombo, recordHurt, doorAt, enterDoor, stallAt, isStallSold, isRoomCleared, roomProgress, starTotal, encounterBarrier } from './rooms.js';
+import { newRoomState, currentRoom, stepRoom, recordCombo, recordHurt, doorAt, enterDoor, walkIntoRoom, stallAt, isStallSold, isRoomCleared, roomProgress, starTotal, encounterBarrier } from './rooms.js';
 import { roomEnemyGuide } from './room-guide.js';
 import { openRoomReward, rerollReward, buyStall, SHOP_ITEMS } from './room-rewards.js';
 import { DOOR_REWARDS, ROOM_KINDS, PUZZLES, createRoomWorld } from '../../shared/room-world.js';
@@ -36,6 +41,7 @@ import { skillOptions, selectSkill as pickSkill, selectedSkillId, skillUnavailab
 import { SPELLS, BURST_SKILLS, isBurstSkill, isChargeSpell } from '../../shared/combat-catalog.js';
 import { stepAdventureEnemies, releaseCandyChildren } from './adventure-enemies.js';
 import { createPlayer, landingDamage, rescue, revivalPoint } from './physics.js';
+import { courseContinuePoint } from '../../shared/courses/build-course.js';
 import { createFrameClock } from '../frame-clock.js';
 import { balloonCeiling, beginCrawl, caveForPlayer, caveMouthAt, climbEntryAt, stepTraversal } from './traversal.js';
 import { DESERT_IMAGES, TRAVERSAL_IMAGES, TraversalViews } from './traversal-view.js';
@@ -73,18 +79,19 @@ function continuousTerrainGeometry(tileCount) {
 }
 
 export class GardenEngine {
-  constructor(host, { seed, count, level = LEVELS[0], onComplete, onUpdate, onPause, onReady, onError, onSound, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting, onSkillPicker, character = 'sister', survival, adventure, difficulty, locked }) {
+  constructor(host, { seed, count, level = LEVELS[0], onComplete, onUpdate, onPause, onReady, onError, onSound, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting, onSkillPicker, onCheckpoint, character = 'sister', survival, adventure, difficulty, locked }) {
     this.host = host;
     // onSkillPicker 也要记进来：漏了它，「选技能」按钮和手柄 View 键只会暂停，面板不弹。
-    this.callbacks = { onUpdate, onPause, onReady, onError, onSound, onComplete, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting, onSkillPicker };
-    this.survival = migrateSurvival(survival || newSurvival(character));
+    this.callbacks = { onUpdate, onPause, onReady, onError, onSound, onComplete, onReward, onLifeLoot, onLifeChange, onAlbum, onPainting, onSkillPicker, onCheckpoint };
+    const state = survival || newSurvival(character);
     this.stage = level; this.level = themeFor(level);
-    this.adventure = migrateAdventure(structuredClone(adventure || newAdventure(seed, 1)));
+    this.survival = level.structure === 'course' ? courseSurvival(state) : migrateSurvival(state);
+    this.adventure = level.structure === 'course' ? courseAdventure(seed, adventure) : migrateAdventure(structuredClone(adventure || newAdventure(seed, 1)));
     this.world = createRoomWorld(seed, level, this.adventure.cycle);
     // 选门闯房间：房间进度单独记，难度和画册里还没解锁的东西跟着这次冒险走。
     this.roomState = newRoomState(this.world);
     // 每个世界一幅没画完的画，画片和进度跟着这次冒险走。
-    ensurePainting(this.adventure, this.world.themeId);
+    if (!this.world.course) ensurePainting(this.adventure, this.world.themeId);
     this.paintingOpen = false;
     this.spellHits = 0; this.isInteracting = false; this.attackPresses = new Set(); this.rewardAt = 0;
     this.applyRoomRules(difficulty, locked);
@@ -103,6 +110,7 @@ export class GardenEngine {
     // 房间的起点正中可能放着弹簧，出生和进门都站在左边一点。
     this.players = [createPlayer(this.world.start, -2)];
     this.players[0].character = this.survival.character;
+    this.players[0].isCourse = !!this.world.course;
     if(adventure)for(const effect of this.adventure.magic.active){effect.x=this.players[0].x;effect.y=this.players[0].y+1;effect.hitIds=[];}
     this.checkpointId = this.world.start.id;
     this.platformViews = new Map(); this.treasureViews = new Map(); this.enemyViews = new Map(); this.enemyMarkers = new Map();
@@ -131,7 +139,7 @@ export class GardenEngine {
     window.addEventListener('pointercancel', releasePointer, options);
     window.addEventListener('blur', () => this.requestPause(), options);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.requestPause(); }, options);
-    this.renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); this.requestPause(); onError('画面暂时休息了，请返回花园后重新进入探险。'); }, options);
+    this.renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); this.requestPause(); onError('画面暂时休息了，请回首页重新出发。'); }, options);
     this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(host); this.resize();
     this.accumulator = 0;
     this.clock = createFrameClock({ maxCatchUpMs: 60 });
@@ -143,12 +151,13 @@ export class GardenEngine {
       const loader = new THREE.TextureLoader();
       const surfaceImage = this.level.surface || 'grass-texture';
       const storyBackdrop = this.world.expedition && {family:'clock-town-sky',snow:'snow-expedition-ridge'}[this.level.id];
-      const landscape = this.world.field === 'beach' ? 'paper-texture' : storyBackdrop || (this.world.valley ? 'water-valley' : ['rainbow','family','meadow'].includes(this.level.id) ? 'landscape-new-drawing' : { forest: 'landscape-forest', sweet: 'landscape-sweet', desert: 'landscape-desert' }[this.level.id] || this.level.image);
+      const layers = this.world.course ? courseImages(this.world.course.id) : [];
+      const landscape = layers[0] || (this.world.field === 'beach' ? 'paper-texture' : storyBackdrop || (this.world.valley ? 'water-valley' : ['rainbow','family','meadow'].includes(this.level.id) ? 'landscape-new-drawing' : { forest: 'landscape-forest', sweet: 'landscape-sweet', desert: 'landscape-desert' }[this.level.id] || this.level.image));
       const isDesert = this.level.id === 'desert';
       const poseNames = Object.keys(CHARACTERS).flatMap(character => ['climb', 'crawl'].map(pose => `${character}-${pose}`));
       this.isNewLandscape = landscape === 'landscape-new-drawing' || !!this.world.valley || !!storyBackdrop;
-      const names = [...new Set([landscape, ...fieldImages(this.world), ...storyImages(this.world), ...(this.world.valley ? VALLEY_IMAGES : []), ...Object.values(CHARACTERS).flatMap(c => [c.image, c.attack]), ...poseNames, ...TRAVERSAL_IMAGES, ...(isDesert ? DESERT_IMAGES : []), 'flower', 'collectible-rainbow', 'light-wave', 'enemy-burst', 'treehouse-tall', ...(this.world.forest ? ['forest-hollow', 'forest-root-hall', 'forest-nest', 'forest-owlet', 'forest-vine'] : []), 'platform-raft', 'platform-ice', 'platform-gear', 'platform-conveyor', 'island-lighthouse', 'castle-cutaway', 'street-house', 'windmill-tall', 'platform-awning', surfaceImage,
-        'lift-leaf', 'spring-flower', 'bridge-rope', 'checkpoint-flag', 'collectible-star', 'magic-bubble', 'hot-air-balloon',
+      const names = [...new Set([landscape, ...layers, ...fieldImages(this.world), ...storyImages(this.world), ...(this.world.valley ? VALLEY_IMAGES : []), ...Object.values(CHARACTERS).flatMap(c => [c.image, c.attack]), ...poseNames, ...TRAVERSAL_IMAGES, ...(isDesert ? DESERT_IMAGES : []), 'flower', 'collectible-rainbow', 'light-wave', 'enemy-burst', 'treehouse-tall', ...(this.world.forest ? ['forest-hollow', 'forest-root-hall', 'forest-nest', 'forest-owlet', 'forest-vine'] : []), 'platform-raft', 'platform-ice', 'platform-gear', 'platform-conveyor', 'island-lighthouse', 'castle-cutaway', 'street-house', 'windmill-tall', 'platform-awning', surfaceImage,
+        'sister-boomerang', 'collectible-heart', 'lift-leaf', 'spring-flower', 'bridge-rope', 'checkpoint-flag', 'collectible-star', 'magic-bubble', 'hot-air-balloon',
         ...LEVEL_COLLECTIBLES[this.level.id].map(id => COLLECTIBLES[id].image), 'new-drawing-tower', 'new-drawing-flowers', 'trap-pendulum', 'trap-thorns', 'trap-steam', 'terrain-blocks', 'platform-cloud', 'life-potion', 'supply-medkit', 'flame-stream', 'collectible-snowflake', 'upgrade-frost', 'upgrade-chain', 'boss-gate', 'boss-chest', 'terrain-bank', 'terrain-cookie', 'terrain-rock', ...ROOM_IMAGES, ...Object.values(MONSTERS).map(m => m.image), ...Object.values(MONSTERS).flatMap(m => m.shot ? [m.shot] : []), ...Object.values(WEAPONS).map(w => w.image), ...Object.values(BURST_SKILLS).map(w => w.image), ...Object.values(SPELLS).map(w => w.image), ...this.world.enemies.filter(e=>e.isBoss && e.image).map(e=>e.image), ...this.world.enemies.flatMap(e=>(e.skills || []).map(skill=>skill.image))])];
       const textures = await Promise.all(names.map(async name => {
         const texture = await loader.loadAsync(`./assets/${name}.webp`);
@@ -176,7 +185,7 @@ export class GardenEngine {
       grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.repeat.set(2, 1);
       if (this.world.valley) this.waterMaterials = { bank: spriteMaterial('water-bank'), 'water-leaf': spriteMaterial('water-leaf'), 'water-lily': spriteMaterial('water-lily'), 'water-treadle': spriteMaterial('platform-raft') };
       this.grassMaterial = this.material(new THREE.MeshStandardMaterial({ map: grass, color: this.level.topColor || '#ffffff', roughness: 1 }));
-      this.collectibleMaterials = Object.fromEntries(LEVEL_COLLECTIBLES[this.level.id].map(id => [id, spriteMaterial(COLLECTIBLES[id].image)]));
+      this.collectibleMaterials = Object.fromEntries([...new Set([...LEVEL_COLLECTIBLES[this.level.id], ...this.collectibleKinds])].map(id => [id, spriteMaterial(COLLECTIBLES[id].image)]));
       this.waveMaterial = spriteMaterial('light-wave'); this.burstMaterial = spriteMaterial('enemy-burst');
       this.starMaterial = spriteMaterial('collectible-star'); this.treeMaterial = spriteMaterial('treehouse-tall');
       const effectArt = new Map([['light-wave',this.waveMaterial],['collectible-star',this.starMaterial]]);
@@ -184,6 +193,7 @@ export class GardenEngine {
         if (!effectArt.get(name)) effectArt.set(name,spriteMaterial(name));
         return [key,effectArt.get(name)];
       }));
+      effects.sisterBoomerang = spriteMaterial('sister-boomerang');
       this.skillEffects = new SkillEffects(this.scene,this.planeGeometry,effects,this.isReducedMotion);
       this.houseMaterial=spriteMaterial('street-house');this.houseMaterial.opacity=0.6;
       this.windmillMaterial=spriteMaterial('windmill-tall');this.windmillMaterial.opacity=0.65;
@@ -201,7 +211,8 @@ export class GardenEngine {
       this.bossMaterials = Object.fromEntries(this.world.enemies.filter(e=>e.isBoss && e.image).map(e=>[e.image,spriteMaterial(e.image)]));
       // 几何小怪的弹丸图形与首领技能一起登记，敌弹渲染时按 shot.image 取材质。
       this.enemyShotMaterials=Object.fromEntries([...new Set([...this.world.enemies.flatMap(e=>(e.skills || []).map(skill=>skill.image)), ...Object.values(MONSTERS).flatMap(m => m.shot ? [m.shot] : [])])].map(name=>[name,spriteMaterial(name)]));
-      this.lifeMaterial = spriteMaterial('life-potion');this.medkitMaterial=spriteMaterial('supply-medkit');
+      this.lifeMaterial = spriteMaterial('life-potion');this.medkitMaterial=spriteMaterial(this.world.course ? 'collectible-heart' : 'supply-medkit');
+      this.pieceMaterial = this.material(new THREE.MeshBasicMaterial({ map: this.paintingTexture || textureFor('new-drawing-flowers'), side: THREE.DoubleSide }));
       this.balloonMaterial = spriteMaterial('hot-air-balloon');
       this.bossGateMaterial=spriteMaterial('boss-gate');this.bossChestMaterial=spriteMaterial('boss-chest');
       this.trapMaterials = {pendulum:spriteMaterial('trap-pendulum'),thorns:spriteMaterial('trap-thorns'),steam:spriteMaterial('trap-steam'),icicle:spriteMaterial('monster-icicle')};
@@ -233,6 +244,8 @@ export class GardenEngine {
         this.scene.add(mesh); return mesh;
       });
       this.talentView = this.sprite(this.flowerMaterial, 0, 0, 3, 3, 1); this.talentView.visible = false;
+      if (this.world.course) this.courseView = courseView(this);
+      if (this.world.course && this.survival.character === 'sister') this.updateThrow = sisterThrowView(this);
       this.buildWorld();
       this.traversalViews = new TraversalViews(this);
       // 门牌用本地手写字体画，先等字体就绪；等不到就用系统楷体。
@@ -242,7 +255,7 @@ export class GardenEngine {
       this.isReady = true; this.callbacks.onReady();
       const room = currentRoom(this.world, this.roomState);
       const cave = caveForPlayer(room, this.players[0]);
-      this.publish(this.world.field && room.stops.length ? fieldHint(this.world,this.roomState,this.players[0],this.elapsed) : this.world.expedition && room.goals?.length ? storyHint(room,this.roomState.story) : this.world.valley ? valleyHint(this.world, this.roomState, this.players[0]) : this.world.forest ? forestHint(this.world, this.roomState.forest, this.players[0]) : cave?.name ? `继续探索${cave.name}` : cave ? '走到神灯下，向上出洞' : room.traversal?.name ? room.traversal.hint : '清完一间房，跳到发光的门上。');
+      this.publish(this.world.course?.blurb || (this.world.field && room.stops.length ? fieldHint(this.world,this.roomState,this.players[0],this.elapsed) : this.world.expedition && room.goals?.length ? storyHint(room,this.roomState.story) : this.world.valley ? valleyHint(this.world, this.roomState, this.players[0]) : this.world.forest ? forestHint(this.world, this.roomState.forest, this.players[0]) : cave?.name ? `继续探索${cave.name}` : cave ? '走到神灯下，向上出洞' : room.traversal?.name ? room.traversal.hint : '清完一间房，跳到发光的门上。'));
     } catch (error) {
       if (!this.isDisposed) this.callbacks.onError('彩笔素材还没准备好。请检查文件是否完整，再试一次。');
       console.error('花园素材加载失败', error);
@@ -261,7 +274,9 @@ export class GardenEngine {
     const hasFloorBelow=platform=>this.platforms.some(other=>other.id!==platform.id&&other.skin!=='sunlight'&&!other.isMoving&&other.y<platform.y-.01&&platform.y-other.y<LAYER*2-.2&&Math.min(platform.x+platform.width/2,other.x+other.width/2)-Math.max(platform.x-platform.width/2,other.x-other.width/2)>0);
     for (const platform of this.platforms) {
       const group = new THREE.Group(); group.position.set(platform.x, platform.y, 0);
-      if (platform.skin === 'sunlight') {
+      if (this.courseView) {
+        this.courseView.deck(group, platform);
+      } else if (platform.skin === 'sunlight') {
         addSunlightDeck(this, group, platform);
       } else if (platform.skin === 'safety-net') {
         this.storyDecks ||= {};
@@ -330,7 +345,11 @@ export class GardenEngine {
       group.visible = platform.isEnabled !== false;
       for(const mesh of group.children)if(mesh.position.z>=0)mesh.position.z=surfaceDepths.get(platform.id);
       this.scene.add(group); this.platformViews.set(platform.id, group);
-      if (platform.isCheckpoint && !platform.isFinish) this.sprite(this.flagMaterial,platform.x-platform.width/2+1,platform.y+1.1,1.4,2.2,-0.4);
+      if ((platform.isCheckpoint && !platform.isFinish) || (this.world.course && platform.isFinish)) {
+        const big = !!(this.world.course && platform.isFinish);
+        const x = big ? platform.x : platform.x - platform.width / 2 + 1;
+        this.sprite(this.flagMaterial, x, platform.y + (big ? 2.1 : 1.15), big ? 2.8 : 1.4, big ? 4.2 : 2.2, -0.4);
+      }
     }
     for (const h of this.world.hazards || []) {
       const group=new THREE.Group();group.position.set(h.x,h.y+(h.kind==='pendulum'?h.length+1:0),0.5);
@@ -344,8 +363,8 @@ export class GardenEngine {
     }
     for (const supply of this.world.supplies || []) {
       const isBalloon = supply.kind === 'hotAirBalloon';
-      const material = isBalloon ? this.balloonMaterial : supply.kind === 'medkit' ? this.medkitMaterial : this.lifeMaterial;
-      this.supplyViews.set(supply.id, this.sprite(material, supply.x, supply.y, isBalloon ? 1.8 : .9, isBalloon ? 2.7 : 1.25));
+      const material = supply.kind === 'piece' ? this.pieceMaterial : isBalloon ? this.balloonMaterial : supply.kind === 'medkit' ? this.medkitMaterial : this.lifeMaterial;
+      this.supplyViews.set(supply.id, this.sprite(material, supply.x, supply.y, isBalloon ? 1.8 : supply.kind === 'life' ? .9 : 1.3, isBalloon ? 2.7 : supply.kind === 'piece' ? 1 : 1.25));
     }
     for (const treasure of this.world.treasures) {
       const kind = this.collectibleKinds[treasure.id - 1], item = COLLECTIBLES[kind];
@@ -370,6 +389,7 @@ export class GardenEngine {
       if(this.level.id==='sweet') {const size=Math.max(24,d.height);this.sprite(this.castleMaterial,d.x,d.y+size/2,size,size,-3);}
       if(this.level.id==='beach') {const height=Math.max(16,d.height);this.sprite(this.islandMaterial,d.x,d.y+2,height*4/3,height,-3);}
     }
+    if (this.courseView) return;
     for (const zone of this.world.zones) {
       const p = this.platforms[zone.startId];
       this.sprite(this.newFlowersMaterial, p.x + 3, p.y + 0.6, 2.4, 1.8, -0.4);
@@ -404,6 +424,7 @@ export class GardenEngine {
     this.camera.top = halfWidth / aspect; this.camera.bottom = -halfWidth / aspect; this.camera.updateProjectionMatrix();
   }
   keyDown(event) {
+    if (this.world?.course && [SWITCH_KEY.code, 'KeyK', 'KeyL'].includes(event.code)) return;
     this.heldKeys.add(event.code);
     // 换武器随时可用：暂停或弹窗里按 Q 一样能换，不用进搭配页。
     if (event.code === SWITCH_KEY.code) {
@@ -425,6 +446,7 @@ export class GardenEngine {
     this.keys.add(event.code);
   }
   setTouch(action, isPressed) {
+    if (this.world?.course && !['left','right','jump','drop','attack'].includes(action)) return;
     if(!isPressed)this.heldKeys?.delete(`touch:${action}`);
     if (this.isPaused) return;
     if(isPressed)this.heldKeys?.add(`touch:${action}`);
@@ -441,7 +463,9 @@ export class GardenEngine {
   }
   setGamepadInput(input) {
     if (this.isPaused) return;
-    const actions = input?.actions || new Set();
+    const actions = this.world?.course
+      ? new Set([...(input?.actions || [])].filter(id => ['left','right','up','down'].includes(id) || padPlayIntent(id)))
+      : input?.actions || new Set();
     for (const { action } of ATTACK_KEYS) {
       const padAction = action === 'use' ? 'back' : action;
       if (actions.has(padAction) && !this.gamepad.has(padAction)) this.attackPresses.add(action);
@@ -469,9 +493,11 @@ export class GardenEngine {
   }
   selectCharacter(id) {
     if (!CHARACTERS[id] || !this.isPaused || this.elapsed > 0) return false;
+    this.players[0].character = id;
     this.survival = newSurvival(id); this.publish(); return true;
   }
   configureStarter(build, difficulty, locked) {
+    if (this.world?.course) return false;
     if(!this.isPaused||this.elapsed>0||this.isCompleted)return false;
     const adventure=starterAdventure(this.seed,build);
     if(!adventure)return false;
@@ -479,6 +505,7 @@ export class GardenEngine {
   }
   // 游玩中打开技能选择面板：打开时暂停，孩子选完就回游戏。
   openSkillPicker() {
+    if (this.world?.course) return false;
     if (this.isPaused || this.survival.phase !== 'alive' || this.journey.pending || (this.combatLoot && this.combatLoot.pendingId !== null)) return false;
     this.pause(true);
     this.callbacks.onSkillPicker?.();
@@ -486,6 +513,7 @@ export class GardenEngine {
   }
   // 选中一个技能，它就是接下来按 K 放的技能，一直有效。
   selectSkill(id) {
+    if (this.world?.course) return false;
     const option = skillOptions(this.adventure).find(item => item.id === id);
     if (!option || !pickSkill(this.adventure, id)) return false;
     this.callbacks.onSound?.('skill');
@@ -495,6 +523,7 @@ export class GardenEngine {
   // 游玩中随时换武器：按一下换到下一把（循环），不进菜单、不用暂停。
 
   switchWeapon(direction = 1) {
+    if (this.world?.course) return false;
     if (this.survival.phase !== 'alive' || this.isCompleted) return false;
     const id = switchWeapon(this.adventure, direction);
     if (!id) return false;
@@ -545,6 +574,7 @@ export class GardenEngine {
     const barrier = encounterBarrier(this.world, this.roomState, this.difficulty.isExtraWave);
     // 每间房有自己的掉落线：最低的平台再往下 6。
     const bounds = { minX: room.left + 0.3, maxX: barrier ? barrier.x - 1 : room.right - 0.3, minY: room.fallY };
+    if (this.world.course) bounds.minY = Math.max(room.fallY, player.safe.y - 14);
     if (cave?.ridgeX !== undefined) {
       if (player.x < cave.ridgeX) bounds.maxX = Math.min(bounds.maxX, cave.ridgeX - 1.35);
       else bounds.minX = cave.ridgeX + 1.35;
@@ -555,6 +585,7 @@ export class GardenEngine {
     return bounds;
   }
   canInteract() {
+    if (this.world.course) return false;
     const player = this.players[0];
     return !!(stallAt(this.world, this.roomState, player) || caveMouthAt(currentRoom(this.world, this.roomState), player) || boardAt(this.world, player));
   }
@@ -563,16 +594,31 @@ export class GardenEngine {
     const averageY = this.players.reduce((sum, player) => sum + player.y, 0) / this.players.length;
     const boss=currentBoss(this.world);
     if (boss) { const arena=this.world.bossArenas[boss.arenaId]; return { x: (arena.left+arena.right)/2, y: arena.y+4.5 }; }
-    // 镜头锁在当前房间里。房间比画面窄就居中，不让别的房间露出来。
-    const room = currentRoom(this.world, this.roomState), min = room.left + this.camera.right - 3, max = room.right - this.camera.right + 3;
+    const room = currentRoom(this.world, this.roomState);
     const cave = caveForPlayer(room, this.players[0]);
     if (cave) {
       const { left, right, floorY } = cave;
       const reach = this.camera.right * .72;
       return { x: right - left < reach * 2 ? (left + right) / 2 : Math.max(left + reach, Math.min(right - reach, averageX)), y: Math.max(floorY, averageY) + 2.3 };
     }
+    // 一镜到底：镜头跟角色，边界用整张地图。
+    if (this.world.continuous) {
+      const pad = this.camera.right - 2;
+      const min = (this.world.minX ?? room.left) + pad;
+      const max = (this.world.maxX ?? room.right) - pad;
+      const x = min > max ? (min + max) / 2 : Math.max(min, Math.min(max, averageX + Math.min(5, this.camera.right * 0.25)));
+      if (this.world.course) {
+        const p = this.players[0];
+        const groundY = p.isGrounded ? p.y : p.safe.y;
+        const lead = p.rope || p.gliding || p.flight ? 1.4 : 0;
+        return { x: Math.min(max, x + lead), y: averageY + 2.65 - THREE.MathUtils.clamp((p.y - groundY) * .42, -1.4, 2.35) };
+      }
+      const lift = room.look === 'up' ? 5 : room.look === 'down' ? 0.5 : 3.6;
+      return { x, y: averageY + (this.journey.pending ? -4 : lift) };
+    }
+    // 旧式：镜头锁在当前房间里。
+    const min = room.left + this.camera.right - 3, max = room.right - this.camera.right + 3;
     if (this.world.valley && room.id === 0) {
-      // 水槽、根和池面需要同时可见，入口上方的回渠随人物升高再进入视野。
       const lookAhead = Math.min(7, this.camera.right * .38);
       const facing = this.world.valley.layout === 'aqueduct' && averageY > 10 ? -1 : 1;
       return { x: Math.max(min, Math.min(max, averageX + facing * lookAhead)), y: averageY + 1 };
@@ -581,7 +627,6 @@ export class GardenEngine {
       return {x:Math.max(min,Math.min(max,averageX + Math.min(10,this.camera.right*.43))),y:averageY+2.4};
     }
     const x = min > max ? (room.left + room.right) / 2 : Math.max(min, Math.min(max, averageX + Math.min(5, this.camera.right * 0.25)));
-    // 往上爬的房间多看一点头顶，往下跳的房间多看一点脚下。
     const isAscending = room.traversal?.ridges && averageX < room.traversal.practiceUntilX;
     const lift = isAscending ? 5.6 : room.look === 'up' ? 5 : room.look === 'down' ? 0.5 : 4;
     return { x, y: averageY + (this.journey.pending ? -4 : lift) };
@@ -664,14 +709,45 @@ export class GardenEngine {
       openRoomReward(this.adventure, this.journey, this.survival, rewardId, room.kind === 'elite' ? 'elite' : `door-${room.reward}`, 'power', this.difficulty.rarityBonus);
       this.pause(true); this.publish(); this.callbacks.onReward?.();
     }
-    // 奖励还没领就不能进门。领完之后，跳到发光的门上就进去，不用再按上。
+    // 一镜到底：走到下一段就自动接上，不进门。
     const wasInteracting = this.isInteracting;
     this.isInteracting = false;
     if (!isChoiceWaiting && !this.journey.pending) {
-      const door = doorAt(this.world, state, player);
-      if (door) this.enterRoom(player, door);
+      if (world.continuous) this.advanceContinuous(player);
+      else {
+        const door = doorAt(this.world, state, player);
+        if (door) this.enterRoom(player, door);
+      }
     }
     if (wasInteracting && !isChoiceWaiting) this.interact(player);
+  }
+  advanceContinuous(player) {
+    const state = this.roomState, room = currentRoom(this.world, state);
+    const next = this.world.rooms[state.roomId + 1];
+    if (!next) return;
+    const gap = next.left - room.right;
+    const seamless = gap <= 8 && player.x >= next.left + 1.2;
+    const atExit = player.isGrounded && room.exitPlatformIds?.includes(player.ground?.id)
+      && player.x >= this.world.platforms[room.exitId].x - 1.2;
+    if (!seamless && !atExit) return;
+    // 战斗段要清完才能接下去；机关／故事段走到出口即可。
+    if (['battle', 'elite'].includes(room.kind) && !isRoomCleared(state) && !seamless) return;
+    if (seamless && ['battle', 'elite'].includes(room.kind) && !isRoomCleared(state) && player.x < room.right - 2) return;
+    walkIntoRoom(this.world, state, next);
+    this.checkpointId = next.startId;
+    if (!seamless) {
+      const start = this.platforms[next.startId];
+      rescue(player, start, start.x - 2);
+      player.recoveries--;
+      player.protection = 1;
+      this.snapCamera();
+      this.callbacks.onSound('checkpoint');
+    }
+    if (next.kind === 'boss') {
+      this.callbacks.onSound('boss-warning');
+      this.publish(`${next.name}到了，打赢就能通关！`);
+    }
+    this.callbacks.onLifeChange?.(this.snapshot());
   }
   clearRoom(room, stars, powers) {
     this.rewardAt = this.elapsed + 0.7;
@@ -684,7 +760,9 @@ export class GardenEngine {
     if (room.kind === 'boss') return;
     this.callbacks.onSound('checkpoint');
     this.skillEffects.burst(this.players[0].x, this.players[0].y + 1, this.elapsed, true);
-    this.publish(room.kind === 'shop' ? '小店到了，站到摊位前按上买东西。' : `这一间过关，拿到 ${stars} 颗星！门亮了，跳过去吧。`);
+    this.publish(this.world.continuous
+      ? `这一段清干净了，拿到 ${stars} 颗星！继续往前走吧。`
+      : (room.kind === 'shop' ? '小店到了，站到摊位前按上买东西。' : `这一间过关，拿到 ${stars} 颗星！门亮了，跳过去吧。`));
     this.callbacks.onLifeChange?.(this.snapshot());
   }
   takeDrop(kind, player) {
@@ -739,6 +817,7 @@ export class GardenEngine {
     return true;
   }
   paintingSnapshot() {
+    if (this.world.course) return null;
     const state = ensurePainting(this.adventure, this.world.themeId);
     const painting = paintingForTheme(this.world.themeId);
     if (!state || !painting) return null;
@@ -814,6 +893,7 @@ export class GardenEngine {
     return {
       roomId: room.id, depth: room.depth, kind: room.kind, name: cave?.name || traversal?.name || room.name || ROOM_KINDS[room.kind].name, isCleared: isRoomCleared(state), trait: room.trait || null,
       fieldHint:world.field ? fieldHint(world,state,player,this.elapsed) : null,
+      courseHint: world.course?.hint || '',
       areaId: cave?.id, isOnLightBridge:player.ground?.skin === 'sunlight', isClimbing, canDescend, isDroppingFromGrip, traversalHint,
       ...(world.expedition && room.goals?.length ? { valleyHint:storyHint(room,state.story) } : world.valley ? { valleyHint:valleyHint(world,state,player) } : {}),
       ...(world.forest ? { forest: { ...state.forest, hint: forestHint(world, state.forest, player) } } : {}),
@@ -849,9 +929,9 @@ export class GardenEngine {
     const isLanding = source === 'landing';
     const isFallDamage = isFall || isLanding;
     amount = isFall ? 25 : Math.max(1, Math.round(amount * this.difficulty.damage * (1 - 0.15 * setLevel(this.adventure, 'bubble'))));
-    const shieldHits = isFallDamage ? null : consumeMagicShield(this.adventure, player, this.world.enemies, this.elapsed);
+    const shieldHits = this.world.course || isFallDamage ? null : consumeMagicShield(this.adventure, player, this.world.enemies, this.elapsed);
     for(const hit of shieldHits || [])this.recordHit(hit);
-    const result = shieldHits ? 'armor' : damageWithBuild(this.adventure, this.survival, powers, this.levelKey, player.safe?.zone ?? 0, isFallDamage, amount);
+    const result = this.world.course ? takeDamage(this.survival, isFallDamage, amount, false) : shieldHits ? 'armor' : damageWithBuild(this.adventure, this.survival, powers, this.levelKey, player.safe?.zone ?? 0, isFallDamage, amount);
     if (!result) return;
     if (['hurt','death'].includes(result)) recordHurt(this.roomState, isFall, result === 'death');
     if(['shield','armor','courage'].includes(result))for(const hit of shieldCounter(this.adventure,player,this.world.enemies,this.elapsed))this.recordHit(hit);
@@ -870,7 +950,11 @@ export class GardenEngine {
       const message = isLanding ? `高处落地，扣了 ${lostHp} 点血。` : `血量 ${this.survival.hp}/${this.survival.maxHp}，小心前方！`;
       this.publish(isLanding && !lostHp ? '落地受伤，补给帮你回了血。' : message);
     }
-    if (result === 'death') { this.revival = revivalPoint(player, this.platforms, isFall); this.pause(true); this.publish(this.survival.lives ? `扣掉一条命，还剩 ${this.survival.lives} 条。` : '生命用完了，这次冒险结束。'); }
+    if (result === 'death') {
+      this.revival = this.world.course ? courseContinuePoint(this.world, this.checkpointId) : revivalPoint(player, this.platforms, isFall);
+      this.pause(true);
+      this.publish(this.survival.lives ? (this.world.course ? `扣掉一条命，还剩 ${this.survival.lives} 条。从小红旗继续。` : `扣掉一条命，还剩 ${this.survival.lives} 条。`) : '生命用完了，这次冒险结束。');
+    }
     if(isFall && result !== 'death'){this.recoverAt(revivalPoint(player,this.platforms,true));player.protection=1;}
     this.callbacks.onSound(result==='death'?'life-lost':['shield','armor','courage'].includes(result)?'block':'player-hurt');
     this.callbacks.onLifeChange?.(this.snapshot());
@@ -878,17 +962,20 @@ export class GardenEngine {
   revive() {
     if (!reviveSurvival(this.survival)) return false;
     const isCargoReturned = this.recoverAt(this.revival || revivalPoint(this.players[0], this.platforms, true));
+    if (this.world.course) this.snapCamera();
     this.revival = undefined; this.players[0].protection=3;
     if(this.adventure.revivalWaves){this.adventure.revivalWaves--;this.enemyShots=this.enemyShots.filter(shot=>shot.bossId||Math.hypot(shot.x-this.players[0].x,shot.y-this.players[0].y)>18);this.skillEffects.burst(this.players[0].x,this.players[0].y+1,this.elapsed,true);}
-    this.clearInput(); this.publish(isCargoReturned ? '甜品还在，带着它再上车吧！' : '就在这里接着走，继续加油！');
+    this.clearInput(); this.publish(isCargoReturned ? '甜品还在，带着它再上车吧！' : (this.world.course ? '回到小红旗，继续加油！' : '就在这里接着走，继续加油！'));
     // 帮一把：同一间房倒下两次，起来时送一层护盾。
-    if (this.roomState.downs >= 2 && getPlaySettings().isHelpOn) { (this.adventure.magic ||= newMagic()).shield = 1; this.publish('送你一层护盾，再试一次！'); }
+    if (!this.world.course && this.roomState.downs >= 2 && getPlaySettings().isHelpOn) { (this.adventure.magic ||= newMagic()).shield = 1; this.publish('送你一层护盾，再试一次！'); }
     this.callbacks.onLifeChange?.(this.snapshot()); return true;
   }
   tick() {
     if (this.isPaused) return;
     if (this.survival.phase !== 'alive') return;
-    if (this.updateLifeLoot()) return;
+    if (this.world.course) {
+      this.adventure.rainbowRemaining = Math.max(0, (this.adventure.rainbowRemaining || 0) - STEP);
+    } else if (this.updateLifeLoot()) return;
     this.survival.shieldRemaining = Math.max(0, this.survival.shieldRemaining - STEP);
     moveCampaignPlatforms(this.world.lifts, this.elapsed);
     stepMechanisms(this.world, this.players[0], this.elapsed, STEP, this.isReducedMotion);
@@ -900,12 +987,12 @@ export class GardenEngine {
     const caveId = this.players[0].safe?.caveId;
     const platforms = this.platforms.filter(p => !!p.isCave === isInCave && p.caveId === caveId && nearby(p)), enemies = this.world.enemies.filter(nearby);
     const wasFlying = !!this.adventure.effects?.hotAirBalloon;
-    tickResources(this.adventure, STEP); tickEffects(this.adventure, STEP);
+    if (!this.world.course) { tickResources(this.adventure, STEP); tickEffects(this.adventure, STEP); }
     if (wasFlying && !this.adventure.effects.hotAirBalloon) {
       this.players[0].vy = 0;
       this.publish('热气球时间到，往平台上落吧！');
     }
-    if (useRecovery(this.adventure, this.survival, upgradePower(this.adventure))) this.publish('回血 +10！');
+    if (!this.world.course && useRecovery(this.adventure, this.survival, upgradePower(this.adventure))) this.publish('回血 +10！');
     // 同屏主动出手的怪最多 3 只。
     const practiceEnd = activeRoom.traversal?.practiceUntilX;
     const attackRight = this.players[0].x < practiceEnd ? Math.min(practiceEnd, this.cameraX + this.camera.right) : this.cameraX + this.camera.right;
@@ -917,10 +1004,16 @@ export class GardenEngine {
     stepBosses(this.world,this.players[0],STEP,this.elapsed,this.enemyShots,this.adventure,this.survival.lives);
     const nextBoss=currentBoss(this.world);if(nextBoss?.attackStage==='warning'&&previousStage!=='warning')this.callbacks.onSound('boss-warning');
     const spawned = [];
+    const attackBounds = this.attackBounds();
     const icicles = this.waves.length ? icicleTargets(this.world, this.roomState.roomId, this.elapsed) : [];
     for (const wave of this.waves) {
+      if (wave.isCourseShot && wave.kind === 'boomerang' && !wave.isReturning) {
+        aimSisterThrow(wave, attackBounds);
+      }
+      const isPreparingThrow = wave.isWindingUp && !wave.slope;
       // 宽屏光刃可能越过玩家周围的物理更新范围，命中不能只检查 nearby。
       const result = stepAdventureWave(wave, this.world.enemies, platforms, STEP, this.elapsed, this.players[wave.ownerIndex ?? 0], this.enemyShots, icicles);
+      if (isPreparingThrow && !wave.isWindingUp) this.callbacks.onSound('boomerang:fire');
       if (wave.clash) {
         this.skillEffects.burst(wave.clash.x,wave.clash.y,this.elapsed,false,true);
         this.callbacks.onSound(wave.clash.isIcicle ? `${attackSource(wave)}:hit` : 'lightblade:clash');
@@ -959,7 +1052,8 @@ export class GardenEngine {
       if (activeRoom.wind && !isFlying) pushInWind(activeRoom,this.roomState.field,player,STEP);
       const bounds = this.roomBounds();
       if (isFlying) bounds.maxY = nextBoss ? this.world.bossArenas[nextBoss.arenaId].y + 7 : balloonCeiling(activeRoom, player);
-      const result = stepTraversal(player, { direction: isManualHorizontal ? Number(right) - Number(left) : (this.gamepadDirection || 0), vertical, speedMultiplier, isFlying, jump: this.jumps[index] && !down, drop: this.jumps[index] && down }, platforms, this.platforms, STEP, { isFiniteLife: true, ...bounds }, activeRoom.traversal);
+      const held = !down && (this.keys.has('Space') || this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.hasControl('jump'));
+      const result = stepTraversal(player, { course: this.world.course, elapsed: this.elapsed, held, direction: isManualHorizontal ? Number(right) - Number(left) : (this.gamepadDirection || 0), vertical, speedMultiplier, isFlying, jump: this.jumps[index] && !down, drop: this.jumps[index] && down }, platforms, this.platforms, STEP, { isFiniteLife: true, ...bounds }, activeRoom.traversal);
       this.jumps[index] = false;
       if (isFlying || result.isJumped || result.isDropped || player.grip) player.fallPeak = player.y;
       if (result.isTraversed) {
@@ -979,7 +1073,7 @@ export class GardenEngine {
         player.fallPeak = player.y;
         if (!wasGrounded && !wasClimbing && !result.isTraversed) {
           if (powers.safeLanding && dropHeight > 4.2) player.protection = Math.max(player.protection, 1.2);
-          const damage = player.ground?.skin === 'safety-net' ? 0 : landingDamage(dropHeight);
+          const damage = this.world.course || player.ground?.skin === 'safety-net' ? 0 : landingDamage(dropHeight);
           if (damage) {
             player.protection = Math.max(player.protection, 1);
             this.hurt(false, powers.safeLanding ? damage / 2 : damage, 'landing');
@@ -987,8 +1081,15 @@ export class GardenEngine {
           }
         }
       }
-      if (player.isGrounded && player.ground?.isCheckpoint && !player.ground.isMoving) this.checkpointId = player.ground.id;
-      if (result.isJumped) this.callbacks.onSound('jump');
+      if (player.isGrounded && player.ground?.isCheckpoint && !player.ground.isMoving && !player.ground.isFinish && this.checkpointId !== player.ground.id) {
+        this.checkpointId = player.ground.id;
+        if (this.world.course) {
+          this.callbacks.onSound('checkpoint');
+          this.publish('小红旗记住这里啦！');
+          this.callbacks.onCheckpoint?.(this.snapshot());
+        }
+      }
+      if (result.isJumped) this.callbacks.onSound(result.note ? 'tower-chime' : player.flight ? 'flower' : 'jump');
       if (player.safe.isCheckpoint && player.safe.progress > this.checkpoint) {
         this.checkpoint = player.safe.progress; this.callbacks.onSound('checkpoint');
       }
@@ -1002,14 +1103,16 @@ export class GardenEngine {
         this.skillEffects.burst(player.x, player.y + 0.5, this.elapsed);
       }
       while (this.visited.has(this.furthestPlatform+1)) this.furthestPlatform++;
-      this.stepPlayerAttack(player, index, powers);
+      this.stepPlayerAttack(player, index, powers, attackBounds);
       for (const hazard of this.world.hazards) if (touchingHazard(player,hazard,this.elapsed)) { player.protection=1; this.hurt(false,15); if(this.survival.phase!=='alive')return; }
       const supply = takeRoomSupply(this.world,this.claimedSupplies,player,this.survival,this.adventure,powers);
       if (supply) {
         this.supplyViews.get(supply.id).visible = false;
         this.skillEffects.burst(supply.x,supply.y,this.elapsed,true);
-        if (supply.kind === 'hotAirBalloon') this.callbacks.onSound('skill');
-        this.publish({ hotAirBalloon: '坐上热气球啦！上下左右飞，松开就停。', medkit: '回血 +50！', life: '血瓶 +1 条命！' }[supply.kind]);
+        this.adventure.revision++;
+        if (supply.kind === 'piece') this.callbacks.onAlbum?.({ type: 'piece', id: supply.id });
+        this.callbacks.onSound(supply.kind === 'hotAirBalloon' ? 'skill' : 'flower');
+        this.publish({ hotAirBalloon: '坐上热气球啦！上下左右飞，松开就停。', piece: '找到一块画片！', medkit: '补好血啦！', life: '血瓶 +1 条命！' }[supply.kind]);
         this.callbacks.onLifeChange?.(this.snapshot());
       }
       for (const sw of this.world.switches) if (!sw.isOpen && player.ground?.id === sw.platformId && Math.abs(player.x-sw.x)<1) {
@@ -1039,36 +1142,60 @@ export class GardenEngine {
         if (!view.isCollected && view.growingPlatform?.isEnabled !== false && Math.abs(player.x - treasure.x) < 0.9 + (powers.magnet || 0) * 1.4 && Math.abs(player.y + 0.9 - treasure.y) < 1.25 + (powers.magnet || 0) * 0.9) {
           view.isCollected = true; view.mesh.visible = false; this.collected++;
           this.collectedIds.push(treasure.id);
-          const isGrown=collectGrowth(this.adventure,this.survival);
+          if (this.world.course && view.kind === 'rainbow') this.adventure.rainbowRemaining = 15;
+          const isGrown = !this.world.course && collectGrowth(this.adventure,this.survival);
           const item = COLLECTIBLES[view.kind];
-          this.pickups.push({ id: treasure.id, kind: view.kind, points: item.points, x: treasure.x, y: treasure.y + 1, at: this.elapsed });
-          this.callbacks.onSound('flower'); this.publish(isGrown ? `成长啦！血量上限 +20，攻击 +10%！` : `找到${item.phrase}，+${item.points} 分！`);
+          this.pickups.push({ id: treasure.id, kind: view.kind, points: item.points, x: treasure.x, y: treasure.y + (this.world.course ? 2.4 : 1), at: this.elapsed });
+          this.callbacks.onSound('flower');
+          // 拾取点已经显示分值，顶部留给下一跳的提示。
+          if (this.world.course) this.publish();
+          else this.publish(isGrown ? `成长啦！血量上限 +20，攻击 +10%！` : `找到${item.phrase}，+${item.points} 分！`);
         }
       }
-      this.stepRooms(player, powers);
+      if (!this.world.course) this.stepRooms(player, powers);
     });
     this.enemyShots = this.enemyShots.filter(s => s.isActive).slice(-40);
     if (this.survival.phase !== 'alive') return;
     this.distance = Math.max(this.distance, ...this.players.map(player => Math.floor(player.x)));
-    const isAtFinish = this.players.some(player => player.isGrounded && player.ground?.isFinish);
+    const isAtFinish = this.players.some(player => player.isGrounded && player.ground?.isFinish
+      && (!this.world.course || player.x >= player.ground.x - .65));
     if (isAtFinish && !this.isCompleted && areBossesDefeated(this.world)) {
       this.visited = new Set(this.world.zones.map(z => z.id + 1)); this.furthestPlatform = this.world.zones.length;
       this.isCompleted = true; this.pause(true); this.callbacks.onSound('checkpoint');
-      // 首领保底一张传奇。过完一章血量上限和攻击各长一点，再给 12 片碎片。
-      grow(this.adventure,this.survival,'heart');grow(this.adventure,this.survival,'power');
-      openRoomReward(this.adventure,this.journey,this.survival,`finish:${this.levelKey}`,'boss','power',this.difficulty.rarityBonus);
-      resourcesFor(this.adventure).balance += 12 + (upgradePower(this.adventure).pocket ? 4 : 0);
-      this.publish('关卡完成啦！宝物和勇气，都是你的收获。'); this.callbacks.onComplete?.(this.snapshot());
+      if (this.world.course) {
+        this.publish('到终点啦！');
+      } else {
+        // 首领保底一张传奇。过完一章血量上限和攻击各长一点，再给 12 片碎片。
+        grow(this.adventure,this.survival,'heart');grow(this.adventure,this.survival,'power');
+        openRoomReward(this.adventure,this.journey,this.survival,`finish:${this.levelKey}`,'boss','power',this.difficulty.rarityBonus);
+        resourcesFor(this.adventure).balance += 12 + (upgradePower(this.adventure).pocket ? 4 : 0);
+        this.publish('关卡完成啦！宝物和勇气，都是你的收获。');
+      }
+      this.callbacks.onComplete?.(this.snapshot());
     }
   }
-  stepPlayerAttack(player, index, powers) {
-    const adventure = this.adventure, magic = adventure.magic, weapon = currentWeapon(adventure);
-    const bounds = { left: this.cameraX - this.camera.right, right: this.cameraX + this.camera.right,
-      bottom: this.cameraY - (this.camera.top || 18), top: this.cameraY + (this.camera.top || 18) };
+  attackBounds() {
+    const halfHeight = this.camera.top || 18;
+    return { left: this.cameraX - this.camera.right, right: this.cameraX + this.camera.right,
+      bottom: this.cameraY - halfHeight, top: this.cameraY + halfHeight };
+  }
+  stepPlayerAttack(player, index, powers, bounds) {
+    const adventure = this.adventure;
     let castId = null;
     // J 打当前手上那把武器（按住连发），K 放「当前选中的技能」。
     const attackPressed = this.attackPresses.has('KeyJ') || this.attackPresses.has('attack');
     const attackHeld = this.keys.has('KeyJ') || this.hasControl('attack');
+    if (this.world.course) {
+      this.attackPresses.clear();
+      if (!attackPressed && !attackHeld) return;
+      const shots = fireCourseAttack(player, this.elapsed, bounds, this.survival.character, adventure.rainbowRemaining > 0);
+      if (shots.length) {
+        this.waves.push(...shots);
+        if (!shots[0].isWindingUp) this.callbacks.onSound(shots[0].kind + ':fire');
+      }
+      return;
+    }
+    const magic = adventure.magic, weapon = currentWeapon(adventure);
     if (!player.grip && !player.crawl && !magic.active.length && WEAPONS[weapon] && (attackPressed || attackHeld)) this.firePlayerWeapon(player, index, powers, bounds, weapon);
     const spellPressed = this.attackPresses.has('KeyK') || this.attackPresses.has('spell');
     if (spellPressed) {
@@ -1124,7 +1251,7 @@ export class GardenEngine {
     this.callbacks.onSound(`${id}:fire`);
   }
   recordHit(hit) {
-    if (hit.damage) {
+    if (!this.world.course && hit.damage) {
       // 武器或冷却主动技打中才给充能大招攒能量；大招自己和护盾反击不算。
       if (WEAPONS[hit.source] || isBurstSkill(hit.source)) this.spellHits++;
       const frost = setLevel(this.adventure, 'frost');
@@ -1146,6 +1273,12 @@ export class GardenEngine {
   rewardEnemy(enemy) {
     if (this.defeatedIds.includes(enemy.id)) return;
     this.defeatedIds.push(enemy.id); enemy.defeatedAt=this.elapsed;
+    const points = enemy.points + (enemy.drop ? COLLECTIBLES[enemy.drop].points : 0);
+    this.pickups.push({ id: 'enemy-' + enemy.id, kind: enemy.drop, points, x: enemy.x, y: enemy.y + 2, at: this.elapsed });
+    if (this.world.course) {
+      this.publish('打败小怪，+' + points + ' 分！');
+      return;
+    }
     // 普通小怪低频掉一份补给，靠近后才弹出选择；首领、分裂出来的和召唤出来的不掉。
     rollCombatLoot(this.combatLoot ||= newCombatLoot(), this.world, enemy, this.players[0], this.adventure);
     if(enemy.isBoss)for(const shot of this.enemyShots)if(shot.bossId===enemy.id)shot.isActive=false;
@@ -1160,8 +1293,6 @@ export class GardenEngine {
     if (reward?.message) this.recoveryNotice = reward.message;
     completeEncounter(this.adventure, powers, this.world, enemy.zone, this.levelKey);
     this.players.forEach((p, index) => { if (upgradePower(this.adventure, index).haste) p.hasteUntil = this.elapsed + 2 + upgradePower(this.adventure,index).haste; });
-    const points=enemy.points+(enemy.drop?COLLECTIBLES[enemy.drop].points:0);
-    this.pickups.push({id:`enemy-${enemy.id}`,kind:enemy.drop,points,x:enemy.x,y:enemy.y+2,at:this.elapsed});
     if(enemy.isBoss)this.callbacks.onSound('boss-defeat');
     this.publish(enemy.isBoss ? `${enemy.name}挑战成功！去出口领奖励。` : `打败小怪，+${points} 分！${[this.comboNotice, this.recoveryNotice, piece ? `得到一片${piece.name}画片！` : ''].filter(Boolean).join('')}`); this.recoveryNotice = ''; this.comboNotice = '';
   }
@@ -1185,7 +1316,7 @@ export class GardenEngine {
   }
   exportAdventure() { return structuredClone(this.adventure); }
   exportState() {
-    return {projectiles:saveProjectiles(this.waves,this.enemyShots),combatLoot:structuredClone(this.combatLoot || newCombatLoot()),supplies:[...(this.claimedSupplies || [])],mechanisms:mechanismSave(this.world),survival:structuredClone(this.survival),checkpointId:this.checkpointId,revival:this.revival ? {...this.revival} : undefined,isCompleted:this.isCompleted,version:this.world.version,lure:this.lure,seed:this.seed,levelId:(this.stage || this.level).id,elapsed:this.elapsed,collectedIds:this.collectedIds,defeatedIds:this.defeatedIds,
+    return {courseRevision: this.world.course?.revision, projectiles:saveProjectiles(this.waves,this.enemyShots),combatLoot:structuredClone(this.combatLoot || newCombatLoot()),supplies:[...(this.claimedSupplies || [])],mechanisms:mechanismSave(this.world),survival:structuredClone(this.survival),checkpointId:this.checkpointId,revival:this.revival ? {...this.revival} : undefined,isCompleted:this.isCompleted,version:this.world.version,lure:this.lure,seed:this.seed,levelId:(this.stage || this.level).id,elapsed:this.elapsed,collectedIds:this.collectedIds,defeatedIds:this.defeatedIds,
       adventure: structuredClone(this.adventure), journey: structuredClone(this.journey), rooms: structuredClone(this.roomState),
       visited:[...this.visited],switches:this.world.switches.filter(s=>s.isOpen).map(s=>s.id),
       brokenIcicles: this.world.hazards.filter(hazard => hazard.isBroken).map(hazard => hazard.id),
@@ -1198,17 +1329,20 @@ export class GardenEngine {
   }
   restoreState(state) {
     if (state.version!==this.world.version || state.seed!==this.seed || state.levelId!==(this.stage || this.level).id) throw new Error('存档地图不一致');
-    this.adventure = migrateAdventure(structuredClone(state.adventure)); this.journey = structuredClone(state.journey); resourcesFor(this.adventure); this.lure = state.lure;
+    this.adventure = this.world.course ? courseAdventure(this.seed, state.adventure) : migrateAdventure(structuredClone(state.adventure));
+    this.journey = this.world.course ? newJourney() : structuredClone(state.journey);
+    resourcesFor(this.adventure);
+    this.lure = this.world.course ? undefined : state.lure;
     this.roomState = structuredClone(state.rooms);
     if (this.world.field) syncField(this.world,this.roomState,state.elapsed);
     if (this.world.valley) syncWaterRoutes(this.world, this.roomState.water, state.elapsed);
     if (this.world.expedition) syncStory(this.world,this.roomState,state.elapsed);
     if (this.world.forest) syncForestRoutes(this.world, this.roomState.forest);
     this.applyRoomRules();
-    this.survival = migrateSurvival(state.survival || newSurvival()); this.checkpointId = state.checkpointId ?? state.players[0].safeId;
+    this.survival = this.world.course ? courseSurvival(state.survival) : migrateSurvival(state.survival || newSurvival()); this.checkpointId = state.checkpointId ?? state.players[0].safeId;
     this.revival = state.revival ? {...state.revival} : undefined;
     this.isCompleted=!!state.isCompleted;
-    this.combatLoot=structuredClone(state.combatLoot || newCombatLoot());
+    this.combatLoot = this.world.course ? newCombatLoot() : structuredClone(state.combatLoot || newCombatLoot());
     this.claimedSupplies=[...(state.supplies || [])];restoreMechanisms(this.world,state.mechanisms,state.elapsed);
     const brokenIcicles = new Set(state.brokenIcicles);
     for (const hazard of this.world.hazards) {
@@ -1216,6 +1350,11 @@ export class GardenEngine {
     }
     for(const id of this.claimedSupplies)if(this.supplyViews?.has(id))this.supplyViews.get(id).visible=false;
     Object.assign(this,restoreProjectiles(state.projectiles));
+    if (this.world.course) {
+      this.players[0].character = this.survival.character;
+      this.players[0].isCourse = true;
+      this.waves = this.waves.filter(w => w.isCourseShot);
+    }
     this.enemyShots=this.shots;delete this.shots;
     this.elapsed=state.elapsed; this.collectedIds=[...state.collectedIds];this.collected=this.collectedIds.length;this.defeatedIds=[...state.defeatedIds];this.visited=new Set(state.visited);
     this.attackPresses = new Set();
@@ -1231,7 +1370,7 @@ export class GardenEngine {
         const deck=this.platforms[saved.ride.id];
         Object.assign(p,{ground:deck,x:deck.x+saved.ride.offset,y:deck.y});
       }
-      if (saved.balloonPosition) {
+      if (!this.world.course && saved.balloonPosition) {
         const { x, y } = saved.balloonPosition;
         Object.assign(p, { x, y, ground: null, isGrounded: false, coyote: 0, fallPeak: y });
       }
@@ -1253,12 +1392,30 @@ export class GardenEngine {
     });
     const score=campaignScore(this.world,this.collectedIds,this.defeatedIds,this.isCompleted,(this.stage || this.level).bonus);
     const project = (x, y) => { const p = new THREE.Vector3(x, y, 0.5).project(this.camera); return { x: (p.x + 1) * 50, y: (1 - p.y) * 50 }; };
+    this.damageNumbers=this.damageNumbers.filter(hit=>this.elapsed-hit.at<1.1).slice(-24);
+    const common = {
+      ...score, survival: structuredClone(this.survival), skillRevision: this.adventure.revision,
+      damageNumbers: this.damageNumbers.map(hit => ({...hit, ...project(hit.x,hit.y+(this.elapsed-hit.at)*1.4)})),
+      requiredFlowers: this.world.requiredFlowers, totalProgress: this.world.zones.length,
+      defeatedIds: [...this.defeatedIds], flowers: this.collected, collectedIds: [...this.collectedIds], pickups,
+      distance: this.distance, gardens: this.furthestPlatform, platform: this.furthestPlatform, seconds: Math.floor(this.elapsed),
+      isCompleted: this.isCompleted, message: this.message,
+      positions: this.players.map(p => ({ x: +p.x.toFixed(2), y: +p.y.toFixed(2), recoveries: p.recoveries })),
+      platforms: this.platforms.length, enemies: this.world.enemies.filter(e => !e.isDefeated).length, route: this.world.route,
+    };
+    if (this.world.course) return {
+      ...common,
+      adventure: { difficulty: this.adventure.difficulty },
+      rooms: { roomId: 0, courseHint: motionHint(this.world.course, this.players[0], this.elapsed) },
+      rainbowSeconds: Math.ceil(this.adventure.rainbowRemaining || 0),
+      pieceCount: this.claimedSupplies.filter(id => id.startsWith('piece:')).length,
+    };
     const powers = upgradePower(this.adventure);
     const treasure = powers.guide ? this.world.treasures.filter(t => !this.collectedIds.includes(t.id) && Math.abs(t.x-this.players[0].x) < 35).sort((a,b) => Math.abs(a.x-this.players[0].x)-Math.abs(b.x-this.players[0].x))[0] : null;
-    this.damageNumbers=this.damageNumbers.filter(hit=>this.elapsed-hit.at<1.1).slice(-24);
     const boss=bossStatus(this.world,this.elapsed);
     const paintingGuide=this.paintingGuide();
-    return { ...score, boss, bossTarget:boss?.warning?project(boss.warningX,boss.warningY):null, damageNumbers:this.damageNumbers.map(hit=>({...hit,...project(hit.x,hit.y+(this.elapsed-hit.at)*1.4)})), weaponStats:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponDamage(id,this.adventure.growth?.power || 0,weaponRank(this.adventure,id))])), weaponCounts:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponShotCount(id,upgradePower(this.adventure,0,id))])), activeWeapons:activeWeapons(this.adventure), timedEffects:{...this.adventure.effects}, hazards:(this.world.hazards || []).filter(h=>Math.abs(h.x-this.players[0].x)<12).map(h=>({...h,...hazardState(h,this.elapsed),...project(h.x,h.y+3)})), survival: structuredClone(this.survival), skill:this.adventure.loadouts[0].weapon, currentWeapon:currentWeapon(this.adventure), skillRevision:this.adventure.revision, selectedSkill:selectedSkillId(this.adventure),
+    return { ...common, boss, bossTarget:boss?.warning?project(boss.warningX,boss.warningY):null,
+      weaponStats:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponDamage(id,this.adventure.growth?.power || 0,weaponRank(this.adventure,id))])), weaponCounts:Object.fromEntries(activeWeapons(this.adventure).map(id=>[id,weaponShotCount(id,upgradePower(this.adventure,0,id))])), activeWeapons:activeWeapons(this.adventure), timedEffects:{...this.adventure.effects}, hazards:(this.world.hazards || []).filter(h=>Math.abs(h.x-this.players[0].x)<12).map(h=>({...h,...hazardState(h,this.elapsed),...project(h.x,h.y+3)})), skill:this.adventure.loadouts[0].weapon, currentWeapon:currentWeapon(this.adventure), selectedSkill:selectedSkillId(this.adventure),
       adventure: structuredClone(this.adventure), pendingReward: this.journey.pending ? structuredClone(this.journey.pending) : null,
       busyAttacks: [...new Set([...this.adventure.magic.active.map(effect => effect.id), ...this.waves.map(attackSource)])],
       pendingLifeLoot:this.combatLoot?.pendingId??null,
@@ -1268,14 +1425,10 @@ export class GardenEngine {
       guide: treasure ? { ...project(treasure.x, treasure.y), direction: treasure.x < this.players[0].x ? '左边有宝物' : '右边有宝物' } : null,
       painting: this.paintingSnapshot(),
       paintingGuide: paintingGuide ? { ...project(paintingGuide.x, paintingGuide.y), direction: paintingGuide.direction } : null,
-      requiredFlowers:this.world.requiredFlowers,totalProgress:this.world.zones.length,defeatedIds:[...this.defeatedIds], flowers: this.collected, collectedIds: [...this.collectedIds], pickups, collection: score.collection, distance: this.distance,
-      gardens: this.furthestPlatform, platform: this.furthestPlatform, seconds: Math.floor(this.elapsed),
-      isCompleted: this.isCompleted, message: this.message,
-      positions: this.players.map(p => ({ x: +p.x.toFixed(2), y: +p.y.toFixed(2), recoveries: p.recoveries })), platforms: this.platforms.length,
-      enemies: this.world.enemies.filter(e => !e.isDefeated).length, route: this.world.route };
+    };
   }
   publish(message) {
-    if (message) { this.message = message; this.messageUntil = this.elapsed + 5; }
+    if (message) { this.message = message; this.messageUntil = this.elapsed + (this.world.course ? 1.8 : 5); }
     else if (this.elapsed > this.messageUntil) this.message = '';
     this.callbacks.onUpdate(this.snapshot());
   }
@@ -1299,7 +1452,12 @@ export class GardenEngine {
         if(!view){view=this.sprite(this.lifeMaterial,point.x,point.y,1.2,1.65);this.lootViews.set(drop.enemyId,view);}
         view.visible=drop.choice===null;view.position.set(point.x,point.y+(this.isReducedMotion?0:Math.sin(this.elapsed*2.5)*.15),1);
       }
-      this.backdrops.forEach(mesh => { mesh.position.x = this.cameraX; mesh.position.y=this.cameraY-(this.world.valley ? .55 : this.isNewLandscape ? 2 : 1); const aspect=mesh.material.map.image.width/mesh.material.map.image.height;const width=this.isNewLandscape ? Math.max(this.camera.right*2+1,(this.camera.top*2+1)*aspect) : Math.max(44,this.camera.right*2+8,(this.camera.top*2+8)*aspect);mesh.scale.set(width,width/aspect,1); });
+      if (this.courseView) {
+        const width = Math.max(this.camera.right * 2 + 1, (this.camera.top * 2 + 1) * 16/9);
+        this.backdrops[0].position.set(this.cameraX - .36, this.cameraY - 1.98, -18);
+        this.backdrops[0].scale.set(width, width * 9/16, 1);
+        this.courseView.update();
+      } else this.backdrops.forEach(mesh => { mesh.position.x = this.cameraX; mesh.position.y=this.cameraY-(this.world.valley ? .55 : this.isNewLandscape ? 2 : 1); const aspect=mesh.material.map.image.width/mesh.material.map.image.height;const width=this.isNewLandscape ? Math.max(this.camera.right*2+1,(this.camera.top*2+1)*aspect) : Math.max(44,this.camera.right*2+8,(this.camera.top*2+8)*aspect);mesh.scale.set(width,width/aspect,1); });
       const isInCave = !!this.players[0].safe?.isCave;
       const caveId = this.players[0].safe?.caveId;
       for (const item of this.world.supplies) {
@@ -1347,7 +1505,7 @@ export class GardenEngine {
         pad.scale.y=sw.isOpen?.27:.55;pad.position.y=sw.y+(sw.isOpen?.04:.18);
       }
       this.skillEffects.update(this.waves,this.players,this.elapsed,this.cameraX,this.camera.right,
-        [this.waves[0]?.firingWeapon || currentWeapon(this.adventure)]);
+        this.world.course ? ['blade'] : [this.waves[0]?.firingWeapon || currentWeapon(this.adventure)]);
       this.skillEffects.updateMagic(this.adventure.magic?.active || []);
       for(const supply of this.world.supplies || [])if(supply.bossId)this.supplyViews.get(supply.id).visible=!this.claimedSupplies.includes(supply.id)&&this.world.enemies[supply.bossId-1].isDefeated;
       for (const [shot, view] of this.enemyShotViews) if (!this.enemyShots.includes(shot)) { this.scene.remove(view); this.enemyShotViews.delete(shot); }
@@ -1357,7 +1515,7 @@ export class GardenEngine {
         if(shot.bossId&&!this.isReducedMotion)view.rotation.z=shot.kind==='vine'?Math.sin(shot.age*12)*.1:shot.age*3;
       }
       this.players.forEach((player, index) => {
-        const mesh = this.playerViews[index], size = CHARACTERS[this.survival.character].height;
+        const mesh = this.playerViews[index], size = CHARACTERS[this.survival.character].height * (this.world.course ? 1.18 : 1);
         if (this.adventure.effects?.hotAirBalloon && !player.crawl) {
           const height = size * 2.6;
           this.ridingBalloon ??= this.sprite(this.balloonMaterial, player.x, player.y, 1, 1, .82);
@@ -1366,17 +1524,20 @@ export class GardenEngine {
           this.ridingBalloon.position.set(player.x, player.y + height / 2 - .15, .82);
           this.ridingBalloon.rotation.z = this.isReducedMotion ? 0 : Math.sin(this.elapsed * 2) * .012 - player.vx * .006;
         } else if (this.ridingBalloon) this.ridingBalloon.visible = false;
-        const poseName = player.crawl ? 'crawl' : player.grip ? 'climb' : null;
+        const reaching = player.gliding || player.flight;
+        const poseName = player.crawl ? 'crawl' : player.grip || reaching ? 'climb' : null;
         const pose = poseName && this.traversalMaterials[`${this.survival.character}-${poseName}`];
         const height = size * (player.crawl ? .6 : player.grip ? .93 : 1);
         const width = pose ? height * pose.map.image.width / pose.map.image.height : size;
         const gripOffset = player.grip && !player.grip.point.side ? width * .37 * player.facing : 0;
-        mesh.position.set(player.x - gripOffset, player.y + height * (pose ? .49 : .43), 0.6 + index * 0.2);
+        mesh.position.set(player.x - gripOffset, player.y + height * (pose || this.world.course ? .49 : .43), 0.6 + index * 0.2);
         mesh.rotation.z = !this.isReducedMotion && !this.isPaused && player.grip && (player.grip.isMoving || player.grip.move) ? Math.sin(this.elapsed * 14) * .045 * player.facing : !this.isReducedMotion && !this.isPaused && player.isGrounded ? Math.sin(this.elapsed * 16) * Math.abs(player.vx) * 0.006 : 0;
-        const isAttacking = this.elapsed < (player.attackUntil || 0);
+        if (!this.isReducedMotion && reaching) mesh.rotation.z = player.gliding ? -.013 * player.vx : -.028 * player.vx;
+        const isAttacking = player.rope || this.elapsed < (player.attackUntil || 0);
         mesh.material=pose ?? this.characterMaterials[this.survival.character][isAttacking ? 'attack' : 'standing'];
         mesh.scale.set(width * player.facing, height, 1);
         mesh.material.opacity = player.protection > 0 ? (this.isReducedMotion ? 0.65 : 0.55 + Math.sin(this.elapsed * 16) * 0.25) : 1;
+        this.updateThrow?.(mesh, player, size);
       });
       const effect = this.talentEffect;
       this.talentView.visible = !!effect && this.elapsed - effect.at < 1.4;

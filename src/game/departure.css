@@ -78,10 +78,9 @@ body:has(.atlas-page, .family-page, .saves-page) .gamepad-guide { display: none;
   position: absolute;
   left: 50%; top: 50%;
   transform: translate(-50%, -50%);
-  width: min(100cqw, calc(100cqh * 1672 / 941));
-  aspect-ratio: 1672 / 941;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  aspect-ratio: 16 / 9;
 }
-.atlas-sheet picture { display: block; width: 100%; height: 100%; }
 .atlas-art {
   display: block;
   width: 100%; height: 100%;
@@ -91,18 +90,9 @@ body:has(.atlas-page, .family-page, .saves-page) .gamepad-guide { display: none;
   mask-composite: intersect;
   pointer-events: none;
 }
-.atlas-overlay-art {
-  position: absolute;
-  left: var(--x); top: var(--y);
-  width: 13.5%;
-  height: auto;
-  transform: translate(-50%, -50%);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
 #root .atlas-mark {
   position: absolute; left: var(--x); top: var(--y);
-  width: max(44px, 12%); height: max(44px, 17%);
+  width: max(44px, 27%); height: max(44px, 34%);
   transform: translate(-50%, -50%);
   border: 3px solid transparent;
   border-radius: 48% 51% 44% 52%;
@@ -115,23 +105,13 @@ body:has(.atlas-page, .family-page, .saves-page) .gamepad-guide { display: none;
 }
 #root .atlas-mark:focus-visible { outline: none; }
 .atlas-mark .atlas-marker {
-  position: absolute; bottom: -6px; left: 50%;
-  transform: translateX(-50%);
-  border-radius: 48%; background: #fff9de;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px;
-  color: #244f74;
+  position:absolute; bottom:-.95em; left:50%; transform:translateX(-50%);
+  display:inline-flex; align-items:center; gap:.2em; width:max-content;
+  padding:.13em .66em .22em; font:700 clamp(14px,min(2.1vw,3.25vh),32px)/1.25 var(--hand-font);
+  border:2px solid #704126; border-radius:48% 44% 42% 38% / 36% 38% 40% 47%;
+  color:#542e19; background:#fff9de;
 }
-.atlas-mark .atlas-marker svg { width: 16px; height: 16px; }
-#root .atlas-mark[aria-pressed=true] .atlas-marker {
-  width: max-content; height: auto;
-  bottom: calc(100% + 1px);
-  gap: .28em;
-  padding: .13em .55em .22em .35em;
-  color: #153963; background: #ffdc50;
-  border-radius: 50% 35% 30% 23% / 33% 31% 24% 36%;
-  font-size: clamp(17px, min(2vw, 3.4vh), 32px); font-weight: 700;
-}
+#root .atlas-mark[aria-pressed=true] .atlas-marker { background:#ffdc50; color:#153963; }
 .atlas-mark[aria-pressed=true] .atlas-marker svg {
   width: 1.25em; height: 1.25em; padding: .13em;
   border-radius: 50%; background: #153963; color: #fff9de;
@@ -227,7 +207,4 @@ body:has(.atlas-page, .family-page, .saves-page) .gamepad-guide { display: none;
 }
 
 @media (max-aspect-ratio: 1/1) {
-  .atlas-sheet { width: min(100cqw, calc(100cqh * .75)); aspect-ratio: 3 / 4; }
-  .atlas-overlay-art { left: var(--portrait-x); top: var(--portrait-y); width: 21%; }
-  #root .atlas-mark { left: var(--portrait-x); top: var(--portrait-y); width: max(44px, 17%); height: max(44px, 10%); }
 }

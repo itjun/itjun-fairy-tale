@@ -18,18 +18,8 @@
 .balloon-timer b { font-variant-numeric:tabular-nums; }
 .balloon-timer[data-ending=true] { color:#a33b45; }
 
-.room-hud-path { left:50%; top:16px; transform:translateX(-50%); padding:8px 20px 6px; text-align:center; }
-.room-hud-path ol { display:flex; align-items:flex-start; justify-content:center; gap:14px; margin:0; padding:0; list-style:none; }
-.room-hud-path li { display:flex; flex-direction:column; align-items:center; gap:2px; color:#9d9b71; }
-.room-hud-path li b { display:grid; place-items:center; width:40px; height:40px; border:2.5px solid #9d9b71; border-radius:52% 48% 50% 50% / 48% 52% 48% 52%; background:#fffdf6; font-weight:400; font-size:21px; }
-.room-hud-path li[data-kind=unknown] b { border-style:dashed; }
-.room-hud-path li[aria-current] { color:#5c1f38; }
-.room-hud-path li[aria-current] b { width:48px; height:48px; border-color:#a83e66; background:#f6b6cb; font-size:25px; }
-.room-hud-path li[data-kind=boss] b { border-color:#8f2948; }
-.room-hud-path li span { display:flex; color:#d39a1e; }
-.room-hud-path p { display:flex; justify-content:center; gap:14px; margin:4px 0 0; font-size:19px; white-space:nowrap; }
-.room-hud-path strong { font-weight:400; color:#a83e66; }
-.room-barrier-hint { display:block; margin-top:4px; font-size:17px; color:#8c4a67; }
+.room-hud-path { left:50%; top:18px; transform:translateX(-50%); max-width:min(680px, 56vw); padding:14px 28px; text-align:center; }
+.room-hud-path p { display:flex; align-items:center; justify-content:center; gap:10px; margin:0; font-size:26px; line-height:1.35; color:#5c1f38; white-space:normal; }
 .room-enemy-guide { position:absolute; width:max-content; transform:translate(-50%,-100%); display:flex; flex-direction:column; align-items:center; gap:2px; color:#a83e66; pointer-events:none; }
 .room-enemy-guide>span { display:flex; align-items:center; gap:6px; padding:6px 12px; white-space:nowrap; font-size:18px; border:2px solid transparent; border-image:var(--paper-button) 128 fill / 12px / 0 stretch; }
 .room-enemy-guide img { width:28px; height:28px; object-fit:contain; flex-shrink:0; }
@@ -129,7 +119,7 @@
 
 @media(max-width:1000px) {
   .room-hud-life { width:220px; padding:8px 12px; } .room-hud-life>img { display:none; }
-  .room-hud-path { padding:6px 12px 4px; } .room-hud-path ol { gap:8px; } .room-hud-path li b { width:32px; height:32px; font-size:17px; } .room-hud-path li[aria-current] b { width:38px; height:38px; font-size:20px; } .room-hud-path p { font-size:15px; gap:8px; }
+  .room-hud-path { max-width:70vw; padding:10px 16px; } .room-hud-path p { font-size:18px; }
   .room-hud-side>span { font-size:15px; padding:4px 10px; } .room-hud-side b { font-size:18px; }
   #root .room-hud-side .room-hud-skill-open { font-size:16px; min-height:40px; padding:4px 10px; }
   .overview-sets { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -144,7 +134,7 @@ html[data-input-mode="gamepad"] #root .room-touch { display:none; }
   html[data-input-mode="gamepad"] #root .room-hud-side .room-hud-skill-open { font-size:16px; min-height:40px; padding:4px 10px; gap:4px; }
   html[data-input-mode="gamepad"] #root .room-hud-side .room-hud-skill-open svg { width:20px; height:20px; }
 }
-@media(max-width:700px) { .room-hud-path { top:86px; } .room-hud-path p span { display:none; } .platform-game[data-rooms=true] .boss-health { top:190px; width:80%; } }
+@media(max-width:700px) { .room-hud-path { top:86px; max-width:92vw; } .room-hud-path p { font-size:18px; } .platform-game[data-rooms=true] .boss-health { top:160px; width:80%; } }
 @media(prefers-reduced-motion:reduce) { .room-fade,.album-toast,.room-hud-keys .is-ready,#root .room-hud-side .room-hud-combo { animation:none; } .room-fade { display:none; } }
 
 .room-hud-path .forest-family { gap: .7rem; }
@@ -157,4 +147,35 @@ html[data-input-mode="gamepad"] #root .room-touch { display:none; }
 @media(max-width:700px) {
   .platform-game[data-level|=forest-rescue] .room-hud-path { width:min(92vw,28rem); }
   .platform-game[data-level|=forest-rescue] .room-hud-path p span { display:inline; }
+}
+
+/* 六张连续地图把画面中央留给下一跳。 */
+.room-hud[data-course=true] .room-hud-life {
+  width:clamp(156px,26vw,310px); max-width:none; top:14px; left:1.5vw;
+  padding:0; border:none; gap:.8vw; filter:drop-shadow(0 1px 2px #fff9e4);
+}
+.room-hud[data-course=true] .room-hud-lives b { color:#382326; font:bold clamp(16px,2vw,25px)/1 var(--ui-font); text-shadow:1px 1px white,-1px -1px white; }
+.room-hud[data-course=true] .room-hud-lives img { width:clamp(22px,3vw,40px); height:auto; }
+.room-hud[data-course=true] .room-hud-life>div { position:relative; }
+.room-hud[data-course=true] progress { height:clamp(21px,2.4vw,30px); border-radius:2em; }
+.room-hud[data-course=true] progress::-webkit-progress-value { background:#ed465d; }
+.room-hud[data-course=true] .room-hud-life small {
+  position:absolute; inset:0; margin:0; align-items:center; justify-content:center;
+  color:#fff; text-shadow:0 1px 2px #512123,0 -1px 2px #512123; font:bold clamp(13px,1.45vw,18px)/1 var(--ui-font);
+}
+.room-hud[data-course=true] .balloon-timer { position:absolute; color:#37212f; background:#fff8da; padding:2px 9px; border-radius:14px; }
+.room-hud[data-course=true] .room-hud-side { right:1.5vw; top:12px; flex-direction:row; align-items:center; gap:3px; }
+.room-hud[data-course=true] .room-hud-side>span { padding:4px 8px; font-size:clamp(14px,1.45vw,19px); }
+.room-hud[data-course=true] .room-hud-side b { font-size:1em; }
+.room-hud[data-course=true] .room-hud-side small { position:absolute; top:100%; right:0; background:#fff9de; }
+#root .room-hud[data-course=true] .room-hud-side button { border-radius:50%; border:2px solid #563d30; background:#fff9de; min-width:44px; min-height:44px; padding:6px; color:#563d30; }
+.room-hud[data-course=true] .room-hud-path { top:10px; padding:9px 19px; max-width:39vw; }
+.room-hud[data-course=true] .room-hud-path p { font-size:clamp(16px,2.1vw,30px); color:#3b241d; }
+@media(max-width:960px) {
+  .room-hud[data-course=true] .room-hud-side { display:grid; grid-template-columns:auto auto; }
+  .room-hud[data-course=true] .room-hud-side button { grid-column:2; grid-row:1/3; }
+  .room-hud[data-course=true] .room-hud-side>span { padding:2px 8px; }
+}
+@media(max-width:600px) {
+  .room-hud[data-course=true] .room-hud-path { top:70px; max-width:90vw; width:max-content; }
 }

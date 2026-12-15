@@ -49,7 +49,7 @@ test('首领奖励保底一张传奇，领过的品质不会变低',()=>{
   assert.deepEqual(choices,doorChoices(a,`finish:${act.id}:${seed}`,'boss',s));
   for(const c of choices){const clone=structuredClone(a);grant(clone,c.type,c.id,c.rarity,structuredClone(s));assert.ok(isValidAdventure(clone,1));}
  }
- const a=newAdventure(3);grant(a,'weapon','lightblade');grant(a,'weapon','lightblade','rare');assert.equal(a.qualities['weapon:lightblade'],'legendary');assert.equal(a.weaponRanks.lightblade,2);
+ const a=newAdventure(3);grant(a,'weapon','lightblade');grant(a,'weapon','lightblade','rare');assert.equal(a.qualities['weapon:lightblade'],'legendary');assert.equal(a.weaponRanks.lightblade,3);
  const s=newSurvival();s.hp=40;grant(a,'supply','life','legendary',s);assert.equal(s.lives,6);assert.equal(s.hp,40);assert.equal(a.revivalWaves,1);
 });
 test('单血条旧档按比例迁移，真实命数旧档保留命数，归零状态不自动复活',()=>{

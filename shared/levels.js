@@ -1,5 +1,6 @@
 import { fieldStages } from './trails/themes.js';
 import { collectionPoints } from './collectibles.js';
+import { findCourse, findRetiredCourse } from './courses/catalog.js';
 // requiredFlowers / flowers 保留旧版字段名，统一表示宝物数量，兼容既有 SQLite 成绩。
 export const LEVELS = Object.freeze([
   { id: 'rainbow', route: 'stairs', name: '彩虹花园', subtitle: '跟着彩虹找宝物', image: 'level-rainbow', sources: [1, 2, 6, 9], platforms: 8, requiredFlowers: 4, bonus: 50, gapMin: 0.8, gapRange: 0.6, rise: 1, color: '#b65d83', side: '#dfb6cd' },
@@ -64,8 +65,8 @@ export const PLAYABLE_WORLDS = Object.freeze(WORLD_ACTS.map(stage => {
   return Object.freeze({ ...base, baseId: base.id, id: base.id + '-terraces' });
 }));
 export const WORLD_MAPS = Object.freeze([...WORLD_ACTS, FLOWER_VALLEY, ...NEW_WORLDS, ...PLAYABLE_WORLDS]);
-export function findStage(id) { return WORLD_MAPS.find(stage => stage.id === id) || STAGES.find(stage => stage.id === id); }
-export function findLevel(id) { return LEVELS.find(level => level.id === id) || findStage(id); }
+export function findStage(id) { return WORLD_MAPS.find(stage => stage.id === id) || STAGES.find(stage => stage.id === id) || findCourse(id); }
+export function findLevel(id) { return LEVELS.find(level => level.id === id) || findStage(id) || findRetiredCourse(id); }
 export function themeFor(level) { return LEVELS.find(theme => theme.id === (level.themeId || level.id)); }
 export function calculateScore(flowers, isCompleted, level) { return (typeof flowers === 'number' ? flowers * 10 : collectionPoints(flowers)) + (isCompleted ? level.bonus : 0); }
 export function hasCompleted(level, flowers, platform) { return flowers >= level.requiredFlowers && platform >= level.platforms; }
