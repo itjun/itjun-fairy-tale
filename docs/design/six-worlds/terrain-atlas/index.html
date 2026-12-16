@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六个世界 玩法与地形</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#2d362e;--paper:#fffaf0;--muted:#646559;--line:#d7d0bd;--accent:#246449}
+body{max-width:1570px;margin:auto;background:var(--paper);color:var(--ink);padding:0 clamp(14px,3.5vw,56px) 30px;font:16px/1.6 system-ui,"PingFang SC",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:hover{color:var(--accent)}button:focus-visible{outline:3px solid #e88e2f;outline-offset:3px}
+header,nav,.row,.tools,.keys,.pair{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between}
+header{padding:18px 0 12px;border-bottom:1px solid var(--line)}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3,.name{font-family:"Kaiti SC",STKaiti,KaiTi,serif;letter-spacing:.035em;font-weight:bold}
+h1{font-size:clamp(22px,2.1vw,31px)}h2{font-size:clamp(22px,2vw,30px);color:var(--accent)}
+h3{font-size:22px}.minor,small,footer{color:var(--muted);font-size:14px}
+header .minor{margin-left:12px;font-weight:400;letter-spacing:.04em;font-family:system-ui}
+nav{gap:clamp(16px,2.45vw,44px);font-weight:550;white-space:nowrap;overflow:auto;margin-bottom:-13px}
+nav button{border-bottom:3px solid transparent;padding:6px 1px 14px}
+nav button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.row{margin:18px 0 13px;flex-wrap:wrap}.pair{gap:18px}.pair p{font-size:16px}
+.tools{gap:18px;flex-wrap:wrap}
+.tools button,#more{font-size:14px;color:var(--accent);font-weight:600;border-bottom:1px solid currentColor;padding:3px 0}
+.keys{font-size:14px;gap:15px}.keys span:before{content:"";display:inline-block;width:26px;margin:0 7px 4px 0;border-top:4px solid #e05527}
+.keys span+span:before{border-top:4px dashed #007d81}
+.land{position:relative;isolation:isolate;line-height:0;border-radius:9px;overflow:hidden;background:#ede5cf}
+.land img{width:100%;height:auto;aspect-ratio:3;display:block}
+.land svg{position:absolute;width:100%;height:100%;inset:0;overflow:visible;pointer-events:none}
+.route,.rescue{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.route{stroke:#e3491c;stroke-width:9}
+.rescue{stroke:#047c80;stroke-dasharray:15 17;stroke-width:8}
+.halo{stroke:#fffdf2;stroke-width:17}
+.off .route,.off .rescue,.off .hot{display:none}
+.hot{position:absolute;transform:translate(-50%,-50%);width:clamp(26px,2.45vw,37px);aspect-ratio:1;display:grid;place-items:center;border:2px solid #fff8e3;border-radius:50%;background:#323328;color:white;box-shadow:0 1px 4px #37240785;font:bold 16px Georgia}
+.hot:hover,.hot[aria-pressed=true]{background:#cf3e11;color:#fff;outline:3px solid #fec355}
+.segments{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-bottom:1px solid var(--line);margin-top:9px}
+.segments button{padding:10px 2px 12px;border-bottom:3px solid transparent;white-space:nowrap}
+.segments i{font:italic 16px Georgia;margin-right:7px;opacity:.7}
+.segments button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:bold;background:#7664370d}
+.notes{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:26px;padding:15px 0 18px}
+.notes strong{color:var(--accent);margin-right:8px;font-size:16px}.notes p{font-size:15px}
+.trace{border-top:1px solid var(--line);padding:13px 0 5px}
+.trace svg{width:100%;display:block}
+.caption{font-size:14px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 30px;margin-bottom:26px}
+.summary{text-align:left;display:block;width:100%;min-width:0}
+.summary .land{margin:7px 0 8px}
+.summary:hover .land{outline:3px solid var(--accent)}
+.summary h3{color:var(--accent);display:flex;justify-content:space-between;align-items:baseline}
+.summary h3 small{font-family:system-ui;font-weight:400}
+.summary p{font-size:15px}
+footer{border-top:1px solid var(--line);padding:12px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0 20px}
+td,th{border-bottom:1px solid var(--line);text-align:left;padding:10px 12px;vertical-align:top}th{color:var(--accent)}td:first-child{white-space:nowrap}
+details{margin:8px 0 18px}summary{cursor:pointer;color:var(--accent);font-weight:600}
+@media(max-width:1120px){header{flex-direction:column;align-items:flex-start;gap:2px;padding-top:10px}nav{max-width:100%;gap:23px}nav button{padding-bottom:9px}.row{margin-top:12px}.pair{flex-wrap:wrap;gap:6px 14px}}
+@media(max-width:850px){.segments{grid-template-columns:repeat(4,1fr)}.notes{grid-template-columns:1fr;gap:8px}.overview{grid-template-columns:1fr}.hot{font-size:12px;width:22px}.notes p,.keys,.segments button{font-size:14px}.segments i{display:none}.tools{gap:12px}.keys{gap:9px}.wide{overflow:auto}.wide .land{min-width:690px}.wide table{min-width:700px}.trace{overflow:auto}.trace svg{min-width:700px}header .minor{font-size:13px}nav{gap:17px;font-size:15px}}
+.actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 26px}
+.actions img,.showcase img{width:100%;height:auto;display:block;border-radius:9px}
+.actions h3{margin:7px 0 3px;gap:8px;justify-content:start;flex-wrap:wrap}
+.actions h3 small{color:#515247}
+.actions p{line-height:1.55}
+.actions button{align-self:start}
+.actions button:hover img{outline:3px solid var(--accent)}
+.showcase{display:grid;grid-template-columns:1.23fr 1fr;align-items:center;gap:clamp(20px,3vw,52px);padding:24px 0;border-bottom:1px solid var(--line)}
+.showcase h2{margin-bottom:6px}
+.showcase p{margin:8px 0;font-size:clamp(15px,1.13vw,18px)}
+.showcase strong,.jump{color:var(--accent);margin-right:10px;font-weight:650}
+.showcase .retry{border-top:1px dashed var(--line);padding-top:9px}
+.jump{font-size:15px;border-bottom:1px solid currentColor}
+.showcase figure{position:relative}
+.showcase figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+#panorama{scroll-margin-top:18px}
+@media(max-width:1080px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}.showcase{grid-template-columns:1fr 1fr;gap:20px}}
+@media(max-width:850px){.showcase{grid-template-columns:1fr;gap:10px;padding:16px 0}.showcase p{font-size:16px}}
+@media(max-width:620px){.actions{grid-template-columns:1fr}}
+</style>
+<header><h1>六个世界的玩法<span class="minor">设计稿　待确认</span></h1><nav aria-label="切换世界"></nav></header>
+<main></main>
+<footer>四位家人都能用本世界的动作，沿用方向、跳跃和攻击。全景从起点画到战前红旗，横向压缩了路程。每段主路各有一块画片，另有三块藏在支路，漏拿也能通关。每张图开场定好镜头高度和缩放，只左右卷动。红旗后接原有的首领场。地形高度和动作衔接为设计目标，尚未进游戏验证。</footer>
+<script>
+// 每段依次列出地标、图上坐标、相对起点的落脚高度、主路、重试处、可选发现。
+const worlds=[
+{
+ id:'forest',name:'梦幻森林',ink:'#286448',title:'越过两道溪谷',
+ intro:'从瀑布下方抓藤荡上树根，越过树屋，再连荡两根藤出谷。',
+ path:'M38 248 H218 Q265 228 284 288 Q309 345 338 377 L404 462 Q467 472 539 561 Q582 420 640 463 Q728 563 782 377 Q826 280 872 323 H976 Q1018 230 1113 222 H1227 Q1270 288 1337 292 L1441 377 L1524 452 Q1550 553 1643 472 Q1699 401 1718 446 Q1765 510 1812 437 Q1857 362 1917 369 Q1975 287 2019 299 Q2049 184 2110 191',
+ retry:'M640 569Q737 558 834 549H1035Q1125 543 1100 430L1064 351 M1665 571Q1811 585 1882 493L1920 404',
+ stops:[
+ ['林口高岸',157,251,0,'从林口走到断岸，能看到下方三层水帘和溪心的小树。第一块草岸在脚下。','跳远了会落在第二层宽石上。','把第一只果冻放在宽岸内侧，留空崖边。'],
+ ['瀑布石阶',339,379,-5,'贴着瀑布逐级下落。下一层向外探出，让孩子先看清落脚面。','每段水帘旁都有一块加宽的岩台。','第一块藏画片在中层水帘后。'],
+ ['溪心小树',541,561,-12,'从最下层跳上溪心小岛，走到树下再跳向右岸。水面到这里断开。','右岸的低根接住短跳，沿根爬回坡脚。','小岛上留整块空地，立存档旗。'],
+ ['拱形树根',865,325,-3,'从溪心起跳抓住第一根藤，等藤梢高过外露的树根，按跳跃松手，落到拱顶。','拱下有短枝可以重新爬上来，树干封住通往下一谷的低路。','第二块藏画片和加命瓶在拱下。'],
+ ['林脊树屋',1183,222,3,'顺着树脊爬上树屋门前，越过树干才能看到第二道溪谷。','树屋下的宽根接回拱顶。','树屋前立旗。松鼠在门后的长枝上巡逻。'],
+ ['蕨叶浅谷',1438,382,-3,'从树屋右侧沿宽窄不同的台地往下走，两次短落差接到倒木。','每层都能停住，最下层留一片缓坡。','侧枝的彩虹提示谷底还有路。'],
+ ['溪上倒木',1613,515,-9,'从浅谷抓长藤荡过倒木，松手接到短藤，向上荡到树崖。也可以在倒木上落脚再起跳。','靠近对岸的浅滩连到第一阶，不能贴水直走。','第三块藏画片在倒木左端下面的石窝。'],
+ ['叠层树崖',2090,191,4,'先后跳上外伸草台和内收石台，经过小斜坡到达崖顶的战前旗。','失足会落回上一层。每两阶留一块能重新起跑的宽台。','战前留一段没有怪物的草地。']
+ ]},
+{
+ id:'cave',name:'地下洞穴',ink:'#60478b',title:'穿过金沙暗河，飞上星井',
+ intro:'顺着瀑布入水，连穿三片金沙。在井底破沙而出，借光登上晶簇。',
+ path:'M30 172L116 177 Q143 205 183 232 H325 Q352 346 412 393 L516 396 Q591 447 433 475 Q359 500 390 639 L543 654 Q613 684 662 635 Q741 505 815 648 Q867 678 897 634 Q971 510 1059 651 Q1119 678 1150 635 Q1232 538 1326 657 Q1403 669 1442 602 Q1482 493 1354 516 Q1460 501 1426 407 Q1336 370 1379 298 Q1469 289 1448 199 Q1458 44 1496 91 Q1552 79 1602 146 L1772 145 Q1800 282 1836 312 L1884 357L1912 394 L1878 462 Q1919 487 1950 446 Q1970 366 1993 311 Q2023 238 2090 263',
+ retry:'M414 671H531 M705 678H788 M934 672H1032 M1278 554H1342 M1426 444H1505 M1274 332H1354 M1465 245H1521 M1298 120H1364 M1856 438H1937',
+ stops:[
+ ['天光入口',105,176,0,'沿洞口走到第一道断层，向右下方的水晶平台落下。','入口外伸的石檐挡住第一次落空。','岩顶压低，不能从入口跳到远处的高台。'],
+ ['瀑布凹台',421,394,-8,'下到水帘边，沿岩台走到尽头，回身向左落到石桥外侧，再向右跳进桥洞。','水帘下的青石能站稳，下一层的石墩在视野内。','第一块藏画片在水帘侧面的凹槽。'],
+ ['金沙暗河',850,645,-17,'水流送你进第一片金沙。顺着沙纹加速，冲出沙面，连续钻进后两片沙。','没落准就浮在水面，回流带你回到刚才的沙坡。这里落水不扣血。','每片沙上方留一个能飞过去的拱洞，桥墩退到背景。'],
+ ['井底沙坡',1330,650,-19,'穿过桥洞先在井底小红旗存档。沿翘起的金沙坡冲出，在第一颗亮星旁再按一次跳跃。','没接上亮星会落进浅水，水把人送回沙坡。','从井底就能同时看到两侧岩架和井口。'],
+ ['交错岩壁',1377,297,-8,'靠近亮星再按跳跃，先跳到右壁，再折回左壁。站稳后继续借光。','两侧矮台交替伸入井内，错过亮星也能贴壁起跳。','第二块藏画片和加命瓶在左壁岔口。'],
+ ['晶簇井口',1620,145,2,'再次换壁，沿最后两颗亮星跳出井口，落在发亮的大片水晶上。','最后一颗星下方留右侧托台，不会掉回井底。','在井口立旗。发光蝙蝠留在旗后。'],
+ ['碎石侧沟',1905,433,-9,'沿碎石落入侧沟的最后一片金沙，趁沙浪抬头时向右上方冲出。','侧沟两壁均有短石阶，能从沟底重新起跳。','第三块藏画片在最低一块碎石下。'],
+ ['蓝晶出口',2082,265,-3,'破沙飞上第一层水晶，借最后一处光点上到战前平台。','靠右壁的石阶能绕回光点。','沟底没有直接通往首领场的地面。']
+ ]},
+{
+ id:'mushroom',name:'蘑菇王国',ink:'#a24224',title:'从谷底弹上风车岭',
+ intro:'先试两次小弹跳，再落到最深的金菇洼。连弹出谷后，还要控制落点走下另一侧。',
+ path:'M38 447Q57 343 117 367 Q183 145 300 245 Q365 46 478 138 Q576 76 649 300 Q710 274 749 409 Q845 344 913 545 Q972 350 1074 447 Q1123 285 1164 344 Q1196 178 1230 227 Q1295 -16 1378 40 Q1449 185 1516 221 Q1557 165 1611 282 Q1675 241 1729 373 Q1770 350 1814 458 Q1850 409 1902 529 Q1960 369 1992 391 Q2021 289 2093 344',
+ retry:'M228 346H341 M580 381H692 M815 644Q925 692 1004 639 M1126 420H1172 M1198 306H1278 M1325 219H1485 M1726 535H1817 M1868 592H1928',
+ stops:[
+ ['红菇草坡',119,367,2,'从草坡落到低红菇上，轻弹到前方小台。','边上的草坡兜住短跳，可以走回红菇。','让第一顶菇单独出现，先练落脚。'],
+ ['宽伞山头',471,141,10,'踩橙菇弹上宽伞。宽伞后侧有一块能站稳的草台，能看到谷底的金菇。','短跳落在橙菇旁的平台，再弹一次就能上来。','第一块藏画片在宽伞后沿。'],
+ ['斑点坡',734,403,1,'从两顶小菇的右侧接连弹下坡，松开跳跃就能落进金菇深洼。','每顶菇旁边都有草台，能停下再看下一跳。','在最后的草台立旗。'],
+ ['金菇深洼',914,545,-5,'落向大金菇。踩在中间会向上弹，踩右侧会压弯伞边，向右斜着弹出深洼。','低处只留金菇和两侧短坡，短坡都引回伞面。','第二块藏画片和加命瓶在左侧小窝。'],
+ ['三连弹',1155,342,4,'从金菇右侧斜弹到橙菇，再踩两顶小菇的中间，接连向上弹。','每两顶之间留一个凹进去的草窝，失误后从中间再试。','把小怪放在外侧草窝，避开反弹的轨迹。'],
+ ['风车岭',1370,45,14,'最后一次高弹越过岭口，落到最高的粉伞，再落在风车旁。','粉伞下方是整块高地，落偏后可从小橙菇补跳。','风车前立旗。第三块藏画片在风车背面。'],
+ ['小菇漏斗',1831,457,-1,'三级矮菇把人送进出口前的小坑。收短最后一次弹跳，瞄准浅色伞面。','坑底宽草地只接最后两顶矮菇。','这里改练控制下降，避免重复爬高。'],
+ ['花岸',2080,344,4,'从最低的桃色伞上弹起，接一块草阶，落在花岸红旗前。','草阶覆盖最后一跳的近端，能站住再跳。','旗前留出减速距离，避免直接弹入首领场。']
+ ]},
+{
+ id:'snow',name:'冰雪山脉',ink:'#24588e',title:'两道冰沟之间的山鞍',
+ intro:'顺坡滑翔，贴绳扫落彩旗，翻过山鞍再从第一根索跃向第二根索。',
+ path:'M40 102Q122 110 202 199 Q335 340 418 358 Q491 170 561 350 Q613 351 675 320 Q698 290 724 355 L772 303 L846 264 H926 Q976 267 1102 375 Q1164 417 1286 445 Q1307 381 1320 399 Q1414 460 1512 413 Q1584 257 1651 442 Q1700 453 1752 426 Q1775 397 1819 496 Q1880 344 1906 439 Q1972 348 2014 395 Q2085 313 2110 345',
+ retry:'M460 531L532 573L600 542L661 466L716 409 M1295 576L1380 607L1440 558L1520 495 M1554 529L1634 597L1694 529L1762 490',
+ stops:[
+ ['雪檐',79,109,0,'从山顶平缓起跑，经过第一处坡折，就能看见下方的彩旗绳。','坡折后有一截缓坡，松开方向可以减速。','滚雪球怪从身后出现，前方留出刹车距离。'],
+ ['松林长坡',381,344,-12,'沿雪坡加速，在翘起的雪沿起跳，按住跳跃把雪板放平，短暂滑翔。','坡尾留宽雪滩，停住也能原地起跳。','第一块藏画片在松树下的短雪檐。'],
+ ['单索冰沟',658,327,-11,'松开跳跃让雪板落到绳上。板底压过的彩旗翻着跟头落下。过最低点再跳向雪岸。','沟里的雪阶只连到对岸下沿，再沿山壁爬回去。','在落地后的冰阶前立旗。'],
+ ['木屋山鞍',911,265,-7,'收住滑速，踩三块错开的冰阶向上走到木屋。翻过山鞍才能看见下一段长坡。','木屋下的雪窝能接住落空的孩子。','第二块藏画片和加命瓶在木屋背坡。'],
+ ['长弯雪道',1223,427,-16,'从山鞍连续下滑，先陡后缓。最后一段雪道正对第一根索杆。','外弯有积雪平台，刹停后可以重新助跑。','双索前立旗，坡尾就能看见第一段绳面。'],
+ ['孤松换索',1534,412,-15,'沿绳加速，绳尾起跳滑翔，松开跳跃落上第二根绳，再扫落一串彩旗。想歇脚可以落到孤松顶。','第一沟的雪台只能爬到孤松，再从这里上第二条索。','孤松顶没有小怪，留足再次起跳的空间。'],
+ ['雪村低口',1801,495,-20,'从第二条绳落到全图最低的村口，沿缓坡减速。','第二沟单独设低台，翻上村口后才接回主路。','第三块藏画片在低处雪洞里。'],
+ ['屋脊上坡',2112,346,-12,'顺着雪堆跳上第一间屋顶，再踩两段抬高的屋脊去红旗。','屋檐下的雪堆逐屋抬高，够不到屋顶可以补跳。','最后的屋顶没有冰面惯性。']
+ ]},
+{
+ id:'sky',name:'天空岛屿',ink:'#0b687a',title:'在两股上升气流之间换岛',
+ intro:'第一股风送上高岛，收伞去瀑布下方。第二股风从低岛升起，越过伞峰后一路滑进空港。',
+ path:'M44 564H126 C204 547 124 407 203 336 S159 172 283 173 H372 Q460 184 522 270 L578 270 Q628 277 660 343 Q710 351 763 461 L830 521 H1056 Q1108 500 1178 479 C1268 429 1122 347 1222 274 S1222 115 1339 129 H1406 Q1444 185 1518 269 Q1612 280 1652 344 Q1710 360 1774 410 Q1860 391 1951 415 H2091',
+ retry:'M79 576Q169 556 205 430 M557 562Q618 541 674 563 Q737 515 756 471 M1350 559Q1281 544 1221 491L1198 402',
+ stops:[
+ ['风车起点',95,562,0,'等风袋鼓起，从低岛跳出。下降时按住跳跃展开彩虹滑翔伞，跟着羽毛进入上升气流。','起点的云沿把没进风的人接回风车旁。','风车和风向袋同时标出上升口。'],
+ ['红风袋岛',289,174,15,'乘风升过岛边，松开跳跃落在红风袋旁。走到右侧才能看到下一座岛。','错过岛边时沿风柱回升，不必重走起点。','第一块藏画片在高岛左侧的小云棚。'],
+ ['紫风袋岛',522,270,11,'开伞越过第一片空海，随高度慢慢下降，在紫风袋前收伞。','低云有独立回风，能回到紫风袋下方。','岛的右侧立旗，留下清楚的起飞边。'],
+ ['瀑布小岛',758,461,4,'贴着瀑布边收伞，先落到小石台，再落到低岛。瀑布后有一片背风区，直接滑翔够不到下一股风。','瀑布下的小岛比水柱宽，两边都能落脚。','第二块藏画片和加命瓶在水帘后。'],
+ ['画片谷岛',982,520,2,'沿低岛走过中央画板，从最右边的云台进入第二股风。','错过起风点就落回低岛右侧。','在第二次升空前立旗。'],
+ ['彩伞峰',1341,128,18,'让伞面吃满风，左右调整位置。高过崖边再松开跳跃，收伞落在彩伞峰上。','偏离风柱会落到右下方云团，短回风送回柱底。','第三块藏画片在彩伞右侧的小凸石。'],
+ ['背风台',1534,270,11,'从峰顶朝右滑翔，先落到背风岛，再向小绿岛下降。','错过第一落点时，下面的小绿岛还能接住。','两岛的高度差留给孩子练习收伞。'],
+ ['飞船港',2046,413,6,'越过港口边缘，在飞船前收伞落地，再走上码头尽头的旗台。','码头向左多伸一截，短跳也能落到低台。','港口是最后的宽平台，岛群下方没有连续云路。']
+ ]},
+{
+ id:'castle',name:'水晶城堡',ink:'#8a4066',title:'登西塔，落到钟庭，再上东塔',
+ intro:'西塔学踩琴键。到下层钟庭顶响金钟，等琴阶铺开，再登东塔。',
+ path:'M38 625H117 L165 589L228 542L280 497 L317 452 L368 411 L414 363 L466 316 L527 270 H886 L1001 296 L1103 363 L1208 427 Q1086 448 1055 585 Q1073 474 1127 579 H1191 V544 H1258 V502 H1301 L1332 461 Q1362 303 1422 341 Q1464 132 1553 206 L1668 316 L1788 405 H1865 L1987 515 H2100',
+ retry:'M507 331H557 M762 617H998 M1170 619H1327L1345 463 M1355 402H1457 M1463 274H1584 M1797 419H1870',
+ stops:[
+ ['门厅',91,626,0,'从门厅踏上第一块琴键，亮起时被送往右上方。','没踩准拍子也能站在暗键上，再自己跳。','入口只教一组按拍起跳。'],
+ ['西塔琴阶',380,399,8,'琴阶分两组抬高，中间有能站稳的窗台。最后一组跳上西塔。','每一组下方留前一层琴键，避免直接掉回门厅。','第一块藏画片在西塔窗台外。'],
+ ['彩窗高廊',755,270,13,'沿拱廊越过中空大厅。走上层可以拿彩虹，两层都在花台前结束。','从上廊踏空会落在下廊。下廊没有直通东塔的桥。','高廊中段立旗，远处能看到东塔的鼓。'],
+ ['悬花台',1191,422,7,'沿三座花台向右下落，最后一座向左下方敞开，能看到钟下的鼓。','落偏会站到中庭地面，直接接下一段。','最后一座花台和东塔之间留出跳不过的间距。'],
+ ['下层钟庭',1056,583,1,'借低鼓弹起顶响金钟。金色音符向右飞，三块琴键依次从墙里翻出，接上东塔。','低鼓两边都是石地，可以站稳等下一拍。','第二块藏画片和加命瓶在钟庭左端。鼓前立旗。'],
+ ['东塔双鼓',1471,269,12,'沿琴阶跳到第一面大鼓，再顶响上层小钟，铺开下一组琴键，接到第二面鼓。','两只鼓的底座都能站人，偏一点会落回最近的底座。','上下鼓面左右错开，起跳前就能看见上层。'],
+ ['玫瑰花窗',1564,198,16,'踩第二面鼓升到花窗前，出塔时向下落到第一段琴阶。','出塔门下有一截短平台，收住过高的弹跳。','第三块藏画片在花窗右侧。'],
+ ['回声阶梯',2074,517,4,'下两层宽琴阶，中途经过一个能停下等节拍的露台，最后到战前旗。','每段楼梯的末端都是不弹起的平石台。','在这里再看一轮亮键顺序，接原有双钟首领战。']
+ ]}
+];
+</script>
+<script>
+const actions={
+  forest:{
+    name:'抓藤荡过溪谷', hint:'碰到藤蔓就抓住，向前荡高时按跳跃松手。',focus:4,
+    steps:[
+      ['抓住藤蔓','从溪心小树旁跳起，碰到带嫩叶的藤梢就自动抓住。藤根固定在树枝上，身体会带着藤梢往下荡。'],
+      ['选落点','经过最低点时速度最快，此时跳能荡得远。等藤梢往上翘再跳，就能登上高树根。错过时机，可以等它摆回来。'],
+      ['接第二根藤','第二道溪谷有两根长短不同的藤。第一根把你送过倒木，第二根送上树崖。中途能在木头上停一停。']
+    ],retry:'没抓到藤就从浅滩爬上矮根重试。谷底的树干挡住去路，要回到树上才能继续。'
+  },
+  cave:{
+    name:'顺水钻沙，破沙飞起',hint:'顺着水流钻进金沙，从沙坡冲出来，飞进下一片沙。',focus:3,
+    steps:[
+      ['水把人送上岸','瀑布下有一条暗河。落水会溅起水花，人浮在水面，顺着泡沫漂到最近的金沙浅滩。按跳跃也能自己跃出水面。'],
+      ['钻进沙里','朝金色沙坡跑进去，或从空中落进沙面，就会沿着弯曲的沙层加速穿行。头顶的沙粒鼓成一条小浪，随时看得见自己在哪。'],
+      ['从沙里飞出来','按跳跃就冲出沙面，左右能调整落点。早点跳能碰到上方的画片，贴着坡尾飞得更远。不按也会从翘起的沙尾飞出，接下一片沙。']
+    ],retry:'没接上就落水，缓流把人送到当前沙坡的入口。水流在井壁前打转，最后要借沙坡冲到亮星旁，再借光登井。'
+  },
+  mushroom:{
+    name:'踩歪蘑菇，连弹出谷',hint:'踩中间往上弹，踩伞边向外飞，落脚位置决定下一跳。',focus:4,
+    steps:[
+      ['看伞面凹下去','落在哪儿，哪一侧就往下弯，另一边翘起来。松开跳跃会轻弹，按住就高弹。'],
+      ['用脚选方向','站在伞心能直上高台。踩右边会斜着弹向右边，踩左边能回到藏画片的矮坡。空中还可以微调。'],
+      ['一口气跳出谷底','在深洼踩金菇右侧，接到小橙菇，再踩粉菇中间向上弹。最后一顶矮菇把你送上风车岭。']
+    ],retry:'宽伞下沿留一圈草窝，落偏也能站稳。主路的伞面够宽，靠近中间也能弹到下一层。'
+  },
+  snow:{
+    name:'滑雪腾空，扫落彩旗',hint:'下坡越快，飞得越远。雪板擦过旗绳，彩旗一面面掉下来。',focus:6,
+    steps:[
+      ['顺坡攒速度','脚下踩雪板，顺坡越滑越快。围巾拉直，板尾卷起雪粉。反向能刹车，坡脚有一小段翘起的雪沿。'],
+      ['飞过冰沟','到雪沿按跳跃起飞，按住让雪板放平，借速度滑翔一小段。松开就压低板头，落到绳上继续滑。飞多远取决于下坡速度。'],
+      ['让彩旗落下来','板底碰到绳面，绳子在脚下压弯，滑过的三角旗依次脱落、翻转、落进雪里。再按跳跃就能离绳，去接下一根。']
+    ],retry:'没赶上第二根绳可以落在孤松顶重跳。彩旗只作反馈，绳子始终能滑，存档红旗不会掉。'
+  },
+  sky:{
+    name:'迎风开伞，收伞降落',hint:'风先吹起羽毛，再托起彩虹滑翔伞。收伞就能落到下层小岛。',focus:6,
+    steps:[
+      ['看风起来','风车转动，风袋鼓起，羽毛从下往上卷。起跳后开始下降时按住跳跃，彩虹伞会从两侧展开，吊绳绷紧。'],
+      ['跟上气流','在上升气流里开伞可以越飞越高。左右控制偏移，离开风柱就缓慢下降。风有强弱，最弱时也能把人托上去。'],
+      ['自己决定落哪儿','松开跳跃收伞，从瀑布边穿下去。到了低岛再搭第二股风升上彩伞峰，最后从峰顶滑向飞船港。']
+    ],retry:'收伞太早可以重新按住开伞。小云团和回风会把落空的人带回最近的风口。'
+  },
+  castle:{
+    name:'顶响金钟，铺开琴阶',hint:'跳起来顶钟，音符跑到哪儿，哪里的琴键就翻出来。',focus:5,
+    steps:[
+      ['踩鼓顶钟','跳到鼓面上弹起，头顶碰到金钟的小圆锤。钟摆动起来，金色音符沿着缺口飞向东塔。'],
+      ['看见路长出来','音符每到一处，墙里就翻出一级琴键。第一级在近处，最后一级接到高处的鼓台。琴键打开后一直留着。'],
+      ['踩着亮键上塔','亮键踩中就多弹一截。等不准也能踩暗键慢慢上楼。到第二面鼓前再顶一次钟，铺出通往花窗的最后几阶。']
+    ],retry:'踩空会落到已展开的琴阶或下层钟庭。读档保留已翻出的琴阶，关掉声音也能看清每一拍。'
+  }
+};
+
+const main=document.querySelector('main'), nav=document.querySelector('nav');
+let active=-1, stop=0, isMarked=true, isOverview=false;
+function artwork(w,isFull){
+  const markers=w.stops.map(([title,x,y],i)=>`<button class="hot" style="left:${100*x/2172}%;top:${100*y/724}%" data-stop="${i}" aria-label="第${i+1}段，${title}" title="${title}">${i+1}</button>`).join('');
+  return `<div class="land"><img alt="${w.name}全景，${w.intro}" src="${w.id==='cave'?'actions/river':w.id}.webp"  width="2172" height="724"><svg viewBox="0 0 2172 724" aria-hidden="true">
+    <path class="rescue halo" d="${w.retry}"/><path class="rescue" d="${w.retry}"/>
+    <path class="route halo" d="${w.path}"/><path class="route" d="${w.path}"/>
+    </svg>${isFull?markers:''}</div>`;
+}
+function drawHeight(w){
+  const v=w.stops.map(s=>s[3]);
+  const lo=Math.min(...v,0),hi=Math.max(...v,0);
+  const Y=h=>Math.round(95-63*(h-lo)/(hi-lo));
+  const pts=v.map((h,i)=>[75+150*i,Y(h)]);
+  const zero=Y(0);
+  return `<div class="trace"><div class="caption"><b>八处主路落脚点</b><span>以起点为 0，正数更高，负数更低。相邻地标之间会有多个落脚点。</span></div>
+  <svg viewBox="0 0 1200 142" aria-label="八段主路的相对高度" role="img">
+  <path d="M0 ${zero}H1200" fill="none" stroke="#b6ac93" stroke-dasharray="5 6"/>
+  <polyline points="8,${zero} ${pts.join(' ')}" fill="none" stroke="${w.ink}" stroke-width="2.5" stroke-linejoin="round"/>
+  ${pts.map(([x,y],i)=>`<g data-stop="${i}" style="cursor:pointer"><rect x="${x-73}" y="0" width="146" height="142" fill="transparent"/>
+    <circle cx="${x}" cy="${y}" r="5" stroke="var(--paper)" stroke-width="2" fill="${w.ink}"/>
+    <text x="${x}" y="${y-12}" fill="${w.ink}" font-size="16" font-weight="600" text-anchor="middle">${v[i]>0?'+':''}${v[i]}</text>
+    <text x="${x}" y="128" fill="#4d574b" font-size="16" text-anchor="middle">${w.stops[i][0]}</text></g>`).join('')}</svg></div>`;
+}
+function detail(i){
+  stop=i;
+  const w=worlds[active];
+  const [name,x,y,h,move,back,find]=w.stops[i];
+  main.querySelectorAll('button[data-stop]').forEach(el=>el.setAttribute('aria-pressed',+el.dataset.stop===i));
+  main.querySelectorAll('.trace circle').forEach((el,j)=>{
+    el.setAttribute('r',i===j?8:5);
+    el.setAttribute('fill',i===j?'#d0471c':w.ink);
+  });
+  main.querySelector('.notes').innerHTML=`<p><strong>${i+1}　${name}</strong>${move}</p><p><strong>跳偏了</strong>${back}</p><p><strong>沿途安排</strong>${find}</p>`;
+}
+function markers(){
+  main.classList.toggle('off',!isMarked);
+  const b=main.querySelector('#toggle');
+  b.textContent=isMarked?'隐藏路线':'显示路线';
+  b.setAttribute('aria-pressed',isMarked);
+  main.querySelector('.keys').style.visibility=isMarked?'visible':'hidden';
+}
+function draw(){
+  const w=worlds[active];
+  document.documentElement.style.setProperty('--accent',w?.ink||'#246449');
+  nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.world===(active<0&&!isOverview?-2:active)));
+  const tools='<div class="tools"><div class="keys"><span>通关主路</span><span>重试落脚点</span></div><button id="toggle"></button></div>';
+  if(!w && !isOverview){
+    main.innerHTML=`<div class="row"><div class="pair"><h2>同一个跳跃键，六种走法</h2><p>点进一个世界，看动作怎么用在主路上。</p></div><button class="jump" data-world="-1">对照六张地形图　›</button></div>
+    <div class="overview actions">${worlds.map((item,i)=>{
+      const a=actions[item.id];
+      return `<button class="summary" style="--accent:${item.ink}" data-world="${i}"><img src="actions/${item.id}.webp" alt="${a.name}" width="1672" height="941"><h3>${item.name} <small>${a.name}　›</small></h3><p>${a.hint}</p></button>`
+    }).join('')}</div>`;
+    return;
+  }
+  if(!w){
+    main.innerHTML=`<div class="row"><div class="pair"><h2>主路全景</h2><p>选一张图，逐段看起伏和走法。</p></div>${tools}</div>
+      <div class="overview">${worlds.map((item,i)=>`<button class="summary" style="--accent:${item.ink}" data-world="${i}"><h3>${item.name}<small>${item.title}　›</small></h3>${artwork(item,false)}<p>${item.intro}</p></button>`).join('')}</div>`;
+  }else{
+    const a=actions[w.id];
+    main.innerHTML=`<section class="showcase"><figure><img src="actions/${w.id}.webp" width="1672" height="941" alt="${a.name}"><figcaption>${w.name}　动作示意图，四位角色都能使用</figcaption></figure>
+    <div><h2>${a.name}</h2>
+    ${a.steps.map(([title,body])=>`<p><strong>${title}</strong>${body}</p>`).join('')}
+    <p class="retry"><strong>还能再试</strong>${a.retry}</p>
+    <button class="jump" id="focusStop" data-stop="${a.focus-1}">看第 ${a.focus} 段的${w.stops[a.focus-1][0]}　↓</button></div></section>
+    <div class="row"><div class="pair"><h2>${w.title}</h2><p>${w.intro}</p></div>${tools}</div>
+      <div class="wide" id="panorama">${artwork(w,true)}</div>
+      <div class="segments">${w.stops.map((s,i)=>`<button data-stop="${i}"><i>${i+1}</i>${s[0]}</button>`).join('')}</div>
+      <div class="notes" aria-live="polite"></div>${drawHeight(w)}
+      <details><summary>展开八段走法与藏路</summary><div class="wide"><table><thead><tr><th>地标</th><th>主路走法</th><th>失足后</th><th>沿途安排</th></tr></thead><tbody>
+      ${w.stops.map(([n,x,y,h,m,r,f],i)=>`<tr><td>${i+1}　${n}</td><td>${m}</td><td>${r}</td><td>${f}</td></tr>`).join('')}</tbody></table></div></details>`;
+    detail(stop);
+  }
+  markers();
+}
+function fromHash(){
+  const [id,n]=location.hash.slice(1).split('/');
+  isOverview=id==='all';
+  active=worlds.findIndex(w=>w.id===id);
+  stop=Number.isInteger(+n)&&n>0&&n<=8?n-1:0;
+  draw();
+  const now=nav.querySelector('[aria-pressed="true"]');
+  const w=worlds[active];
+  if(w) {
+    const panel=main.querySelector('#panorama');
+    panel.scrollLeft=w.stops[stop][1]*panel.scrollWidth/2172-panel.clientWidth/2;
+  }
+  if(now)nav.scrollLeft=now.offsetLeft-nav.offsetLeft-(nav.clientWidth-now.clientWidth)/2;
+  if(w&&n)main.querySelector('#panorama').scrollIntoView({block:'start'});
+  else window.scrollTo(0,0);
+}
+nav.innerHTML=['六种玩法','地形全景',...worlds.map(w=>w.name)].map((label,i)=>`<button data-world="${i-2}">${label}</button>`).join('');
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-world],[data-stop],#toggle');
+  if(!el)return;
+  if(el.id==='toggle'){isMarked=!isMarked;markers();return}
+  if(el.dataset.world!==undefined){location.hash=+el.dataset.world===-2?'play':worlds[+el.dataset.world]?.id||'all';return}
+  const i=+el.dataset.stop;
+  detail(i);
+  const panel=main.querySelector('#panorama');
+  panel.scrollLeft=worlds[active].stops[i][1]*panel.scrollWidth/2172-panel.clientWidth/2;
+  if(el.id==='focusStop'){
+    if(!isMarked){isMarked=true;markers()}
+    panel.scrollIntoView({block:'start'});
+  }
+  history.replaceState(null,'','#'+worlds[active].id+'/'+(i+1));
+});
+window.addEventListener('hashchange',fromHash);
+fromHash();
+</script>
+</html>

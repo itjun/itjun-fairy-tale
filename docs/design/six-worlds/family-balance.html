@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>角色与追踪武器 设计稿</title>
+<style>
+@font-face{font-family:Wen;src:url("../../../public/fonts/LXGWWenKai-Regular.woff2") format("woff2");font-display:swap}
+:root{--ink:#203858;--sub:#53647b;--paper:#fffaf0;--line:#dcd5bf;--blue:#1d548d;--gold:#ffdf78;--hand:Wen,"Kaiti SC",KaiTi,serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#fffbef url("../../../public/assets/paper-texture.webp") center/650px;background-blend-mode:soft-light;font:16px/1.6 -apple-system,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--blue)}
+button{background:none;padding:0;border:0;touch-action:manipulation}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2072c2;outline-offset:4px}
+button:hover,summary:hover{color:#195da1}
+button:active{transform:translateY(1px)}
+[hidden]{display:none!important}
+img{display:block;object-fit:contain;user-select:none}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3,nav,button,.brand,.hand{font-family:var(--hand);font-weight:700}
+.wrap{width:min(1260px,92%);margin:auto}
+header,.brand,nav,.row,.line,.legend,.controls,.who,footer{display:flex;align-items:center}
+header,.row,.line,footer{justify-content:space-between}
+header{border-bottom:1.5px solid var(--line);gap:16px;min-height:74px}
+.brand{font-size:23px;gap:10px;white-space:nowrap}
+.brand img{width:28px;height:37px;transform:rotate(-9deg)}
+.brand small{color:var(--sub);font:14px system-ui;border-left:1px solid #c7c3af;margin-left:5px;padding-left:15px}
+nav{gap:clamp(20px,3.2vw,52px);font-size:19px}
+nav button{padding:21px 2px 18px;border-bottom:4px solid transparent;margin-bottom:-2px;color:var(--sub)}
+nav button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+.row{margin:24px 0 20px;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(30px,3.15vw,45px);line-height:1.28;letter-spacing:.02em}
+h2{font-size:25px;line-height:1.4}
+h3{font-size:21px}
+.caption,.note,footer,.fine{color:var(--sub);font-size:14px}
+.caption{margin-top:6px;font-size:16px}
+.action,select,.switch{border:1.7px solid var(--ink);border-radius:24px 27px 25px 22px;background:#fffdf6;min-height:42px;padding:6px 18px;font-size:17px}
+.action{box-shadow:0 2px var(--ink);background:var(--gold);white-space:nowrap}
+.action:hover{background:#ffe899;color:#142f53}
+.action:active{box-shadow:none}
+.group,.controls,.legend,.who{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.group{gap:8px}
+.switch{border:1px solid #c5bcaa}
+.switch[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.family{position:relative;isolation:isolate;--stage:clamp(198px,18.6vw,260px)}
+.family:before,.scene:before{content:"";position:absolute;inset:0 0 auto;height:var(--stage);z-index:-1;background:url("../../../public/assets/course-hills.webp") center bottom/100% auto;opacity:.55;border-radius:22px 27px 18px 24px}
+.hero{min-width:0}
+.stage{height:var(--stage);position:relative;container-type:inline-size}
+.actor{position:absolute;bottom:11%;height:var(--height);left:39%;transform:translateX(-50%);aspect-ratio:1}
+.weapon{position:absolute;width:var(--size);height:34%;left:77%;top:25%;transform:translate(-50%,-50%)}
+.stage canvas:not(.actor),.scene canvas{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+.peak{display:none}
+.leaping .peak{display:block;position:absolute;bottom:var(--peak);left:15%;width:71%;text-align:right;border-bottom:2px dashed var(--color);color:var(--color);font:bold clamp(15px,1.6vw,22px) var(--hand)}
+.leaping .actor{height:calc(var(--height)*.51)}
+.leaping :is(.weapon,canvas:not(.actor)){visibility:hidden}
+.ground{position:absolute;left:12%;bottom:1%;width:55%;height:14%;object-fit:fill}
+.data{margin:19px 0 16px;padding:0 clamp(14px,1.8vw,28px)}
+.hero+.hero .data{border-left:1px dashed #cfc6b0}
+.who{gap:10px;justify-content:center;line-height:1.2}
+.who strong{font:700 clamp(24px,2.2vw,34px) var(--hand);color:var(--color)}
+.who span{font:700 clamp(18px,1.5vw,23px) var(--hand)}
+.motto{text-align:center;font:18px/1.58 var(--hand);margin:6px 0 16px;white-space:nowrap}
+.line{gap:10px;min-height:38px;white-space:nowrap}
+.line label,.line>span:first-child{font-size:15px;color:var(--sub)}
+.line b{font-size:20px;line-height:1.2}
+.track{flex:1;height:10px;border-radius:8px;background:#ebe5d7}
+.track i{display:block;height:100%;border-radius:7px}
+.stat{min-width:57px;text-align:right}
+.line small{font-size:14px;margin-left:4px}
+.line em{font-size:14px;font-style:normal;color:var(--sub);margin-right:6px}
+.rule{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.note{border-top:1.4px solid var(--line);padding:16px 0;display:flex;gap:10px;align-items:flex-start}
+.note img{width:26px;height:27px}
+.note strong{color:var(--ink)}
+.next{display:flex;justify-content:flex-end;margin-left:auto;white-space:nowrap;gap:18px}
+.next button{font-size:16px;color:var(--blue);text-decoration:underline;text-underline-offset:5px}
+details{border-top:1px dashed var(--line);font-size:15px}
+summary{cursor:pointer;padding:13px 0;font-weight:600}
+ul{margin:0 0 16px;padding-left:1.4em;color:var(--sub)}
+li{margin:5px 0}
+footer{margin-top:8px;padding:14px 0 25px;border-top:1px solid var(--line);gap:12px;flex-wrap:wrap;font-family:var(--hand);font-size:16px}
+.scene{isolation:isolate;position:relative;height:clamp(290px,29vw,390px)}
+.scene:before{height:100%;opacity:.47}
+.scene img{position:absolute;transform:translate(-50%,-50%)}
+.scene .pathIcon{z-index:2;max-height:20%}
+.scene .pathIcon[alt="妈妈的火球"]{max-height:27%}
+.scene .mob{height:18%;max-width:16%}
+.scene .mob.focus{filter:drop-shadow(0 0 8px #f5ac13)}
+.scene .target{position:absolute;transform:translate(-50%,-50%);font:700 17px var(--hand);white-space:nowrap}
+#standing,#thrower{z-index:1}
+.scene.closeup #route{z-index:3}
+#thrower{filter:drop-shadow(0 1px 0 #fff9e8) drop-shadow(0 -1px 0 #fff9e8) drop-shadow(1px 0 0 #fff9e8) drop-shadow(-1px 0 0 #fff9e8)}
+.scene{overflow:hidden;border-radius:20px}
+.scene.closeup{height:clamp(315px,33vw,430px)}
+.closeup .mob,.closeup .target,.closeup .bank:not(.base){display:none}
+.scene.closeup .bank.base{left:30%!important;top:92%!important;width:35%;height:11%}
+#guideLabel{margin-left:auto;font-size:14px;gap:5px}
+#guide{width:16px;height:16px}
+#instruction{position:absolute;right:4%;bottom:10%;width:39%;font:18px/1.5 var(--hand)}
+@media(max-width:430px){.group.modes{gap:12px}#guideLabel{font-size:13px}}
+#instruction h2{font-size:23px;margin-bottom:6px;color:var(--blue)}
+.modes{margin:0 0 12px;gap:24px}
+.modes button,#poses button{font:700 18px var(--hand);padding:5px 0;border-bottom:3px solid transparent}
+.modes button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+#poses{display:flex;justify-content:space-evenly;border-top:1px dashed var(--line);padding:8px 0 12px}
+#poses button{padding:5px 16px}
+#poses button[aria-pressed=true]{background:var(--gold);border-radius:19px;color:var(--ink)}
+@media(max-width:850px){
+ #instruction{font-size:16px;width:37%;bottom:6%;right:3%}
+ #instruction h2{font-size:20px}
+}
+@media(max-width:630px){
+ .scene.closeup{height:clamp(244px,65vw,310px)}
+ #instruction{bottom:3%;width:43%;font-size:13px;text-align:left}
+ #instruction h2{display:none}
+ #poses button{font-size:16px;padding:5px 9px}
+ .modes button{font-size:16px}
+}
+.scene .bank{width:17%;height:9%;object-fit:fill}
+.player{display:flex;align-items:center;gap:18px;margin:18px 0 24px}
+.player input{flex:1;min-width:50px}
+.player button{min-width:95px}
+.player output{min-width:74px;text-align:center}
+.brief{display:grid;grid-template-columns:minmax(240px,1fr) 2fr;gap:30px;border-top:1px solid var(--line);padding:20px 0}
+.brief p{margin-top:5px}
+.brief .controls img{width:65px;height:62px}
+.brief h2{color:var(--color)}
+select{font-size:16px}
+label{display:inline-flex;align-items:center;gap:7px}
+.trial{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:20px 0}
+.trialrow{display:grid;grid-template-columns:1.05fr .9fr 2fr .68fr .8fr;align-items:center;gap:12px;min-height:70px;text-align:right}
+.trialrow>:first-child,.trialrow>:nth-child(3){text-align:left}
+.trialrow+.trialrow{border-top:1px dashed var(--line)}
+.trialrow:first-child{min-height:45px;font-size:14px;color:var(--sub)}
+.trialrow img{width:45px;height:42px}
+.trialrow strong{font:700 22px var(--hand);color:var(--color)}
+.trialrow .meter{height:14px;background:#eee7d7;border-radius:8px}
+.meter i{display:block;height:100%;background:var(--color);border-radius:8px}
+.trialrow b{font-size:20px}
+#finding{font:700 21px/1.6 var(--hand);margin:8px 0}
+#method{margin-bottom:20px}
+#test h2{margin-bottom:6px}
+#test .fine{font-size:15px;margin-bottom:16px}
+select{max-width:100%}
+@media(max-width:1020px){
+ .wrap{width:95%}.data{padding:0 12px}.motto{font-size:16px}.line{gap:6px}.line b{font-size:18px}.stage{overflow:hidden}
+ .family{--stage:20vw}.line small,.line em{font-size:13px}.line label,.line>span:first-child{font-size:14px}.who{gap:6px}
+ .note{flex-wrap:wrap}.note p{flex:1 1 75%}
+}
+@media(max-width:800px){
+ .wrap{width:92%}header{flex-wrap:wrap;gap:0;padding-top:10px}.brand{font-size:21px}.brand img{height:28px}
+ nav{font-size:17px;gap:22px}nav button{padding:10px 0}
+ .family{--stage:clamp(150px,34vw,215px)}.four{grid-template-columns:repeat(2,1fr)}
+ .family:before{display:none}.stage:before{content:"";position:absolute;inset:0;background:url("../../../public/assets/course-hills.webp") left bottom/200% auto;opacity:.5;z-index:-1}
+ .hero:nth-child(2n) .stage:before{background-position:right bottom}
+ .hero:nth-child(odd) .data{border:0}.data{padding:0 5%;margin:13px 0 22px}
+ .row{margin:18px 0}.caption{font-size:14px}.motto{margin-bottom:8px}
+ .line{min-height:32px}.brief{display:block}.brief>div+div{margin-top:12px}
+ .trialrow{grid-template-columns:1fr .85fr 1fr .75fr .9fr;gap:14px;font-size:14px}.trialrow img{width:30px}.trialrow strong{font-size:19px}.trialrow b{font-size:17px}
+}
+@media(max-width:600px){
+ header{display:block}.brand{justify-content:center;font-size:18px}nav{justify-content:space-around;gap:6px}
+ .row{gap:10px}h1{font-size:27px}.row .caption{margin-top:3px}.action,.switch{min-height:38px;font-size:16px;padding:4px 12px}
+ .who strong{font-size:21px}.who span{font-size:17px}.motto{font-size:14px;white-space:normal}
+ .family{--stage:36vw}.line small,.line em{font-size:12px;margin-right:0}.line label,.line>span:first-child{font-size:13px}.line b{font-size:16px}.stat{min-width:43px}.track{height:7px}
+ .group{gap:6px}.scene{height:235px}.scene .target{font-size:13px}.scene .mob{height:14%}.scene .bank{height:6%}.player{gap:8px;font-size:14px}.player button{min-width:77px}
+ .trialrow{grid-template-columns:1fr 1fr 1fr 1.05fr;min-height:56px}.trialrow>:nth-child(3){display:none}.trialrow .controls{gap:3px}.trialrow img{width:23px}.trialrow strong{font-size:17px}
+ .legend{gap:8px}.legend label{font-size:14px}.note{font-size:13px}.brief .controls img{width:50px}select{font-size:14px;padding:5px 10px}.scene:before{background-size:130% auto}
+}
+@media(max-width:375px){.trialrow img{display:none}.line em{display:none}.motto{font-size:13px}.who span{font-size:15px}.line{gap:4px}}
+.line em.return{margin:0 0 0 8px;display:inline-block}
+@media(max-width:360px){.line em.return{font-size:11px;margin-left:4px}.rule{white-space:normal}}
+#lineup{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:22px;overflow:hidden;isolation:isolate}
+.showcase{position:relative;min-width:0;display:block;padding:0 0 10px;color:var(--ink)}
+.showcase:focus-visible{outline-offset:-3px}
+.showcase strong{color:var(--color);font-size:clamp(18px,1.9vw,25px);display:block;margin-top:8px}
+.showcase small{font-size:17px;display:block;color:var(--sub);font-weight:500}
+.showcase:hover strong{text-decoration:underline;text-underline-offset:5px}
+.study{position:relative;display:block;height:clamp(192px,21vw,286px);overflow:hidden}
+.study:before{content:"";position:absolute;inset:0;background:url("../../../public/assets/course-hills.webp") var(--bank) bottom/400% auto no-repeat;opacity:.45}
+.study canvas,.study img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.study .ledge{top:86%;left:10%;height:13%;width:63%;object-fit:fill}
+.study .arm{filter:drop-shadow(0 1px 0 #fff9e8) drop-shadow(0 -1px 0 #fff9e8)}
+.study .prop{inset:auto;height:auto;max-height:28%;transform-origin:center}
+#seek.groupView .row{margin-bottom:15px}
+#seek.groupView .player{margin-top:8px}
+#seek.groupView #poses{border-bottom:1px solid var(--line)}
+#seek.groupView details{margin-top:22px}
+@media(max-width:800px){
+ #lineup{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .study{height:clamp(146px,31vw,221px)}
+ .study:before{background-size:200% auto;background-position:left bottom}
+ .showcase:nth-child(even) .study:before{background-position:right bottom}
+ .showcase strong{margin-top:2px}.showcase small{font-size:15px}
+}
+@media(max-width:520px){
+ .modes.group{gap:14px}.modes button{font-size:15px}
+ #guideLabel{font-size:12px;gap:2px}#guide{width:14px;margin:0}
+ #poses button{font-size:15px;padding:4px 6px}
+ .showcase strong{font-size:17px}
+ #seekTitle{font-size:25px}
+ #instruction{width:39%;font-size:12px;bottom:4%}
+}
+#arena.lowArc #instruction{top:6%;bottom:auto}
+#fingerZoom{position:absolute;right:17%;bottom:3%;width:min(18%,15vw,165px);text-align:center;pointer-events:none;font:700 16px var(--hand);color:var(--blue)}
+#fingerZoom #detail{display:block;position:relative;aspect-ratio:1;border:2px solid #96b7c6;background:#fffdf3;border-radius:50%;margin-bottom:4px}
+@media(max-width:630px){#fingerZoom{width:29%;right:9%;font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand"><img src="../../../public/assets/checkpoint-flag.webp" alt="">跳台冒险 <small>角色设计稿　试玩调整</small></div>
+ <nav aria-label="方案章节"><button data-page="family" aria-pressed="true">全家对比</button><button data-page="seek" aria-pressed="false">出手与追踪</button><button data-page="test" aria-pressed="false">平衡试算</button></nav>
+</header>
+<main>
+<section id="family">
+ <div class="row">
+  <div><h1>一家四口的追踪武器</h1><p class="caption">跳得越高，血条越短。出手越快，单发伤害越低。</p></div>
+  <button class="action" id="jump">一起跳一跳</button>
+ </div>
+ <div class="family four" id="cast"></div>
+ <div class="note"><img src="../../../public/assets/mini-flower-yellow.webp" alt=""><p><strong>跳高以现在的平地一跳为 100%。</strong> 爸爸保持原高度，另外三人依次跳得更高。每人都有二段跳，跑速相同，开局都是 5 条命。</p><div class="next"><button data-page="seek">看看怎么出手</button><button data-page="test">算算打几下</button></div></div>
+ <details><summary>游戏里的选角和血条怎么显示</summary>
+ <ul><li>保留选角四宫格，名字在右上角，人物和武器分开放。每格常显武器图、名字、单发伤害，再用短血条和跳高刻度表示差别。选中时在底部用一句话说清追法。</li>
+ <li>游戏里每点血占同样的宽度。爸爸满血 120 点，妹妹满血 90 点，整条只有爸爸的四分之三。受伤时只缩短填色，旁边显示当前血量和上限。</li>
+ <li>一次冒险选定一人，换世界沿用。红心仍补 50 点，补到自己的上限就停。老存档按原血量比例换算，存活时至少留 1 点，倒下仍为 0 点。保留命数、红旗和画册。</li></ul></details>
+</section>
+<section id="seek" hidden>
+ <div class="row"><div><h1 id="seekTitle">动作演示</h1><p class="caption" id="seekHint">选一个人，沿着虚线看一发武器怎么飞。</p></div><div class="group" id="picker" aria-label="演示角色"></div></div>
+ <div class="modes group"><button id="together">四人同看</button><button id="zoom">近看出手</button><button id="full">追踪全程</button><label id="guideLabel"><input type="checkbox" id="guide" checked>动作标记</label></div>
+ <div id="lineup" aria-label="四人同步动作演示" hidden></div>
+ <figure class="scene closeup" id="arena" aria-label="出手动作与追踪路线示意图">
+  <canvas id="standing"></canvas>
+  <canvas id="thrower"></canvas>
+  <canvas id="route"></canvas>
+  <div id="fingerZoom" hidden><canvas id="detail" width="320" height="320" aria-label="爸爸夹住雪花的手指特写"></canvas><span>指尖特写</span></div>
+  <div id="instruction"><h2></h2><p></p></div>
+  <img class="bank base" style="left:12.8%;top:85%" alt="" src="../../../public/assets/terrain-bank.webp">
+  <img class="bank" style="left:41%;top:84%" alt="" src="../../../public/assets/terrain-bank.webp">
+  <img class="bank" style="left:81%;top:78%" alt="" src="../../../public/assets/terrain-bank.webp">
+  <img class="mob" style="left:41%;top:72%" alt="果冻怪" src="../../../public/assets/enemy-jelly.webp">
+  <img class="mob" style="left:61%;top:25%" alt="萤火虫" src="../../../public/assets/enemy-firefly.webp">
+  <img class="mob" style="left:81%;top:64%;height:22%" alt="精英松鼠" src="../../../public/assets/enemy-squirrel.webp">
+  <span class="target" style="left:41%;top:93%">最近的果冻怪</span>
+  <span class="target" style="left:61%;top:9%">高处的萤火虫</span>
+  <span class="target" style="left:81%;top:90%">血最多的松鼠</span>
+  <img class="pathIcon" id="projectile" alt="">
+ </figure>
+ <div class="player"><button class="action" id="play">播放</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="拖动查看出手和飞行路线"><output id="phase" class="hand"></output></div>
+ <div id="poses" aria-label="停在这个动作"></div>
+ <div class="brief" aria-live="polite" id="story"></div>
+ <details open><summary>四个人都能边跳边打</summary>
+ <ul><li>轻按发一招，按住就连发。只追屏幕里能打的小怪和首领，能穿过平台。首领露出弱点时优先追它。没目标就向前飞，途中发现目标再拐弯，目标消失就另找。</li>
+ <li>四件武器碰到敌方弹丸都一起消失。飞来骨被挡后不再飞回。追踪不替玩家躲开地形和陷阱。</li>
+ <li>彩虹仍持续 15 秒。建议四人都分成三路，优先分头追不同的小怪。同一轮对同一目标只算一次，飞来骨去、回程分开算。暂停冻结时间。</li></ul></details>
+ <p class="fine">四人同看时，动作放慢并对齐离手的瞬间。实际出手间隔见「全家对比」。</p>
+</section>
+<section id="test" hidden>
+ <div class="row"><div><h1>打同一只怪，要多久？</h1><p class="caption">换个目标，再试试飞来骨回来时有没有打中。</p></div></div>
+ <div class="legend">
+ <label>目标 <select id="enemy"></select></label>
+ <label>飞来骨回程 <select id="back"><option value="half">隔一次打中</option><option value="all">每次都中</option><option value="none">都没打中</option></select></label>
+ </div>
+ <div class="trial" id="result" role="table" aria-label="同一目标伤害比较"></div>
+ <div aria-live="polite"><p id="finding"></p><p id="method" class="fine"></p></div>
+ <h2>为什么都按每秒 60 点来算？</h2>
+ <p class="fine">爸爸每 0.45 秒甩出一片雪花，每片 27 点。遇到连续飞来的敌弹，挡下一发后就能更快补上下一片。妈妈的火球每 0.30 秒打 18 点，妹妹的小月亮每 0.40 秒打 24 点。每发都打中时，三人每秒都能打出 60 点伤害。</p>
+ <p class="fine">姐姐去程 30 点，回程再中同一只只加 6 点。按两次回来命中一次估算，平均每投 33 点，除以 0.55 秒也是每秒 60 点。回程第一次打到的新目标仍算 30 点。她能穿过一排怪，打单个目标时更看站位。</p>
+ <details><summary>怎么验证四人是否平衡</summary>
+ <ul><li>先让四人各跑六张地图，检查 24 条通关路线。平地第一跳按目标高度调，起跳速度乘高度倍率的平方根。第二跳和机关借力沿用原值。确认爸爸能到落脚点，妹妹不会轻易跳过整段机关。</li>
+ <li>同一段路分别测落单、成群、带盾和弹幕下的表现。记录击败时间、受伤次数和被抵消的发数，再测开彩虹的情况。若某人清怪更快还总是掉血更少，先调追踪和间隔。</li>
+ <li>六场首领各测近、远两种站位。统计飞来骨回程命中率、每轮掉血和所需反击轮数。目标是同样操作下相差不超过一轮。再让孩子试跳、试打，检查是否有一人明显更难用。</li></ul></details>
+</section>
+</main>
+<footer><span>沿用一家四口的彩笔原画</span><span>第 16 稿　已按试玩反馈加快雪花</span></footer>
+</div>
+<script>
+const $=id=>document.getElementById(id)
+// 球心固定，外焰跟随演示的进度摆动。停在同一帧时，火苗的位置也相同。
+function fireballFrame(phase){
+ const a=Math.round(8*Math.sin(phase)),b=Math.round(7*Math.sin(phase+2)),c=Math.round(6*Math.cos(phase))
+ const edge=`M100 202
+ C58 202 14 177 12 131 Q11 112 5 97 Q19 102 25 117
+ C12 77 ${45+a} 67 ${30+a} ${35+b} Q55 46 55 79
+ C76 57 ${54+b} 32 ${101+a} ${11+c} Q85 37 112 53 Q122 58 123 72
+ Q${142+c} 59 ${139+c} ${32+a} Q170 52 158 95 Q177 87 ${180+b} ${69+c}
+ Q201 104 177 135 Q189 132 194 124 C192 171 146 202 100 202Z`
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="420" viewBox="0 0 200 210">
+ <defs>
+  <pattern id="p" width="17" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+   <path d="M2 1L1 13M9 6L8 15M14 0L13 4" stroke="#fff4c7" stroke-width="1.9" stroke-linecap="round" opacity=".33"/>
+   <path d="M6 3L5 11M11 5L10 11" stroke="#b63a10" stroke-width="1.2" opacity=".17"/>
+  </pattern>
+ </defs>
+ <g stroke-linecap="round" stroke-linejoin="round">
+  <path d="${edge}" fill="#f13b12" stroke="#70230f" stroke-width="5"/>
+  <path fill="#ff860c" d="M100 196Q38 195 22 135L40 149Q23 109 44 ${71+b}Q42 94 58 99Q84 83 83 ${43+a}Q88 54 103 72L116 92Q143 86 151 ${60+c}Q162 78 146 112Q165 114 180 ${96+b}Q179 139 154 160L175 149Q148 196 100 196Z"/>
+  <path fill="#ffdc30" d="M102 191Q42 187 35 132L51 149Q43 130 55 98L64 118Q92 94 91 ${68+b}L116 110Q134 102 139 87L144 125L162 113Q163 182 102 191Z"/>
+  <circle cx="100" cy="125" r="58" fill="#ff8411" stroke="#bd320a" stroke-width="4"/>
+  <g transform="rotate(${Math.round(phase*180/Math.PI)} 100 125)">
+   <path fill="#ffc51b" d="M48 124Q50 80 104 75L84 88Q128 75 149 119L132 103Q155 148 106 173L117 157Q74 178 57 132L71 145Q58 123 77 101Q57 109 48 124Z"/>
+   <path fill="#ffed65" d="M63 126Q68 95 104 90L91 100Q126 91 138 130L125 118Q132 150 97 159L107 149Q81 157 72 135L84 141Q71 123 86 109Z"/>
+   <path fill="#fffac1" d="M80 130Q78 116 96 105L95 112Q116 108 120 130L114 126Q112 146 92 143L99 139Q85 140 80 130Z"/>
+   <path d="M57 103Q66 87 86 82M121 166L132 158" fill="none" stroke="#ffeb7c" stroke-width="5"/>
+  </g>
+  <path d="${edge}" fill="url(#p)"/>
+  <path d="M34 93L39 80M76 60L83 39M166 113L174 101" fill="none" stroke="#ffce39" stroke-width="4"/>
+ </g>
+</svg>`).replaceAll("'",'%27')
+}
+const fireFrames=Array.from({length:16},(_,i)=>fireballFrame(Math.PI*i/8))
+const asset=name=>name==='mom-fireball'?fireFrames[0]:'../../../public/assets/'+name+'.webp'
+// 妈妈的马尾单独绕发圈摆动，选角、跳跃和出手共用同一套画法。
+const momArt=new Image()
+function drawMom(c,swing=0){
+ c.save()
+ c.save();c.translate(232,98);c.rotate(swing);c.scale(.88,.88)
+ c.lineJoin='round';c.lineCap='round'
+ const tail=new Path2D('M 8 7 C -28 -66 -112 -74 -139 -12 C -161 40 -137 101 -197 120 Q -174 133 -155 125 L -164 137 C -55 132 -82 9 -45 1 Q -22 -3 1 23 Z')
+ c.fillStyle='#282527';c.strokeStyle='#1b191b';c.lineWidth=9;c.fill(tail);c.stroke(tail)
+ c.save();c.clip(tail)
+ for(let i=0;i<20;i++){
+  c.strokeStyle=['#181719','#373335','#222022','#484348','#1f1e20'][i%5]
+  c.lineWidth=2+i%4;c.beginPath();c.moveTo(1,21-1.1*i)
+  c.bezierCurveTo(-105,-50-i*3,-54-i*4,106-i*4,-143-3*i,143-i)
+  c.stroke()
+ }
+ c.restore();c.restore()
+ // 用原画的脸、刘海、红裙和四肢，发圈后只留一束头发。
+ c.save()
+ c.clip(new Path2D('M 0 627 V 333 H 225 L 276 287 L 275 271 C 174 244 166 115 269 81 Q 308 61 350 82 C 445 123 438 244 342 270 L 342 298 L 392 332 H 627 V 627 Z'))
+ c.drawImage(momArt,0,0,627,627);c.restore()
+ c.lineCap='round';c.lineJoin='round'
+ c.strokeStyle='#201d20';c.lineWidth=16
+ c.beginPath();c.moveTo(202,180);c.bezierCurveTo(208,34,404,34,409,180);c.stroke()
+ c.strokeStyle='#321e22';c.lineWidth=28
+ const tie=new Path2D('M 210 105 Q 212 85 235 76')
+ c.stroke(tie);c.strokeStyle='#e9393a';c.lineWidth=17;c.stroke(tie)
+ c.strokeStyle='#ff9761';c.lineWidth=4;c.stroke(new Path2D('M 216 92 Q 221 83 229 81'))
+ c.restore()
+}
+// 造型和动作共用头发轮廓。用原画的刘海、笑脸和衣裙，发尾绕发圈轻摆。
+const sisterArt=new Image()
+const purpleDress=document.createElement('canvas')
+// 姐妹共用同一张原画，换色只作用于裙子，保留原来的彩笔纹理。
+function preparePurpleDress(){
+ purpleDress.width=sisterArt.naturalWidth;purpleDress.height=sisterArt.naturalHeight
+ const c=purpleDress.getContext('2d')
+ c.drawImage(sisterArt,0,0)
+ c.scale(purpleDress.width/627,purpleDress.height/627)
+ c.clip(new Path2D('M292 241 L339 241 L444 487 L196 490Z'))
+ c.globalCompositeOperation='color'
+ c.fillStyle='#923aee';c.fillRect(190,238,260,259)
+}
+const sisterOutline=new Path2D('M0 627 V250 H200 V138 L207 122 L196 96 Q168 -18 318 -16 Q462 -15 434 95 L422 123 L430 144 V250 H627 V627Z')
+const tailShape=new Path2D('M-5 5 C6 -36 54 -41 74 -2 C99 44 67 117 118 149 Q98 154 77 141 L85 154 C25 142 32 77 28 45 Q24 12 -5 14 Z')
+function hairTie(c,path,color,shine){
+ c.strokeStyle='#271f26';c.lineWidth=25;c.stroke(path)
+ c.strokeStyle=color;c.lineWidth=15;c.stroke(path)
+ c.strokeStyle='#ffd9cb';c.lineWidth=4;c.stroke(shine)
+}
+function drawSister(c,swing=0,art=sisterArt,tie='#f578a7'){
+ c.save();c.lineJoin='round';c.lineCap='round'
+ for(const side of [-1,1]){
+  c.save();c.translate(side<0?207:420,side<0?88:85)
+  c.rotate(swing);c.scale(side,1)
+  c.fillStyle='#242225';c.strokeStyle='#1d1b1e';c.lineWidth=10
+  c.fill(tailShape);c.stroke(tailShape)
+  c.clip(tailShape)
+  for(let i=0;i<24;i++){
+   c.strokeStyle=['#141416','#3c393d','#242326','#484446','#19191a'][i%5]
+   c.lineWidth=2+i%4;c.beginPath();c.moveTo(-4,17-i)
+   c.bezierCurveTo(38+i*2,-13-i*3,11+i*2.8,144-i*2,87+i*1.5,156-i*.23);c.stroke()
+  }
+  c.strokeStyle='#ece2d6';c.lineWidth=2.5
+  c.stroke(new Path2D('M17 -10 Q40 -26 56 -8 M62 19 C68 35 64 51 69 77 M48 89 Q51 113 64 126'))
+  c.restore()
+ }
+ c.save();c.clip(sisterOutline);c.drawImage(art,0,0,627,627);c.restore()
+ c.strokeStyle='#211f22';c.lineWidth=12
+ c.stroke(new Path2D('M211 147 Q207 119 207 92 M418 149 Q422 116 420 86'))
+ for(const side of [-1,1]){
+  c.save();c.translate(side<0?204:423,side<0?88:85);c.scale(side,1)
+  hairTie(c,new Path2D('M-4 -12 Q10 -4 11 16'),tie,new Path2D('M-3 -14 L3 -9'))
+  c.restore()
+ }
+ c.restore()
+}
+const portraits={
+ mom:{art:momArt,paint:drawMom,label:'扎单马尾的妈妈'},
+ sister:{art:sisterArt,paint:drawSister,label:'扎双马尾、穿粉裙的姐姐'},
+ little:{art:sisterArt,paint:(c,swing)=>drawSister(c,swing,purpleDress,'#ad6ceb'),label:'扎双马尾、穿紫裙的妹妹'}
+}
+function actorMarkup(p){
+ const portrait=portraits[p.id]
+ if(portrait)return '<canvas class="actor" width="1254" height="1254" role="img" aria-label="'+portrait.label+'"></canvas>'
+ return '<img class="actor" src="'+asset(p.id+'-player')+'" alt="'+p.name+'">'
+}
+const people=[
+ {id:'dad',name:'爸爸',weapon:'雪花',art:'collectible-snowflake',color:'#176798',height:72,size:25,hp:120,jump:100,hit:27,delay:45,speed:'较慢',motto:'追着血最多的怪飞',change:'替换彩虹光波',title:'越过前排，追着血最多的怪飞',text:'爸爸像甩卡牌一样，单手甩出雪花。雪花旋转着越过前排，追向剩余血量最多的怪。血量相同时追近的。雪花能挡弹，击中目标就散开，只伤到这一只。',target:2,path:[[18,60],[26,14,42,15,50,32],[58,49,69,32,81,64]]},
+ {id:'mom',name:'妈妈',weapon:'火球',art:'mom-fireball',color:'#ac4117',height:68,size:29,hp:110,jump:107,hit:18,delay:30,speed:'最快',motto:'先追高处的小怪',change:'替换花朵泡泡',title:'火球先追高处的小怪',text:'妈妈托起火球，金黄的球芯外裹着一圈翻卷的火焰。离手后，火球沿弧线追向最高的小怪。高处没有小怪时，就追最近的一只。碰到第一只就散开。',target:1,path:[[18,60],[28,62,28,23,40,35],[51,48,51,23,61,25]]},
+ {id:'sister',name:'姐姐',weapon:'飞来骨',art:'sister-boomerang',color:'#b02664',height:60,size:34,hp:100,jump:114,hit:30,delay:55,speed:'最慢',motto:'去时追一串，回来再打',change:'保留飞来骨',title:'飞到屏幕边，再回到姐姐手里',text:'姐姐过肩甩出飞来骨。飞来骨沿弧线追前方的怪，打中后继续追下一只。回程直奔姐姐，换个站位就能扫到另一排。去回都打中同一只时，第二下再扣 6 点。',target:0,path:[[18,60],[29,46,30,72,41,72],[53,72,50,25,61,25],[72,25,70,64,81,64],[87,64,91,62,96,60],[71,60,44,60,18,60]]},
+ {id:'little',name:'妹妹',weapon:'小月亮',art:'weapon-moonblade',color:'#734196',height:60*.94,size:25,hp:90,jump:121,hit:24,delay:40,speed:'较快',motto:'拐个弯，先找最近的怪',change:'保留追踪月牙',title:'谁离得近，小月亮就追谁',text:'妹妹转腰甩出小月亮，月牙沿弧线转向最近的小怪，能拐向脚下和身后。怪物跑开时月牙跟着转，打中一只就消失。妹妹跳得最高，边跳边打也不用瞄准。',target:0,path:[[18,60],[26,54,26,82,41,72]]}
+]
+const littleScale=people[3].height/people[2].height
+const bar=(label,value,max,unit,color)=>'<div class="line"><span>'+label+'</span><span class="track"><i style="width:'+100*value/max+'%;background:'+color+'"></i></span><b class="stat">'+value+unit+'</b></div>'
+$('cast').innerHTML=people.map(p=>'<article class="hero" style="--height:'+p.height+'%;--size:'+p.size+'%;--color:'+p.color+'">'+
+ '<div class="stage"><span class="peak" style="--peak:'+(11+.46*p.jump)+'%">'+p.jump+'%</span><canvas aria-hidden="true"></canvas><img class="ground" alt="" src="'+asset('terrain-bank')+'">'+actorMarkup(p)+'<img class="weapon" alt="'+p.weapon+'" src="'+asset(p.art)+'"></div>'+
+ '<div class="data"><h2 class="who"><strong>'+p.name+'</strong><span>'+p.weapon+'</span></h2><p class="motto">'+p.motto+'</p>'+
+ bar('血量',p.hp,120,'','#dc5961')+bar('跳高',p.jump,121,'%','#398c83')+
+ '<div class="line rule"><span>单发伤害</span><b>'+p.hit+'<small>点</small>'+(p.id==='sister'?'<em class="return">回程 +6</em>':'')+'</b></div>'+
+ '<div class="line"><span>出手间隔</span><b><em>'+p.speed+'</em>'+(p.delay/100).toFixed(2)+'<small>秒</small></b></div></div></article>').join('')
+function surface(c){
+ const scale=Math.min(devicePixelRatio||1,3),w=c.clientWidth,h=c.clientHeight
+ c.width=w*scale;c.height=h*scale
+ const ctx=c.getContext('2d');ctx.scale(scale,scale);ctx.lineCap='round'
+ return {ctx,w,h}
+}
+function trails(){
+ document.querySelectorAll('.stage canvas:not(.actor)').forEach((c,i)=>{
+  const {ctx,w,h}=surface(c)
+  ctx.strokeStyle=people[i].color;ctx.globalAlpha=.67;ctx.lineWidth=2.3;ctx.setLineDash([2,7])
+  ctx.beginPath();ctx.moveTo(w*.54,h*.62)
+  ctx.bezierCurveTo(w*.72,h*.62,w*.77,h*.49,w*.77,h*.38);ctx.stroke()
+ })
+}
+let jumpAnimations=[]
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+$('jump').onclick=()=>{
+ jumpAnimations.forEach(a=>{a.onfinish=null;a.cancel()});$('cast').classList.remove('leaping')
+ const isStill=reduced.matches
+ if(isStill&&$('jump').textContent==='回到地面'){$('jump').textContent='一起跳一跳';return}
+ $('cast').classList.add('leaping')
+ $('jump').textContent=isStill?'回到地面':'再跳一次'
+ jumpAnimations=[...document.querySelectorAll('.actor')].map((el,i)=>{
+  const ratio=people[i].jump/100,stage=el.parentNode.clientHeight
+  const frames=Array.from({length:61},(_,j)=>{
+   const t=j/60,dy=stage*.46*ratio*4*t*(1-t)
+   return {transform:'translate(-50%,'+(-dy)+'px)'}
+  })
+  frames.splice(30,0,...Array(36).fill(frames[30]))
+  return el.animate(isStill?[frames[30],frames[30]]:frames,{duration:isStill?1:2200*Math.sqrt(ratio),fill:'forwards'})
+ })
+ if(!isStill)jumpAnimations.at(-1).onfinish=()=>$('cast').classList.remove('leaping')
+}
+let chosen=3,frame,routePoints=[]
+const scrub=$('scrub'),play=$('play')
+function pause(){
+ cancelAnimationFrame(frame);frame=null;play.textContent=+scrub.value===1000?'再看一次':+scrub.value?'继续':'播放'
+}
+// 用原画的 627 × 627 坐标标记肩、胯和四肢。脚留在台面，躯干绕胯转动。
+const sisterRig={cx:320,feet:617,edge:[[627,250],[358,250],[355,261],[376,303],[418,400],[627,403]],
+  left:[[0,405],[229,405],[285,273],[285,250],[0,250]],hip:489,hem:498,leg:[284,357],
+  arm:[357,268,411,320,453,370],width:22,shoulder:[286,353,266],reach:247,grip:[56,-9]}
+const rigs=[
+ {cx:303,feet:612,edge:[[627,299],[405,299],[407,337],[414,389],[627,405]],
+  left:[[0,397],[201,397],[204,297],[0,297]],hip:455,hem:464,leg:[259,342],
+  arm:[403,314,455,347,503,385],width:20,shoulder:[210,398,307],reach:300,grip:[73,0]},
+ {cx:308,feet:617,edge:[[627,329],[395,329],[372,303],[346,304],[359,345],[397,414],[627,420]],
+  left:[[0,427],[219,427],[263,336],[270,313],[224,330],[0,330]],hip:500,hem:511,leg:[263,347],
+  arm:[349,318,403,361,451,403],width:23,shoulder:[269,344,318],reach:263,grip:[15,-62]},
+ sisterRig,{...sisterRig,grip:[32,-5]}
+]
+const release=555
+
+// 时间、躯干倾角、侧身宽度、肩位、肘与手相对肩线中心的位置、另一臂的摆角。
+// 肩先转，手滞后于肘。越过头顶时手加速，离手以后肘、手依次向下。
+const overhand=[
+ [0,0,1,-1, -145,74,-195,139, 42],
+ [155,-6,.92,-1, -202,7,-244,-102, 12],
+ [295,-12,.84,-1, -213,-44,-164,-187, -16],
+ [360,-12,.84,-1, -213,-44,-164,-187, -16],
+ [430,-7,.89,-.83, -160,-98,-188,-214, 8],
+ [470,0,.94,-.32, -60,-147,-144,-260, 48],
+ [502,5,.98,.25, 41,-156,-16,-308, 94],
+ [525,8,.99,.71, 178,-119,100,-291, 122],
+ [555,11,1,.91, 186,-100,214,-240, 145],
+ [608,15,.95,1, 229,-9,347,-49, 165],
+ [688,16,.92,1, 182,76,256,181, 162],
+ [755,14,.94,1, 146,104,175,219, 154],
+ [880,6,.98,1, 143,91,181,186, 143],
+ [1000,0,1,1, 147,61,202,122, 138]
+]
+const moves=[
+ {name:'两指夹住，甩腕出手',title:'爸爸像甩卡牌一样甩出雪花',note:'食指和中指夹住冰花边缘，手腕往胸前一收，再向外一甩。冰花从指间旋转飞出。',
+  stops:[['夹住',110],['收腕',330],['甩腕',510],['离手',release],['顺势摆手',675]],
+  // 末两项分别是手指的朝向和冰花倾斜后露出的正面比例。
+  frames:[
+   [0,0,1,1, 167,93,225,33,135, -37,.87],
+   [110,-2,.98,1, 189,76,218,-12,142, -59,.86],
+   [204,-4,.90,1, 191,45,139,-16,146, -133,.72],
+   [303,-7,.82,.94, 124,61,39,22,133, -167,.64],
+   [360,-7,.82,.94, 124,61,39,22,133, -167,.64],
+   [442,-2,.92,1, 168,52,84,24,149, -156,.61],
+   [488,2,.98,1, 190,38,148,-13,163, -118,.57],
+   [518,5,.99,1, 197,14,215,-45,171, -68,.52],
+   [555,8,.96,1, 199,-2,279,-50,173, -8,.55],
+   [602,10,.94,1, 203,-7,313,-18,170, 22,.65],
+   [675,9,.93,1, 198,15,282,49,160, 39,.8],
+   [821,4,.98,1, 172,72,246,112,146, 45,.88],
+   [1000,0,1,1, 157,79,211,132,135, 47,.9]
+  ]},
+ {name:'掌心上托',title:'妈妈从腰侧托起火球',note:'掌心托着火球，先沉到腰边，再从下往上挑。火球飞向斜上方，手腕跟着轻轻抬起。',
+  stops:[['托球',100],['沉腕',300],['上挑',488],['离手',release],['抬腕',655]],
+  frames:[
+   [0,0,1,1, 110,104,213,60,143],
+   [110,-2,.99,1, 96,111,212,76,142],
+   [265,-7,.91,1, 13,115,105,181,160],
+   [330,-7,.91,1, 13,115,105,181,160],
+   [418,-2,.96,1, 106,122,206,170,164],
+   [490,5,.97,1, 160,80,283,61,174],
+   [555,9,.94,1, 166,15,265,-87,183],
+   [645,8,.92,1, 148,-26,204,-169,175],
+   [710,6,.94,1, 150,-7,232,-132,164],
+   [850,2,.99,1, 124,76,240,-9,151],
+   [1000,0,1,1, 110,104,213,60,143]
+  ]},
+ {name:'过肩甩出',title:'姐姐过肩甩出飞来骨',note:'微微侧身，手收到耳后。从头侧上方划弧甩出，手臂顺势落向前下方。',
+  stops:[['侧身',155],['耳后蓄力',335],['过肩',525],['离手',release],['下摆',730]],
+  frames:overhand},
+ {name:'转腰横甩',title:'妹妹转腰横甩小月亮',note:'把小月亮带到身侧，另一只手伸出去。转腰时手臂贴着裙边横扫，朝前一甩。',
+  stops:[['收臂',140],['扭腰',315],['横扫',490],['离手',release],['展臂',645]],
+  frames:[
+   [0,0,1,1, 124,93,196,119,138],
+   [140,-3,.95,.54, 79,144,-28,160,95],
+   [270,-9,.77,-.84, -121,81,-242,12,18],
+   [345,-9,.77,-.84, -121,81,-242,12,18],
+   [418,-6,.82,-.5, -67,126,-171,106,34],
+   [464,-2,.91,.08, 52,129,-49,171,69],
+   [505,4,.98,.61, 122,86,124,167,128],
+   [555,9,.90,1, 158,49,265,39,165],
+   [637,11,.82,1, 164,1,279,-36,184],
+   [706,8,.89,1, 156,32,267,-12,175],
+   [840,3,.96,1, 134,68,228,91,151],
+   [1000,0,1,1, 124,93,196,119,138]
+  ]}
+]
+const groupStops=[['起手',0],['蓄力',315],['发力',490],['离手',release],['收势',695]]
+let isClose=true,isGroup=false,stage,groupStages=[]
+
+const rad=a=>a*Math.PI/180
+function poseAt(t,index=chosen){
+ const poses=moves[index].frames
+ const i=poses.findIndex(f=>f[0]>=t)
+ if(i<=0)return poses[i===0?0:poses.length-1]
+ const a=poses[i-1],b=poses[i],u=(t-a[0])/(b[0]-a[0])
+ // 按相邻帧的速度平滑插值，蓄力时短暂停住。
+ return b.map((v,j)=>{
+  const before=poses[Math.max(0,i-2)],after=poses[Math.min(poses.length-1,i+1)]
+  const slope=(l,m,r)=>(m[j]-l[j])*(r[j]-m[j])>0?(r[j]-l[j])/(r[0]-l[0]):0
+  const d=b[0]-a[0]
+  return a[j]+(v-a[j])*u*u*(3-2*u)+d*u*(1-u)*((1-u)*slope(before,a,b)-u*slope(a,b,after))
+ })
+}
+function layout(view,index){
+ const {w,h,group}=view
+ const height=Math.min(h*(group?.82:isClose?.76:.50),w*(group?.79:isClose?.65:.245))*[1,.98,.96,.96*littleScale][index]
+ const anchor=w*(group?.415:isClose?.30:.128)
+ return {size:height/620,x:index===1&&!group?Math.max(anchor,height*.66):anchor,y:h*(group?.88:isClose?.89:.824)}
+}
+function skeleton(t,index=chosen,view=stage){
+ const r=rigs[index],{size,x,y}=layout(view,index)
+ const [,lean,width,side,ex,ey,hx,hy,free,fingers=0,tilt=1]=poseAt(t,index)
+ const angle=rad(lean),sn=Math.sin(angle),cs=Math.cos(angle)
+ const [left,right,sy]=r.shoulder
+ const shoulderAt=f=>{
+  const dx=((left+right)/2+f*(right-left)/2-r.cx)*width,dy=sy-r.hip
+  return [r.cx+dx*cs-dy*sn,r.hip+7+dx*sn+dy*cs]
+ }
+ const shoulder=shoulderAt(side),other=shoulderAt(-side),[mx,my]=shoulderAt(0)
+ const point=(a,b)=>[mx+a*r.reach/300,my+b*r.reach/300*(b>0?[.9,.8,.83,.61][index]:1)]
+ // 姐姐的过肩动作保留原来的肘部轨迹，另外三人各自编排。
+ const offset=index===2?22*Math.max(0,Math.min(1,(ex-40)/130,(610-t)/55)):0
+ const elbow=point(ex+offset,ey),hand=point(hx+offset*.62,hy)
+ const wrist=hand.map((v,i)=>v+(elbow[i]-v)*.18)
+ const screen=([a,b])=>[x+(a-r.cx)*size,y+(b-r.feet)*size]
+ const turn=rad(fingers)
+ // 冰花侧倾时，沿手指方向缩短到中心的距离，保持指尖夹在外缘。
+ const edge=r.grip[0]-34*(1-tilt)*Math.sin(turn)**2
+ const grip=index===0?screen([hand[0]+edge*Math.cos(turn),hand[1]+edge*Math.sin(turn)]):
+  screen([hand[0]+r.grip[0]*side,hand[1]+r.grip[1]])
+ return {r,size,x,y,angle,width,shoulder,other,free,elbow,wrist,hand,grip,screen,turn,tilt}
+}
+// 手指先夹住冰花边缘，离手后再分开。近景把前面的手指画在冰花上方。
+function drawFingers(c,t,pose,front){
+ const gap=6+Math.min(1,Math.max(0,(t-release)/52))*7
+ c.save()
+ c.translate(...pose.hand);c.rotate(pose.turn)
+ c.lineCap='round';c.lineJoin='round'
+ c.strokeStyle='#242224'
+ if(!front){
+  c.lineWidth=18;c.beginPath();c.moveTo(-3,0);c.lineTo(10,0);c.stroke()
+  c.lineWidth=10;c.beginPath();c.moveTo(4,-3);c.quadraticCurveTo(19,-gap-5,39,-gap);c.stroke()
+ }
+ if(front){
+  c.lineWidth=10;c.beginPath();c.moveTo(4,3);c.quadraticCurveTo(21,gap+5,44,gap);c.stroke()
+ }
+ c.restore()
+}
+function iceAngle(turn,flight){
+ return (flight>0?rad(-8):turn)+rad(17+flight*(isClose?540:1080))
+}
+function iceTilt(tilt,flight){
+ return tilt+(1-tilt)*Math.min(1,flight*4)
+}
+function fingerView(t,pose,x,y,flight){
+ const c=$('detail').getContext('2d'),radius=160
+ const [hx,hy]=pose.screen(pose.hand)
+ const cx=hx+45*pose.size*Math.cos(pose.turn),cy=hy+45*pose.size*Math.sin(pose.turn)
+ const zoom=radius/(114*pose.size)
+ c.save();c.clearRect(0,0,320,320)
+ c.translate(radius,radius);c.scale(zoom,zoom);c.translate(-cx,-cy)
+ c.drawImage($('thrower'),0,0,stage.w,stage.h)
+ const icon=$('projectile'),span=pose.size*propWidths[0]*(.7+.3*Math.min(1,flight*12))
+ if(icon.naturalWidth){
+  c.save();c.translate(x,y);c.scale(1,iceTilt(pose.tilt,flight));c.rotate(iceAngle(pose.turn,flight))
+  c.drawImage(icon,-span/2,-span/2,span,span);c.restore()
+ }
+ for(const layer of [c,stage.overlay]){
+  layer.save();layer.translate(pose.x,pose.y);layer.scale(pose.size,pose.size)
+  layer.translate(-pose.r.cx,-pose.r.feet)
+  drawFingers(layer,t,pose,true);layer.restore()
+ }
+ c.restore()
+}
+function drawActor(t,chosen,stage){
+ const {ctx,w,h,body}=stage
+ const pose=skeleton(t,chosen,stage)
+ const {r,size,x,y,angle,width,shoulder,other,free,elbow,wrist,hand,screen}=pose
+ if(isClose&&!stage.group)stage.overlay.clearRect(0,0,w,h)
+ const portrait=portraits[people[chosen].id]
+ const art=portrait?.art||document.querySelectorAll('.actor')[chosen]
+ if(!art.naturalWidth)return
+ for(const c of [body,ctx]){
+  c.clearRect(0,0,w,h)
+  c.save();c.translate(x,y);c.scale(size,size);c.translate(-r.cx,-r.feet)
+ }
+ function piece(points,isTorso=false){
+  body.save();body.beginPath()
+  for(const [a,b] of points)body.lineTo(a,b)
+  body.closePath();body.clip()
+  if(portrait&&isTorso){
+   const lag=poseAt(Math.max(0,t-95),chosen)[1]-poseAt(t,chosen)[1]
+   portrait.paint(body,rad(lag*.9))
+  }else body.drawImage(art,0,0,627,627)
+  body.restore()
+ }
+ for(const [i,leg] of r.leg.entries()){
+  const start=i?r.cx:r.cx-120
+  piece([[leg-8,r.hip],[leg+8,r.hip],[leg+12,r.hip+19],[start+120,r.feet-34],
+         [start+120,627],[start,627],[start,r.feet-34],[leg-12,r.hip+19]])
+ }
+ const reach=r.reach*.62
+ body.save();body.translate(...other);body.rotate(rad(free))
+ body.lineWidth=r.width*.8;body.strokeStyle='#242224'
+ body.beginPath();body.moveTo(0,0);body.quadraticCurveTo(reach*.52,11,reach,0);body.stroke()
+ body.restore()
+ body.translate(r.cx,r.hip+7);body.rotate(angle);body.scale(width,1);body.translate(-r.cx,-r.hip)
+ piece([[0,0],[627,0],...r.edge,[627,r.hem],[0,r.hem],...r.left],true)
+ body.restore()
+ const [ax,ay,bx,by,cx,cy]=r.arm
+ function bone(sx,sy,tx,ty,from,to,isLast=false){
+  const len=Math.hypot(tx-sx,ty-sy)
+  const wide=isLast&&chosen>=2?27:r.width*.42
+  ctx.save();ctx.translate(...from);ctx.rotate(Math.atan2(to[1]-from[1],to[0]-from[0]))
+  ctx.scale(Math.hypot(to[1]-from[1],to[0]-from[0])/len,1)
+  ctx.beginPath();ctx.roundRect(-3,-wide,len+(isLast?24:6),2*wide,wide);ctx.clip()
+  ctx.rotate(-Math.atan2(ty-sy,tx-sx));ctx.translate(-sx,-sy)
+  ctx.drawImage(art,0,0,627,627);ctx.restore()
+ }
+ ctx.lineWidth=r.width*.73;ctx.lineJoin='round';ctx.strokeStyle='#242224'
+ ctx.beginPath();ctx.moveTo(...shoulder);ctx.lineTo(...elbow);ctx.lineTo(...hand);ctx.stroke()
+ const wx=bx+(cx-bx)*.71,wy=by+(cy-by)*.71
+ bone(ax,ay,bx,by,shoulder,elbow)
+ bone(bx,by,wx,wy,elbow,wrist)
+ if(chosen===0){
+  drawFingers(ctx,t,pose,false)
+  if(!isClose||stage.group)drawFingers(ctx,t,pose,true)
+ }else bone(wx,wy,cx,cy,wrist,hand,true)
+ if(chosen===1){
+  ctx.beginPath();ctx.moveTo(...hand)
+  ctx.quadraticCurveTo(hand[0]+15,hand[1]+3,hand[0]+34,hand[1]-7);ctx.stroke()
+ }
+ // 手臂从头侧绕过时，让脸处在前景，保留刘海和双马尾的原画轮廓。
+ const [fx,fy,rx,ry]=[[304,133,77,78],[305,176,109,102],[318,135,115,110],[318,135,115,110]][chosen]
+ ctx.translate(r.cx,r.hip+7);ctx.rotate(angle);ctx.scale(width,1);ctx.translate(-r.cx,-r.hip)
+ ctx.globalCompositeOperation='destination-out'
+ ctx.beginPath();ctx.ellipse(fx,fy,rx,ry,0,0,Math.PI*2);ctx.fill()
+ ctx.restore()
+ if(isClose&&!stage.group&&$('guide').checked){
+  const [px,py]=screen(hand),ctx=stage.overlay
+  ctx.save();ctx.strokeStyle='#135987';ctx.lineWidth=1.8
+  ctx.beginPath();ctx.setLineDash([3,5])
+  ctx.stroke(stage.arc);ctx.setLineDash([])
+  if(chosen!==0){ctx.beginPath();ctx.arc(px,py,6,0,2*Math.PI);ctx.stroke()}
+  ctx.restore()
+ }
+ return pose
+}
+// 小月亮保持原来的大小，只有妹妹本人等比缩小。
+const propWidths=[139,198,225,135/littleScale]
+function placeWeapon(icon,index,x,y,flight,pose){
+ const grow=Math.min(1,flight*12)
+ const scale=index===2?.84+.16*grow:.70+.30*grow
+ if(index===1){
+  const src=fireFrames[Math.floor(+scrub.value*64/1000)%fireFrames.length]
+  if(icon.getAttribute('src')!==src)icon.src=src
+ }
+ const angle=index===0?iceAngle(pose.turn,flight)*180/Math.PI:(isClose?[0,0,360,0]:[0,0,1080,0])[index]*flight
+ const pitch=index===0?iceTilt(pose.tilt,flight):1
+ icon.style.left=x+'px';icon.style.top=y+'px'
+ icon.style.transform='translate(-50%,-50%) scaleY('+pitch+') rotate('+angle+'deg) scale('+scale+')'
+}
+function makeGroup(){
+ groupStages=Array.from($('lineup').children,(button,i)=>{
+  const v=surface(button.querySelector('.arm'))
+  v.group=true
+  v.body=surface(button.querySelector('.body')).ctx
+  v.icon=button.querySelector('.prop')
+  v.origin=skeleton(release,i,v)
+  v.icon.style.width=v.origin.size*propWidths[i]+'px'
+  return v
+ })
+}
+function drawGroup(t){
+ const flight=Math.min(1,Math.max(0,(t-release)/216))
+ groupStages.forEach((v,i)=>{
+  const pose=drawActor(t,i,v)
+  if(!pose)return
+  const [x,y]=t<release?pose.grip:v.origin.grip
+  const rise=[-.055,-.32,.045,-.06][i]
+  placeWeapon(v.icon,i,x+flight*(v.w*1.35-x),y+v.h*flight*rise,flight,pose)
+ })
+}
+function markPose(t){
+ const stops=isGroup?groupStops:moves[chosen].stops
+ const active=t<240?0:t<432?1:t<release?2:t<610?3:t<860?4:-1
+ $('phase').textContent=active<0?'收手':stops[active][0]
+ for(const [i,b] of Array.from($('poses').children).entries())b.setAttribute('aria-pressed',i===active)
+}
+function position(){
+ const time=+scrub.value
+ if(isGroup){drawGroup(time);markPose(time);return}
+ if(!stage||!routePoints.length)return
+ const t=isClose?time:Math.min(1000,time*2.5)
+ const pct=Math.max(0,(t-release)/(1000-release))
+ const flight=isClose?Math.min(1,2.35*pct):Math.max(0,(time-release/2.5)/(1000-release/2.5))
+ const point=routePoints[Math.round(1000*flight)]
+ const pose=drawActor(t,chosen,stage)
+ if(!pose)return
+ const [x,y]=t<release?pose.grip:[point.x*stage.w/100,point.y*stage.h/100]
+ placeWeapon($('projectile'),chosen,x,y,flight,pose)
+ if(isClose&&chosen===0)fingerView(t,pose,x,y,flight)
+ if(isClose||t<900)markPose(t)
+ else $('phase').textContent=time===1000?(chosen===2?'接住了':'打中了'):point.back?'回手':'追踪中'
+}
+function drawRoute(){
+ stage=surface($('thrower'))
+ stage.body=surface($('standing')).ctx
+ const {ctx,w,h}=surface($('route')),p=people[chosen]
+ stage.overlay=ctx
+ if(isClose){
+  stage.arc=new Path2D()
+  const begin=chosen===2?335:275
+  for(let i=begin;i<=730;i+=5){
+   const pose=skeleton(i)
+   const point=pose.screen(pose.hand)
+   if(i===begin)stage.arc.moveTo(...point)
+   else stage.arc.lineTo(...point)
+  }
+ }
+ const {grip,size}=skeleton(release)
+ let x=100*grip[0]/w,y=100*grip[1]/h,points=[{x,y}],total=0
+ const path=isClose?[]:p.path.slice(1).map(a=>a.slice())
+ const icon=$('projectile')
+ icon.style.width=(size*propWidths[chosen])+'px'
+ if(isClose){
+  // 近景只演示离手后的第一段弧线，给文字留出空间。
+  path[0]=[
+   [x+12,y,88,y-7,115,y-10],
+   [x+9,y-14,88,13,115,18],
+   [x+13,y+1,88,y+4,115,y+10],
+   [x+14,y-4,90,y-13,115,y-5]
+  ][chosen]
+ }
+ if(!isClose){
+  path[0][0]=x+Math.max(3,(path[0][4]-x)*.25)
+  path[0][1]=y+[-2,-11,1,-2][chosen]
+  if(chosen===2){
+   const {grip:[ex,ey]}=skeleton(1000)
+   path.at(-1).splice(4,2,ex*100/w,ey*100/h)
+  }
+ }
+ for(const [i,[a,b,c,d,e,f]] of path.entries()){
+  const back=chosen===2&&i===4
+  if(!isClose){
+   ctx.strokeStyle=back?'#246c98':p.color;ctx.lineWidth=3;ctx.setLineDash(back?[3,6]:[8,7])
+   ctx.beginPath();ctx.moveTo(x*w/100,y*h/100)
+   ctx.bezierCurveTo(a*w/100,b*h/100,c*w/100,d*h/100,e*w/100,f*h/100);ctx.stroke()
+  }
+  for(let step=1;step<=140;step++){
+   const t=step/140,u=1-t
+   const px=u**3*x+3*u*u*t*a+3*u*t*t*c+t**3*e,py=u**3*y+3*u*u*t*b+3*u*t*t*d+t**3*f
+   const last=points.at(-1);total+=Math.hypot((px-last.x)*w,(py-last.y)*h)
+   points.push({x:px,y:py,back,distance:total})
+  }
+  x=e;y=f
+ }
+ let k=0
+ routePoints=Array.from({length:1001},(_,j)=>{
+  while(k<points.length-1&&points[k+1].distance<=total*j/1000)k++
+  return points[k]
+ })
+ position()
+}
+function viewText(){
+ $('seekTitle').textContent=isGroup?'四个人怎么出手？':isClose?moves[chosen].title:'出手以后，先追谁？'
+ $('seekHint').textContent=isGroup?'拖动进度条对照同一瞬间，点人物放大看。':!isClose?'看武器从手里飞出去，再拐弯追上目标。':
+  $('guide').checked?'虚线是手的移动路线。拖动进度条可以慢慢看。':'拖动进度条慢慢看，或点下方按钮停在某个动作。'
+ const stops=isGroup?groupStops:moves[chosen].stops
+ $('poses').innerHTML=stops.map(([name,time])=>'<button data-time="'+time+'">'+name+'</button>').join('')
+}
+function changeView(close,group=false){
+ pause()
+ isClose=close;isGroup=group
+ $('seek').classList.toggle('groupView',group)
+ $('lineup').hidden=!group
+ $('arena').hidden=$('picker').hidden=$('story').hidden=group
+ $('arena').classList.toggle('closeup',close)
+ $('together').setAttribute('aria-pressed',group)
+ $('zoom').setAttribute('aria-pressed',close&&!group)
+ $('full').setAttribute('aria-pressed',!close)
+ $('poses').hidden=!close
+ $('guideLabel').hidden=$('instruction').hidden=!close||group
+ if(group){
+  viewText();makeGroup();scrub.value=groupStops[0][1];play.textContent='一起看';position()
+ }else choose(chosen)
+}
+$('guide').onchange=()=>{viewText();position()}
+$('together').onclick=()=>changeView(true,true)
+$('zoom').onclick=()=>changeView(true)
+$('full').onclick=()=>changeView(false)
+$('poses').onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ scrub.value=b.dataset.time;pause();position()
+}
+$('lineup').innerHTML=people.map((p,i)=>'<button class="showcase" style="--color:'+p.color+';--bank:'+i*100/3+'%" aria-label="放大看'+p.name+'的'+moves[i].name+'">'+
+ '<span class="study"><img class="ledge" src="'+asset('terrain-bank')+'" alt=""><canvas class="body"></canvas><canvas class="arm"></canvas>'+
+ '<img class="prop" src="'+asset(p.art)+'" alt=""></span><strong>'+p.name+'　'+p.weapon+'</strong><small>'+moves[i].name+'</small></button>').join('')
+Array.from($('lineup').children).forEach((button,i)=>button.onclick=()=>{
+ chosen=i;changeView(true)
+ if(!reduced.matches)start()
+})
+$('projectile').onload=()=>{if(!$('seek').hidden&&!isGroup&&isClose&&chosen===0)position()}
+sisterArt.addEventListener('load',preparePurpleDress)
+people.forEach((p,i)=>{
+ const portrait=portraits[p.id]
+ if(!portrait)return
+ portrait.art.addEventListener('load',()=>{
+  const c=document.querySelectorAll('.actor')[i].getContext('2d')
+  c.setTransform(2,0,0,2,0,0);portrait.paint(c)
+  if(!$('seek').hidden&&(isGroup||chosen===i))position()
+ })
+})
+momArt.src=asset('mom-player')
+sisterArt.src=asset('sister-player')
+for(const image of document.querySelectorAll('img.actor'))image.addEventListener('load',()=>{if(!$('seek').hidden)position()})
+function start(){
+ const isPreview=['看出手','一起看'].includes(play.textContent)
+ pause();if(isPreview||+scrub.value===1000)scrub.value=0
+ const duration=isGroup?2600:isClose?[2400,1850,2200,2000][chosen]:[3700,3200,6300,2600][chosen]
+ const begin=performance.now()-duration*scrub.value/1000
+ play.textContent='暂停'
+ function tick(now){
+  scrub.value=Math.min(1000,Math.max(0,Math.round((now-begin)/duration*1000)));position()
+  if(+scrub.value<1000)frame=requestAnimationFrame(tick)
+  else pause()
+ }
+ frame=requestAnimationFrame(tick)
+}
+play.onclick=()=>frame?pause():start()
+scrub.oninput=()=>{pause();position()}
+$('picker').innerHTML=people.map(p=>'<button class="switch">'+p.name+'</button>').join('')
+function choose(i){
+ chosen=i;const p=people[i]
+ viewText()
+ $('arena').classList.toggle('lowArc',i===0||i===3)
+ $('fingerZoom').hidden=!isClose||i!==0
+ $('instruction').querySelector('h2').textContent=moves[i].name
+ $('instruction').querySelector('p').textContent=moves[i].note
+ scrub.value=0;pause()
+ Array.from($('picker').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+ $('projectile').src=asset(p.art)
+ $('projectile').alt=p.name+'的'+p.weapon
+ document.querySelectorAll('.mob').forEach((m,j)=>m.classList.toggle('focus',j===p.target))
+ $('story').style.setProperty('--color',p.color)
+ $('story').innerHTML='<div class="controls"><img src="'+asset(p.art)+'" alt=""><div><h2>'+p.name+'的'+p.weapon+'</h2><span class="fine">'+p.change+'　每发 '+p.hit+' 点</span></div></div><div><h3>'+p.title+'</h3><p>'+p.text+'</p></div>'
+ drawRoute()
+ if(isClose){scrub.value=[110,release,335,315][i];pause();play.textContent='看出手';position()}
+ else if(!reduced.matches)start()
+}
+Array.from($('picker').children).forEach((b,i)=>b.onclick=()=>{choose(i);if(isClose&&!reduced.matches)start()})
+const targets=[
+ {name:'果冻怪',hp:16},{name:'雪球团',hp:20},{name:'铃铛哨兵',hp:56},{name:'枕头守卫',hp:64},
+ {name:'带盾发条玩具',hp:64,shell:true},{name:'大个子松果松鼠',hp:96},{name:'大个子枕头守卫',hp:144},
+ {name:'古树守卫',hp:336,boss:true},{name:'钟楼守卫',hp:456,boss:true}
+]
+$('enemy').innerHTML=targets.map((t,i)=>'<option value="'+i+'">'+t.name+'　'+t.hp+' 血</option>').join('')
+$('enemy').value=5
+function estimate(p,t,mode){
+ const goal=t.boss?Math.ceil(t.hp/4):t.hp
+ let hp=goal,shell=t.shell
+ const bonus=p.id==='sister'?{half:3,none:0,all:6}[mode]:0
+ const dps=(p.hit+bonus)*100/p.delay
+ for(let i=0;i<100;i++){
+  const again=p.id==='sister'&&(mode==='all'||mode==='half'&&i%2===1)
+  for(const offset of again?[0,40]:[0]){
+   if(shell){shell=false;continue}
+   hp-=(offset?6:p.hit)*(t.boss?2:1)
+   if(hp<=0)return {count:i+1,seconds:(p.delay*i+offset)/100,dps:+dps.toFixed(1)}
+  }
+ }
+}
+function updateTrial(){
+ const t=targets[+$('enemy').value],mode=$('back').value
+ const values=people.map(p=>estimate(p,t,mode)),max=Math.max(...values.map(r=>r.seconds))
+ const row=(arr,color,isTop=false)=>'<div role="row" class="trialrow" style="--color:'+color+'">'+arr.map(x=>'<div role="'+(isTop?'columnheader':'cell')+'">'+x+'</div>').join('')+'</div>'
+ $('result').innerHTML=row(['角色','每秒伤害','用时对比','发数','用时'],'',true)+values.map((v,i)=>{
+  const p=people[i]
+  return row(['<div class="controls"><img src="'+asset(p.art)+'" alt=""><strong>'+p.name+'</strong></div>',v.dps,
+   '<div class="meter"><i style="width:'+(max?v.seconds/max*100:0)+'%"></i></div>',v.count+' 发','<b>'+v.seconds.toFixed(2)+'</b> 秒'],p.color)
+ }).join('')
+ const goal=t.boss?'这一轮最多扣 '+Math.ceil(t.hp/4)+' 点血，打满就要等下一次破绽。':t.shell?'第一下只能破盾。':''
+ const min=Math.min(...values.map(v=>v.seconds))
+ const names=people.filter((p,i)=>values[i].seconds===min).map(p=>p.name).join('、')
+ $('finding').textContent=goal+(max===0?'四个人都能一发打掉这只怪。':min===0?names+'一发就够，其他人还要补一下。':min===max?'四人用时相同。':names+'最快，比最慢的少用 '+(max-min).toFixed(2)+' 秒。')
+ $('method').textContent=(t.boss?'只算首轮反击，弱点伤害翻倍，每秒伤害栏仍列基础值。':'')+'从第一发碰到目标开始计时，0 秒表示第一下就够。假设去程全中，回程晚 0.40 秒'+(mode==='half'?'，从第二投开始隔次命中':'')+'。不计算出手准备、去程飞行、敌弹对冲、彩虹和移动耗时。'
+}
+$('enemy').onchange=$('back').onchange=updateTrial
+function show(page){
+ pause();jumpAnimations.forEach(a=>{a.onfinish=null;a.cancel()});$('cast').classList.remove('leaping');$('jump').textContent='一起跳一跳'
+ for(const s of document.querySelectorAll('main section'))s.hidden=s.id!==page
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.page===page)
+ if(page==='seek')changeView(true,true)
+ if(page==='test')updateTrial()
+ if(page==='family')trails()
+ window.scrollTo(0,0)
+}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{
+ show(b.dataset.page)
+})
+function render(){show(['#test','#seek'].includes(location.hash)?location.hash.slice(1):'family')}
+window.addEventListener('hashchange',render)
+window.addEventListener('resize',()=>{
+ if(!$('family').hidden)trails()
+ if(!$('seek').hidden){if(isGroup){makeGroup();position()}else drawRoute()}
+})
+render()
+</script>
+</body>
+</html>
