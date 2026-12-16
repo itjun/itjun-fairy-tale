@@ -62,11 +62,11 @@ try {
       const selectable='button:not(:disabled),a[href],select:not(:disabled),input:not(:disabled):not([type=hidden]):not([type=file]),[data-gamepad-canvas]';
       // 根据布局找一条方向键路线，只发送真实手柄按键，不直接 focus/click。
       // 每步重算，因为滚动、选中样式和动态按钮会改变位置。
-      window.reach = async selector=>{
+      window.reach = async (selector, label)=>{
         for(let i=0;i<60;i++){
           const scope=[...document.querySelectorAll('[role=dialog],dialog[open]')].filter(isShown).at(-1)||[...document.querySelectorAll('.app-shell,.home-page,.home-menu,.mini-game,.score-screen')].filter(isShown).at(-1);
-          const items=[...scope.querySelectorAll(selectable)].filter(isShown),target=items.find(node=>node.matches(selector));
-          if(!target)throw Error('页面上没有可用的 '+selector);
+          const items=[...scope.querySelectorAll(selectable)].filter(isShown),target=items.find(node=>node.matches(selector) && (!label || node.textContent === label));
+          if(!target)throw Error('页面上没有可用的 '+(label || selector));
           const active=document.activeElement;
           if(active===target)return;
           if(active.hasAttribute('data-gamepad-canvas')){await tap(1);continue;}
@@ -96,6 +96,10 @@ try {
         await reach(selector);
         if(!document.activeElement.matches('input,select,[data-gamepad-canvas]'))await tap(0);
       };
+      window.chooseHome = async label=>{
+        await reach('.home-navigation button', label);
+        await tap(0);
+      };
       void 0;
     `);
     await evaluate('waitPadFrames()');
@@ -120,9 +124,18 @@ try {
   await until(() => evaluate('document.activeElement?.dataset.world === "snow"'), '从选角返回地图并保持雪山焦点');
   await evaluate('choose("[data-world=rainbow]")');
   await until(() => evaluate('!!document.querySelector(".family-grid")'), '选角');
-  for (const id of ['dad', 'mom', 'sister', 'little']) {
+  const weapons = { dad: '雪花', mom: '火球', sister: '飞来骨', little: '小月亮' };
+  await until(() => evaluate('Array.from(document.querySelectorAll(".portrait-weapon img")).filter(img => img.checkVisibility() && img.naturalWidth).length === 4'), '四把武器图标同时可见');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".portrait-weapon strong"), item => item.textContent)'), Object.values(weapons));
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".portrait-weapon small"), item => item.textContent)'), [27, 18, 30, 24].map(damage => `基础伤害 ${damage} 点`));
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".portrait-rate"), item => item.textContent)'), ['0.45','0.30','0.55','0.40'].map(seconds => `每 ${seconds} 秒一发`));
+  const positions = await evaluate('Array.from(document.querySelectorAll(".family-portrait"), item => [item.offsetLeft, item.offsetTop])');
+  assert.equal(new Set(positions.map(([x]) => x)).size, 2, '四人分成两列');
+  assert.equal(new Set(positions.map(([, y]) => y)).size, 2, '四人分成两行');
+  for (const [id, name] of Object.entries(weapons)) {
     await evaluate(`reach("[data-character=${id}]")`);
     assert.equal(await evaluate('document.querySelector(".family-grid [aria-pressed=true]").dataset.character'), id);
+    assert.equal(await evaluate('document.querySelector(".family-grid [aria-pressed=true] .portrait-weapon strong").textContent'), name);
   }
   await evaluate('tap(3)');
   assert.equal(await evaluate('!!document.querySelector(".starter-picker,.loadout-options")'), false);
@@ -188,7 +201,7 @@ try {
   assert.ok(await status('paused')(), '重新获得焦点后仍应等待手动继续');
   await evaluate('choose("[data-pause-action=garden]")');
   await until(() => evaluate('!!document.querySelector(".home-play")'), '回到主菜单');
-  await evaluate('choose(".home-navigation button:last-child")');
+  await evaluate('chooseHome("选项")');
   await until(() => evaluate('!!document.querySelector(".home-options")'), '选项页');
   await evaluate('tap(5)');
   await until(() => evaluate('!!document.querySelector(".gamepad-settings")'), 'RB 换到手柄设置');
@@ -200,7 +213,7 @@ try {
   await evaluate('tap(1)');
   await until(() => evaluate('!!document.querySelector(".home-play")'), '返回首页');
   // 存档分类：备份和恢复都在应用里点，不弹系统文件窗口。
-  await evaluate('choose(".home-navigation button:last-child")');
+  await evaluate('chooseHome("选项")');
   await until(() => evaluate('!!document.querySelector(".home-options")'), '再进选项页');
   // 选项页记着上次停在哪一类，所以一类一类翻到存档为止。
   for (let i = 0; i < 5 && !await evaluate('!!document.querySelector(".garden-backup")'); i++) await evaluate('tap(5)');
@@ -212,7 +225,7 @@ try {
   await focusWindow();
   await evaluate('tap(1)');
   await until(() => evaluate('!!document.querySelector(".home-play")'), '从存档返回首页');
-  await evaluate('choose(".home-navigation button:nth-last-child(2)")');
+  await evaluate('chooseHome("成绩本")');
   await until(() => evaluate('!!document.querySelector(".score-summary")'), '成绩本加载');
   await evaluate('choose(".score-presets button:last-child")');
   await until(() => evaluate('!!document.querySelector(".score-summary")'), '全部成绩');
@@ -226,7 +239,7 @@ try {
   assert.equal(await evaluate('document.querySelector("select[aria-label=曲线查看方式]").value'), 'daily', '手柄切换每日平均');
   await evaluate('tap(1)');
   await until(() => evaluate('!!document.querySelector(".home-play")'), '成绩本返回首页');
-  await evaluate('choose(".home-navigation button:nth-last-child(3)")');
+  await evaluate('chooseHome("画展")');
   await until(() => evaluate('!!document.querySelector(".home-gallery")'), '画展');
   const galleryPage = await evaluate('parseInt(document.querySelector(".gallery-controls span").textContent)');
   await evaluate('tap(5)');
@@ -234,7 +247,7 @@ try {
   await evaluate('tap(4)');
   assert.equal(await evaluate('parseInt(document.querySelector(".gallery-controls span").textContent)'), galleryPage, 'LB 回到上一幅');
   await evaluate('tap(1)');
-  await evaluate('choose(".home-navigation button:last-child")');
+  await evaluate('chooseHome("选项")');
   await evaluate('choose(".home-options-categories button:nth-child(3)")');
   for (const [mode, check] of [
     ['windowed', () => !win.isFullScreen() && !win.isMaximized()],
@@ -252,7 +265,7 @@ try {
   }
   await evaluate('tap(1)');
   await until(() => evaluate('!!document.querySelector(".home-play")'), '窗口设置返回首页');
-  await evaluate('choose(".home-navigation button:nth-last-child(4)")');
+  await evaluate('chooseHome("跳台画册")');
   await until(() => evaluate('!!document.querySelector(".home-album")'), '画册');
   const albumPage = 'document.querySelector(".album-pages [aria-pressed=true]").getAttribute("aria-label")';
   assert.equal(await evaluate(albumPage), '第 1 页 爱心花园');
@@ -265,7 +278,12 @@ try {
   assert.equal(await evaluate(albumPage), '第 1 页 爱心花园', 'LB 翻回来');
   await evaluate('tap(1)');
   await until(() => evaluate('!!document.querySelector(".home-play")'), '画册 B 返回');
-  console.log(JSON.stringify({ result: 'passed', actualPads, tests: ['六世界选图和四人选角', '单键攻击和跳跃', '旧快捷键不再打开菜单', '暂停和重连', '选项、备份、画册、画展和成绩'], before, after }));
+  await evaluate("window.addEventListener('garden:prepare-close', event => event.preventDefault(), { once: true })");
+  await evaluate('chooseHome("关闭当前进程")');
+  await until(() => evaluate('!!document.querySelector(".close-failed-page")'), '首页退出遇到保存失败时保留游戏');
+  await evaluate('tap(0)');
+  await until(() => evaluate('!document.querySelector(".close-failed-page")'), '留在游戏');
+  console.log(JSON.stringify({ result: 'passed', actualPads, tests: ['六世界选图和四人选角', '单键攻击和跳跃', '旧快捷键不再打开菜单', '暂停和重连', '选项、备份、画册、画展和成绩', '首页退出与保存失败保护'], before, after }));
   app.exit(0);
 } catch (error) {
   console.error(error);

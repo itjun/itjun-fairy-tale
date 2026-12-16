@@ -3,7 +3,6 @@ import { ArrowsOutCardinal } from '@phosphor-icons/react';
 import { PLAYABLE_WORLDS, findStage } from '../../shared/levels.js';
 import { findLandmark } from '../../shared/world-atlas.js';
 import { COURSE_WORLDS, courseForLandmark, saveMatchesLandmark } from '../../shared/courses/catalog.js';
-import { CHARACTERS } from './characters.js';
 import { readWorldAdventures } from './save.js';
 import { ConfirmAction, DeparturePage } from './DeparturePage.jsx';
 
@@ -17,56 +16,31 @@ function resumeLabel(saved) {
   return '接着玩';
 }
 
-export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, freshOnly, onChoose, onBack }) {
-  const [saves] = useState(() => freshOnly ? [] : readWorldAdventures());
+export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, onChoose, onBack }) {
+  const [saves] = useState(() => isSwitching ? readWorldAdventures() : []);
   const [marked, setMarked] = useState(() => {
     const candidate = initialLandmark || PLAYABLE_WORLDS[levelIndex]?.themeId;
     return courseForLandmark(candidate)?.landmark || markers[0].id;
   });
-  const [listing, setListing] = useState(false);
   const [error, setError] = useState('');
   const page = useRef(null);
   const landmark = findLandmark(marked);
   const course = courseForLandmark(landmark.id);
-  const entriesFor = theme => saves.filter(item => saveMatchesLandmark(findStage(item.run.levelId), theme));
-  const entries = entriesFor(landmark.id);
+  const saveFor = theme => saves.find(item => saveMatchesLandmark(findStage(item.run.levelId), theme));
+  const selectedSave = saveFor(landmark.id);
+  const confirmText = selectedSave ? resumeLabel(selectedSave) : isSwitching ? '进这张地图' : '选角色';
   function focusLandmark(id) { setMarked(id); }
 
   useEffect(() => {
-    const selector = listing ? '.world-saves button' : '.atlas-mark[aria-pressed=true]';
-    page.current?.querySelector(selector)?.focus({ preventScroll: true });
-  }, [listing]);
+    page.current?.querySelector('.atlas-mark[aria-pressed=true]')?.focus({ preventScroll: true });
+  }, []);
 
-  function enterPlatform(target, saved) {
-    const fresh = courseForLandmark(target.id)?.levels[0] || target.stage;
-    if (!onChoose({ level: saved ? findStage(saved.run.levelId) : fresh, saved })) {
-      setError('进度暂时存不下，请腾出空间后重试。');
-    }
-  }
   function choose(target) {
-    setError('');
     focusLandmark(target.id);
-    const matches = entriesFor(target.id);
-    if (matches.length > 1) setListing(true);
-    else enterPlatform(target, matches[0] || null);
+    const saved = saveFor(target.id);
+    const level = saved ? findStage(saved.run.levelId) : courseForLandmark(target.id).levels[0];
+    if (!onChoose({ level, saved })) setError('进度暂时存不下，请腾出空间后重试。');
   }
-
-  const selectedSave = entries.length === 1 ? entries[0] : null;
-  const confirmText = selectedSave ? resumeLabel(selectedSave) : entries.length > 1 ? '选进度' : '进这张地图';
-
-  if (listing) return <DeparturePage pageRef={page} className="saves-page" title={course.name}
-    backLabel="回地图" onBack={() => { setError(''); setListing(false); }}>
-    <div className="world-saves" aria-label="选择要继续的冒险">{entries.map(saved => {
-      const savedStage = findStage(saved.run.levelId);
-      return <button key={saved.run.id} data-run={saved.run.id} onClick={() => enterPlatform(landmark, saved)}>
-        <img src={`./assets/${CHARACTERS[saved.state.survival.character].image}.webp`} alt="" />
-        <span><strong>{CHARACTERS[saved.state.survival.character].name}</strong>
-          <small>{savedStage.name} · 还有 {saved.state.survival.lives} 条命</small>
-          <small>{new Date(saved.run.startedAt).toLocaleString('zh-CN')}</small></span>
-        <b>{resumeLabel(saved)}</b>
-      </button>;
-    })}</div>{error && <p role="alert">{error}</p>}
-  </DeparturePage>;
 
   return <DeparturePage pageRef={page} className="atlas-page" title="选地图" isPadKeyAlwaysVisible
     backLabel={isSwitching ? '回到暂停' : '返回'} onBack={onBack}>

@@ -95,6 +95,10 @@ body.is-desktop :is(.home-title,.garden-return,.home-page-header) { -webkit-app-
   .home-games .quest-icon { width:48px; height:48px; }
   .home-collection .achievement-list { grid-template-columns:1fr; }
 }
+@media(550px < height <= 760px) and (min-width:601px) {
+  body.is-desktop .home-navigation { bottom:5vh; gap:5px; }
+  body.is-desktop #root .home-menu-button { font-size:clamp(23px,3.8vh,28px); min-height:44px; padding-block:6px; }
+}
 @media(max-height:550px) and (min-width:601px) {
   .home-title { top:22px; }
   .home-title h1 { font-size:40px; }

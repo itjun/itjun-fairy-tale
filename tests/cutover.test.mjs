@@ -62,6 +62,42 @@ test('旧的单局存档可以换关，往返与同世界重来各自保留地�
   assert.deepEqual(readWorldAdventures(local).map(item => item.run.id), [first.run.id]);
 });
 
+test('六个世界只接着同一次冒险的角色，重新选同一个人也从头开始', () => {
+  const local = storage();
+  const forest = roomFixture('room', 'course-forest');
+  const cave = roomFixture('room', 'course-cave');
+  forest.state.adventureId = cave.state.adventureId = crypto.randomUUID();
+  const ids = () => readWorldAdventures(local).map(item => item.run.id);
+  writeAdventure(forest.run, forest.state, local);
+  parkActiveAdventure(undefined, local);
+  writeAdventure(cave.run, cave.state, local);
+  assert.deepEqual(ids(), [cave.run.id, forest.run.id]);
+  parkActiveAdventure(forest.run.id, local);
+  writeAdventure(forest.run, forest.state, local);
+  assert.deepEqual(ids(), [forest.run.id, cave.run.id]);
+
+  const fresh = roomFixture('room', 'course-forest');
+  fresh.state.adventureId = crypto.randomUUID();
+  const full = { ...local, setItem() { throw new Error('空间不足'); } };
+  assert.throws(() => writeAdventure(fresh.run, fresh.state, full), /空间不足/);
+  assert.deepEqual(ids(), [forest.run.id, cave.run.id]);
+  writeAdventure(fresh.run, fresh.state, local);
+  assert.deepEqual(ids(), [fresh.run.id]);
+});
+
+test('旧地图的其他角色不能混入当前冒险，同角色的进度可以继续', () => {
+  const local = storage();
+  const forest = roomFixture('room', 'course-forest');
+  const cave = roomFixture('room', 'course-cave');
+  const snow = roomFixture('room', 'course-snow');
+  cave.state.survival.character = 'mom';
+  for (const { run, state } of [forest, cave, snow]) {
+    parkActiveAdventure(run.id, local);
+    writeAdventure(run, state, local);
+  }
+  assert.deepEqual(readWorldAdventures(local).map(item => item.run.id), [snow.run.id, forest.run.id]);
+});
+
 test('换关写入失败时两局都可恢复', () => {
   const first = roomFixture('door');
   const second = roomFixture('fallen', 'family-world');

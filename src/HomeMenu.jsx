@@ -37,11 +37,12 @@ export function HomeMenu({ resume, isActive, onAdventure, onChooseWorld, onAlbum
     <header className="home-title"><h1>花园王国</h1><p>一个小画家的奇妙世界</p></header>
     <nav className="home-navigation" aria-label="游戏主菜单">
       {resume && <button className="home-menu-button home-play" data-resume={resume.game} onClick={onAdventure}>{resumeLabel(resume)}</button>}
-      {resume ? <button className="home-menu-button" onClick={onChooseWorld}>世界地图</button> : <button className="home-menu-button home-play" onClick={onChooseWorld}>开始冒险</button>}
+      {resume ? <button className="home-menu-button" onClick={onChooseWorld}>新的冒险</button> : <button className="home-menu-button home-play" onClick={onChooseWorld}>开始冒险</button>}
       <button className="home-menu-button" onClick={onAlbum}>跳台画册</button>
       <button className="home-menu-button" onClick={onGallery}>画展</button>
       <button className="home-menu-button" onClick={onScores}>成绩本</button>
       <button className="home-menu-button" onClick={onOptions}>选项</button>
+      {window.gardenDesktop && <button className="home-menu-button" onClick={() => window.gardenDesktop.quit()}>关闭当前进程</button>}
     </nav>
     <div className="home-slideshow" role="group" aria-label="原画轮播">
       <span className="home-art-caption">{artworkNames[index]}<small>{index + 1} / 11</small></span>

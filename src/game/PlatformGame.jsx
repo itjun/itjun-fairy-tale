@@ -46,16 +46,16 @@ export function PlatformGame({ onExit, onBackToWorlds, initialSound = true, entr
   const host = useRef(null), engine = useRef(null), menu = useRef(null), audio = useRef(null);
   const picked = typeof entry === 'object' && entry?.kind === 'pick' ? entry : null;
   const [initialSaved] = useState(readAdventure);
-  const saved = useRef(picked ? (picked.saved || null) : entry === 'continue' ? initialSaved : null);
+  const saved = useRef(entry === 'continue' ? initialSaved : null);
+  const adventureId = useRef(saved.current?.state.adventureId);
   const carriedAdventure = useRef(null), carriedSurvival = useRef(null);
   const [character, setCharacter] = useState(() => saved.current?.state.survival?.character || 'sister');
-  const pickerOrigin = useRef(null);
   const pauseFocus = useRef(null);
   const [pauseSaveError, setPauseSaveError] = useState('');
   const [optionsCategory, setOptionsCategory] = useState('game');
   const [albumNotice, setAlbumNotice] = useState(null);
-  const isAutoStart = useRef(!!picked?.saved), isResumeSaved = useRef(true);
-  const sound = useRef(initialSound), run = useRef(null), statusRef = useRef('loading'), isMounted = useRef(true), enterCamp = useRef(!!picked && !picked.saved);
+  const isAutoStart = useRef(false), isResumeSaved = useRef(true);
+  const sound = useRef(initialSound), run = useRef(null), statusRef = useRef('loading'), isMounted = useRef(true), enterCamp = useRef(!!picked);
   const [isSound, setIsSound] = useState(initialSound);
   const [map, setMap] = useState(() => ({
     seed: saved.current?.run.seed ?? makeSeed(),
@@ -75,7 +75,15 @@ export function PlatformGame({ onExit, onBackToWorlds, initialSound = true, entr
     if (run.current.status === 'completed') state = 'completed';
     if (engine.current.survival.phase === 'over') state = 'ended';
     run.current = { ...run.current, flowers: snapshot.flowers, collectedIds: snapshot.collectedIds || [], defeatedIds: snapshot.defeatedIds || [], platform: snapshot.platform, seconds: snapshot.seconds, status: state, revision: run.current.revision + 1 };
-    { try { writeAdventure(run.current,engine.current.exportState()); isResumeSaved.current=true; } catch { isResumeSaved.current=false; setSync({isSaved:false,message:'本机空间不足，暂时不能保存续关'}); } }
+    try {
+      const progress = engine.current.exportState();
+      progress.adventureId = adventureId.current;
+      writeAdventure(run.current, progress);
+      isResumeSaved.current = true;
+    } catch {
+      isResumeSaved.current = false;
+      setSync({ isSaved: false, message: '本机空间不足，暂时不能保存续关' });
+    }
     return run.current;
   }
   async function persist(snapshot, state) {
@@ -189,7 +197,6 @@ export function PlatformGame({ onExit, onBackToWorlds, initialSound = true, entr
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   }
   function start() {
-    pickerOrigin.current = null;
     pauseFocus.current = null;
     setPauseSaveError('');
     enterCamp.current = false;
@@ -215,9 +222,7 @@ export function PlatformGame({ onExit, onBackToWorlds, initialSound = true, entr
     return current;
   }
   function openWorldPicker() {
-    const current = savePausedAdventure();
-    if (!current) return;
-    pickerOrigin.current = current;
+    if (!savePausedAdventure()) return;
     changeStatus('worlds');
   }
   function returnToPause(focus) {
@@ -239,28 +244,27 @@ export function PlatformGame({ onExit, onBackToWorlds, initialSound = true, entr
     restart(level.structure === 'course' ? firstCourseStage() : ADVENTURE_WORLDS[0]);
     return true;
   }
-  function chooseWorld({ level: target, saved: next }, resume = true) {
-    if (!['worlds', 'ready'].includes(statusRef.current)) return true;
-    if (next && run.current?.id === next.run.id) { start(); return true; }
-    try { parkActiveAdventure(next?.run.id); } catch { return false; }
+  function chooseWorld({ level: target, saved: next }) {
+    const isSwitching = statusRef.current === 'worlds';
+    if (!isSwitching && statusRef.current !== 'ready') return true;
+    if (isSwitching) {
+      if (levelId === target.id) { start(); return true; }
+      try { parkActiveAdventure(next?.run.id); } catch { return false; }
+    }
     run.current = null;
     carriedAdventure.current = null;
     carriedSurvival.current = null;
     saved.current = next || null;
-    isAutoStart.current = !!next && resume;
-    enterCamp.current = !next;
-    if (!next && target.id === levelId && statusRef.current === 'ready') changeStatus('camp');
-    else {
-      changeStatus('loading');
-      setMap({ levelId: target.id, seed: next?.run.seed ?? makeSeed(seed) });
-    }
+    isAutoStart.current = isSwitching;
+    enterCamp.current = !isSwitching;
+    changeStatus('loading');
+    setMap({ levelId: target.id, seed: next?.run.seed ?? makeSeed(seed) });
     return true;
   }
-  function backFromWorldPicker() {
-    const origin = pickerOrigin.current;
-    if (!origin) { exit(); return; }
-    if (run.current?.id === origin.run.id) returnToPause('worlds');
-    else chooseWorld({ level: findStage(origin.run.levelId), saved: origin }, false);
+  function depart() {
+    if (statusRef.current !== 'camp' || !engine.current.selectCharacter(character)) return;
+    adventureId.current = crypto.randomUUID();
+    start();
   }
   function retryLoad() {
     if (statusRef.current !== 'error') return;
@@ -273,6 +277,7 @@ export function PlatformGame({ onExit, onBackToWorlds, initialSound = true, entr
     if (statusRef.current === 'loading') return;
     const nextLevel = typeof target === 'number' ? WORLD_ACTS[target] : target;
     const isContinuing = statusRef.current === 'completed' && !isLastCourseStage(level);
+    if (!isContinuing) adventureId.current = crypto.randomUUID();
     const ending = isLastAdventureWorld(level);
     carriedAdventure.current = isContinuing
       ? level.structure === 'course' ? engine.current.exportAdventure() : carryToNextWorld(engine.current.exportAdventure(), ending ? ADVENTURE_WORLDS.length - 1 : 0, ADVENTURE_WORLDS.length)
@@ -315,8 +320,10 @@ export function PlatformGame({ onExit, onBackToWorlds, initialSound = true, entr
     <div className="damage-popups" aria-hidden="true">{stats.damageNumbers?.map(hit=><span key={hit.id} className={hit.isPlayer?'damage-number player-damage':'damage-number'} style={{left:`${Math.max(3,Math.min(95,hit.x))}%`,top:`max(var(--damage-min-top,22%),${Math.min(85,hit.y)}%)`}}>{hit.damage?`−${hit.damage}`:'格挡'}{hit.count>1&&<small>×{hit.count}</small>}{hit.damage>0&&hit.blocked>0&&<small>减伤 {hit.blocked}</small>}</span>)}</div>
     {status === 'playing' && stats.guide && <div className="treasure-guide"><img src="./assets/collectible-star.webp" alt=""/>{stats.guide.direction}</div>}
     {!isPauseBook && !stats.rooms && stats.message && !stats.boss?.warning && !stats.boss?.casting && <div className="adventure-message" role="status">{stats.message}</div>}
-    {isPickingWorld && <WorldPicker levelIndex={levelIndex} initialLandmark={level.structure === 'course' ? level.landmark : level.themeId} isSwitching={status === 'worlds'} freshOnly={entry === 'new' && status === 'ready'} onChoose={chooseWorld} onBack={backFromWorldPicker} />}
-    {status === 'camp' && <CharacterCamp character={character} onSelect={setCharacter} onBack={() => { enterCamp.current = false; if (!pickerOrigin.current && picked && onBackToWorlds) onBackToWorlds(level.landmark || level.themeId); else changeStatus(pickerOrigin.current ? 'worlds' : 'ready'); }} onStart={() => { engine.current.selectCharacter(character); start(); }}/>}
+    {isPickingWorld && <WorldPicker levelIndex={levelIndex} initialLandmark={level.structure === 'course' ? level.landmark : level.themeId}
+      isSwitching={status === 'worlds'} onChoose={chooseWorld} onBack={status === 'worlds' ? () => returnToPause('worlds') : exit} />}
+    {status === 'camp' && <CharacterCamp character={character} isReplacing={!!initialSaved} onSelect={setCharacter}
+      onBack={() => picked && onBackToWorlds ? onBackToWorlds(level.landmark || level.themeId) : changeStatus('ready')} onStart={depart} />}
     {['fallen','ended'].includes(status) && stats.survival && <DeathPanel survival={stats.survival} atFlag={level.structure === 'course'} heldKeys={engine.current?.heldKeys || []} onContinue={()=>{if(!engine.current.revive())return false;start();return true;}} onRestart={restartAdventure}/>}
     {isPauseBook && <PauseBook game={engine.current} stats={stats} focusOnOpen={pauseFocus}
       hasAdventure={!!stats.adventure} error={pauseSaveError} onResume={start} onWorlds={openWorldPicker}

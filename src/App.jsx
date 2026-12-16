@@ -5,7 +5,7 @@ import { DesktopRestState } from './DesktopActions.jsx';
 import { OptionsPage } from './OptionsPage.jsx';
 import { AlbumPage } from './album/AlbumPage.jsx';
 import { readMiniGames, STAMP_TYPES } from './garden-backup.js';
-import { readAdventure, parkActiveAdventure } from './game/save.js';
+import { readAdventure } from './game/save.js';
 import { WorldPicker } from './game/WorldPicker.jsx';
 import { findStage } from '../shared/levels.js';
 import { rememberResume, readHomeResume } from './home-resume.js';
@@ -39,7 +39,7 @@ export function App() {
   const [mode, setMode] = useState(null);
   const [optionsCategory, setOptionsCategory] = useState('game');
   const [adventureEntry, setAdventureEntry] = useState(null);
-  const [worldPicker, setWorldPicker] = useState({ landmark: 'forest', freshOnly: false });
+  const [landmark, setLandmark] = useState('forest');
   const [isScores, setIsScores] = useState(false);
   useEffect(() => { flushScores(); }, []);
   const [isSound, setIsSound] = useState(true);
@@ -50,38 +50,36 @@ export function App() {
     localStorage.setItem(storageKey, JSON.stringify(merged));
     setProgress(merged);
   }
-  function openWorlds(options = {}) {
+  function openWorlds() {
     window.speechSynthesis?.cancel();
     const active = readAdventure();
     const defaultLandmark = active ? findStage(active.run.levelId)?.landmark : 'forest';
-    setWorldPicker({ landmark: options.landmark || defaultLandmark || 'forest', freshOnly: !!options.freshOnly });
+    setLandmark(defaultLandmark || 'forest');
     setMode('worlds');
   }
-  function choosePlatformFromWorlds({ level, saved }) {
-    try { parkActiveAdventure(saved?.run.id); } catch { return false; }
+  function choosePlatformFromWorlds({ level }) {
     rememberResume('platform');
-    setWorldPicker(prev => ({ ...prev, landmark: level.landmark }));
     setMode(null);
-    setAdventureEntry({ kind: 'pick', level, saved, freshOnly: worldPicker.freshOnly });
+    setAdventureEntry({ kind: 'pick', level });
     return true;
   }
   if (isScores) return <Suspense fallback={<div className="loading-adventure">正在翻开成绩本…</div>}><ScoreHistory onClose={() => setIsScores(false)} /></Suspense>;
   if (mode === 'worlds') return <div className="atlas-standalone">
     <DesktopRestState />
-    <WorldPicker initialLandmark={worldPicker.landmark} freshOnly={worldPicker.freshOnly}
+    <WorldPicker initialLandmark={landmark}
       onChoose={choosePlatformFromWorlds}
       onBack={() => { setMode(null); }} />
   </div>;
   if (adventureEntry) return <Suspense fallback={<div className="loading-adventure">正在打开彩笔世界…</div>}><PlatformGame entry={adventureEntry} initialSound={isSound}
     onExit={() => { setAdventureEntry(null); }}
-    onBackToWorlds={landmark => { setAdventureEntry(null); setWorldPicker(prev => ({ ...prev, landmark })); setMode('worlds'); }}
+    onBackToWorlds={landmark => { setAdventureEntry(null); setLandmark(landmark); setMode('worlds'); }}
     /></Suspense>;
   return <div className="app-shell home-shell">
     <DesktopRestState />
     <div hidden={!!mode}>
       <HomeMenu resume={readHomeResume()} isActive={!mode}
         onAdventure={() => setAdventureEntry('continue')}
-        onChooseWorld={() => openWorlds()}
+        onChooseWorld={openWorlds}
         onAlbum={() => setMode('album')}
         onGallery={() => setMode('gallery')}
         onScores={() => setIsScores(true)}

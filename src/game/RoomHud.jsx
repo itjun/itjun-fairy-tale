@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, ArrowDown, ArrowUp, Pause } from '@phosphor-icons/react';
 import { PadKey } from '../input/PadKey.jsx';
-import { COURSE_ATTACKS } from './characters.js';
+import { COURSE_ATTACKS, COURSE_MAX_HP } from './characters.js';
 import { formatPlaytime } from '../playtime.js';
 import './rooms.css';
 import './painting.css';
@@ -37,8 +37,8 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
       </span> : <img src={`./assets/${person.image}.webp`} alt={person.name} />}
       <div>
         {!course && <span className="room-hud-lives" aria-label={`还有 ${survival.lives} 条命`}>{Array.from({ length: Math.min(survival.lives, 6) }, (_, index) => <img key={index} src="./assets/life-potion.webp" alt="" />)}{survival.lives > 6 && <b>×{survival.lives}</b>}</span>}
-        <progress aria-label="玩家血量" value={survival.hp} max={survival.maxHp} />
-        <small>{!course && '血量 '}{survival.hp} / {survival.maxHp}</small>
+        <progress style={course ? {width: `${100 * survival.maxHp / COURSE_MAX_HP}%`} : undefined} aria-label="玩家血量" value={survival.hp} max={survival.maxHp} />
+        <small style={course ? {width: `${100 * survival.maxHp / COURSE_MAX_HP}%`} : undefined}>{!course && '血量 '}{survival.hp} / {survival.maxHp}</small>
         {stats.rainbowSeconds > 0 && <span className="balloon-timer" role="timer"><img src="./assets/collectible-rainbow.webp" alt="" />彩虹 <b>{stats.rainbowSeconds} 秒</b></span>}
       </div>
     </aside>
@@ -62,7 +62,7 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
     <aside className="room-hud-keys" aria-label="按键">
       <span>{isGamepad ? <PadKey name="stick" /> : <kbd>WASD</kbd>}移动</span>
       {flightSeconds ? <span>{isGamepad ? <PadKey name="stick" /> : <kbd>WASD</kbd>}飞行</span> : <span>{isGamepad ? <PadKey name="A" /> : <kbd>空格</kbd>}跳</span>}
-      <span>{isGamepad ? <PadKey name="X" /> : <kbd>J</kbd>}攻击 · {attack.name}</span>
+      <span>{isGamepad ? <PadKey name="X" /> : <kbd>J</kbd>}攻击　{attack.name}</span>
     </aside>
     {isPlaying && <div className="touch-controls room-touch" aria-label="触屏操作">
       <div><button aria-label={flightSeconds ? '向左飞' : '向左走'} {...touchProps('left')}><ArrowLeft size={30} /></button><button aria-label={flightSeconds ? '向右飞' : '向右走'} {...touchProps('right')}><ArrowRight size={30} /></button>{(flightSeconds > 0 || rooms.isClimbing || rooms.isDroppingFromGrip) && <button aria-label={flightSeconds ? '向上飞' : rooms.isClimbing ? '往上爬' : '抓住岩壁'} {...touchProps('up')}><ArrowUp size={27} /></button>}<button aria-label={flightSeconds ? '向下飞' : rooms.isOnLightBridge ? '沿光桥下滑' : rooms.isClimbing || rooms.canDescend ? '往下爬' : '向下跳台'} {...touchProps('drop')}><ArrowDown size={27} /></button></div>

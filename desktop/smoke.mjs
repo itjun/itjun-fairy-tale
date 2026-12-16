@@ -37,6 +37,18 @@ export async function runSmoke({ win, requestClose }) {
     throw new Error(`Not ready: ${code}; window=${JSON.stringify({focused:win.isFocused(),visible:win.isVisible(),minimized:win.isMinimized()})}; UI=${await evaluate('JSON.stringify({status:document.querySelector(".platform-game")?.dataset.gameStatus,text:document.body.innerText.slice(-1200)})')}`);
   }
 
+  async function checkKeyHints() {
+    const bounds = await evaluate(`(() => {
+      const keys = document.querySelector('.room-hud-keys');
+      if (!keys.getClientRects().length) return null;
+      const [, jump, attack] = Array.from(keys.children, k => k.getBoundingClientRect());
+      return { left: jump.right, right: innerWidth - attack.left, height: innerHeight - keys.getBoundingClientRect().top };
+    })()`);
+    if (!bounds) return;
+    assert.ok(bounds.height <= 54 && bounds.left <= 330 && bounds.right <= 240,
+      '按键提示需要避开中间的落脚点 ' + JSON.stringify(bounds));
+  }
+
   const isReopen = process.env.GARDEN_DESKTOP_PHASE === 'reopen';
   await until('!!document.querySelector(".home-play")');
   await until('document.fonts.check("18px GardenHand")');
@@ -73,8 +85,67 @@ export async function runSmoke({ win, requestClose }) {
     await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
     const fresh = await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1"))');
     // 重来时回到森林。
-    assert.equal(fresh.state.levelId,COURSE_LEVELS[0].id);assert.equal(fresh.state.version,ADVENTURE_GENERATION_VERSION);assert.equal(fresh.state.rooms.roomId,0);assert.equal(fresh.state.survival.lives,5);assert.equal(fresh.state.survival.hp,100);assert.equal(fresh.state.survival.character,'mom');
+    assert.equal(fresh.state.levelId,COURSE_LEVELS[0].id);assert.equal(fresh.state.version,ADVENTURE_GENERATION_VERSION);assert.equal(fresh.state.rooms.roomId,0);assert.equal(fresh.state.survival.lives,5);assert.equal(fresh.state.survival.hp,110);assert.equal(fresh.state.survival.character,'mom');
     await writeFile(join(profile,'zero-life-reopen.png'),(await capture()).toPNG());
+    const activeSave = () => evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1"))');
+    async function pauseAndChoose(action) {
+      await evaluate('document.querySelector("[aria-label=暂停探险]")?.click()');
+      await until('!!document.querySelector(".pause-book")');
+      await evaluate(`document.querySelector("[data-pause-action=${action}]").click()`);
+    }
+    async function switchTo(landmark) {
+      await pauseAndChoose('worlds');
+      await until('!!document.querySelector(".atlas-page")');
+      await evaluate(`document.querySelector("[data-world=${landmark}]").click()`);
+      await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
+      return activeSave();
+    }
+    const cave = await switchTo('desert');
+    assert.equal(cave.run.levelId, 'course-cave');
+    assert.equal(cave.state.survival.character, 'mom');
+    assert.equal((await switchTo('forest')).run.id, fresh.run.id, '返回森林接着原进度');
+    await pauseAndChoose('garden');
+    await until('!!document.querySelector("[data-resume]")');
+    const before = await activeSave();
+    async function pickNewCharacter(id = 'little') {
+      await evaluate('Array.from(document.querySelectorAll(".home-navigation button")).find(b => b.textContent === "新的冒险").click()');
+      await until('!!document.querySelector("[data-world=forest]")');
+      await evaluate('document.querySelector("[data-world=forest]").click()');
+      await until('!!document.querySelector(".family-grid")');
+      await evaluate(`document.querySelector("[data-character=${id}]").focus()`);
+      await until(`document.querySelector("[data-character=${id}]").getAttribute("aria-pressed") === "true"`);
+    }
+    await pickNewCharacter();
+    await evaluate('document.querySelector(".family-page .departure-back").click()');
+    await until('!!document.querySelector(".atlas-page")');
+    await evaluate('document.querySelector(".atlas-page .departure-back").click()');
+    await until('!!document.querySelector("[data-resume]")');
+    assert.deepEqual(await activeSave(), before, '选角后返回不改存档');
+    await pickNewCharacter();
+    await evaluate('document.querySelector(".character-depart-action").click()');
+    await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
+    assert.notEqual((await activeSave()).run.id, fresh.run.id);
+    const newCave = await switchTo('desert');
+    assert.notEqual(newCave.run.id, cave.run.id);
+    assert.equal(newCave.state.survival.character, 'little', '新冒险换世界不能恢复旧角色');
+    // 选角前已预加载场景。每次出发都应使用刚选的角色、血量和武器。
+    for (const [id, hp, weapon] of [['dad',120,'雪花'], ['sister',100,'飞来骨'], ['mom',110,'火球'], ['little',90,'小月亮']]) {
+      await pauseAndChoose('garden');
+      await until('!!document.querySelector("[data-resume]")');
+      await pickNewCharacter(id);
+      await evaluate('document.querySelector(".character-depart-action").click()');
+      await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
+      const live = (await activeSave()).state.survival;
+      assert.deepEqual([live.character,live.hp,live.maxHp], [id,hp,hp]);
+      assert.equal(await evaluate('document.querySelector(".room-hud-life progress").max'), hp);
+      assert.ok((await evaluate('document.querySelector(".room-hud-keys").textContent')).includes(weapon));
+      await checkKeyHints();
+      wc.sendInputEvent({type:'keyDown',keyCode:'J'});
+      try {
+        await wait(215);
+        await writeFile(join(profile, 'throw-'+id+'.png'), (await capture()).toPNG());
+      } finally { wc.sendInputEvent({type:'keyUp',keyCode:'J'}); }
+    }
     requestClose(); return;
   }
   await evaluate('localStorage.setItem("desktop-test-marker","retained")');
@@ -94,19 +165,30 @@ export async function runSmoke({ win, requestClose }) {
   await evaluate('document.querySelector("[data-character=mom]").focus()');
   await until('document.querySelector("[data-character=mom]").getAttribute("aria-pressed") === "true"');
   assert.equal(await evaluate('document.querySelector(".family-portrait[aria-pressed=true]").dataset.character'), 'mom');
-  assert.match(await evaluate('document.querySelector(".departure-preview").textContent'), /泡泡/);
+  assert.match(await evaluate('document.querySelector(".departure-preview").textContent'), /火球.*高处/);
   assert.equal(await evaluate('document.querySelector(".family-page [data-gamepad-settings]")'), null);
   await writeFile(join(profile,'characters.png'),(await capture()).toPNG());
   await evaluate('document.querySelector(".character-depart-action").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
   assert.equal(await evaluate('document.querySelectorAll(".reward-panel").length'),0);
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.lives'),5);
-  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.hp'),100);
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.hp'),110);
   // 顶部只留一条提醒，不再铺一排房间节点。
   await until('!!document.querySelector(".room-hud-path p")');
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.rooms.roomId'),0);
   await wait(600);
+  await checkKeyHints();
   await writeFile(join(profile, 'room.png'), (await capture()).toPNG());
+  const portrait = { width: 390, height: 740 };
+  wc.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: portrait, viewSize: portrait, scale: 1 });
+  try {
+    await until('document.querySelector(".room-touch .touch-jump")?.offsetHeight === 48');
+    await writeFile(join(profile, 'room-portrait.png'), (await capture()).toPNG());
+    const buttons = await evaluate('Array.from(document.querySelectorAll(".room-touch button"), b => b.getBoundingClientRect().toJSON())');
+    assert.ok(buttons.length >= 5 && buttons.every(b => b.width > 0 && b.left >= 0 && b.right <= portrait.width && b.top >= portrait.height - 57), '窄屏按键应在落脚点下方 ' + JSON.stringify(buttons));
+  } finally {
+    wc.disableDeviceEmulation();
+  }
   if (!await evaluate('!!document.querySelector(".pause-book")')) await evaluate('document.querySelector("[aria-label=暂停探险]").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"');
   assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".pause-actions button"), button => button.textContent.trim())'), ['换世界', '重新开始', '回首页', '选项']);
@@ -136,16 +218,28 @@ export async function runSmoke({ win, requestClose }) {
     wc.sendInputEvent({ type:'keyUp', keyCode });
   }
   assert.equal(await evaluate('document.querySelector(".platform-game").dataset.gameStatus'), 'playing');
-  // Real key events exercise physics and collectible scoring before closing mid-run.
-  for (let attempt = 0; attempt < 20; attempt++) {
-    if (await evaluate('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"')) await evaluate('document.querySelector("[data-gamepad-resume]").click()');
-    app.focus({steal:true}); win.show(); win.focus(); wc.focus();
-    await until('document.hasFocus()');
-    wc.sendInputEvent({ type: 'keyDown', keyCode: 'Right' });
-    await wait(350);
+  // 跳起抓藤，完整摆一个来回，前摆再跳到树桩，越过小沟吃到第一颗蘑菇。
+  app.focus({steal:true}); win.show(); win.focus(); wc.focus();
+  await until('document.hasFocus()');
+  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Right' });
+  try {
+    const x = 'JSON.parse(document.querySelector(".platform-game").dataset.playerPositions)[0].x';
+    function jump() {
+      wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
+      wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
+    }
+    await until(x + ' >= 17');
+    jump();
+    await until(x + ' > 30');
+    await until(x + ' < 23');
+    await until(x + ' > 29');
+    await writeFile(join(profile, 'vine.png'), (await capture()).toPNG());
+    jump();
+    await until(x + ' >= 43');
+    jump();
+    await until('Number(document.querySelector(".score-total")?.textContent) > 0');
+  } finally {
     wc.sendInputEvent({ type: 'keyUp', keyCode: 'Right' });
-    await wait(400);
-    if (Number(await evaluate('document.querySelector(".score-total")?.textContent')) > 0) break;
   }
   assert.ok(Number(await evaluate('document.querySelector(".score-total").textContent')) > 0, 'Real gameplay must collect a treasure: ' + await evaluate('JSON.stringify(document.querySelector(".platform-game").dataset)'));
   await writeFile(join(profile, 'playing.png'), (await capture()).toPNG());
@@ -211,7 +305,7 @@ export async function runSmoke({ win, requestClose }) {
   await writeFile(join(profile,'life-lost.png'),(await capture()).toPNG());
   await evaluate('document.querySelector(".adventure-menu-actions .primary-button").click()');
   await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
-  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.hp'),100);
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.hp'),110);
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.survival.lives'),2);
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.players[0].safeX'),flag.x);
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("garden-active-adventure-v1")).state.players[0].safeId'),flag.id);

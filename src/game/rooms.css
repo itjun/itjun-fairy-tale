@@ -150,6 +150,17 @@ html[data-input-mode="gamepad"] #root .room-touch { display:none; }
 }
 
 /* 六张连续地图把画面中央留给下一跳。 */
+.room-hud[data-course=true] .room-hud-keys { left:min(1.5vw,24px); right:min(1.5vw,24px); bottom:9px; }
+.room-hud[data-course=true] .room-hud-keys>span { box-sizing:border-box; min-height:42px; padding-block:4px; }
+.room-hud[data-course=true] .room-hud-keys>span:last-child { margin-left:auto; }
+/* 窄屏上把跳跃和攻击并排放到下沿，空出低处的落脚点。 */
+@media (max-width:650px) {
+  .room-hud[data-course=true] .room-touch { bottom:max(8px,env(safe-area-inset-bottom)); left:8px; right:8px; gap:6px; }
+  .room-hud[data-course=true] .room-touch>div:first-child { margin-right:auto; gap:6px; }
+  #root .room-hud[data-course=true] .room-touch .room-touch-attacks { position:static; }
+  .room-hud[data-course=true] .room-touch button { height:48px; }
+  .room-hud[data-course=true] .room-touch button:not(.touch-jump) { width:clamp(44px,13vw,54px); }
+}
 .room-hud[data-course=true] .room-hud-life {
   width:clamp(156px,26vw,310px); max-width:none; top:14px; left:1.5vw;
   padding:0; border:none; gap:.8vw; filter:drop-shadow(0 1px 2px #fff9e4);
