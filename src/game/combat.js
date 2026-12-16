@@ -1,3 +1,4 @@
+import { COURSE_ATTACKS } from './characters.js';
 import { openingLimit } from './course-bosses.js';
 import { findProjectileClash } from './projectile-clash.js';
 import { breakIcicle } from './hazards.js';
@@ -30,9 +31,9 @@ export function damageEnemy(enemy, elapsed = enemy.elapsed, source) {
   enemy.isDefeated = true; enemy.defeatedAt = elapsed;
   return true;
 }
-export function fireWave(player, elapsed, bounds = { left: -18, right: 18 }) {
-  if (elapsed < (player.nextShot || 0)) return null;
-  player.nextShot = elapsed + 0.4; player.attackUntil = elapsed + 0.22;
+export function fireWave(player, elapsed, bounds = { left: -18, right: 18 }, interval = .4) {
+  if (elapsed + 1e-9 < (player.nextShot || 0)) return null;
+  player.nextShot = elapsed + interval; player.attackUntil = elapsed + 0.22;
   const x = player.x + player.facing * 0.6;
   const endX = player.facing > 0 ? bounds.right + 2 : bounds.left - 2;
   const remaining = Math.max(2, (endX - x) * player.facing);
@@ -66,8 +67,18 @@ function contactTime(x, y, dx, dy, centerX, bottom, width, height, radius) {
   return entry;
 }
 
-// 弯刀和喷火用朝向向量拐弯追怪；其他弹道仍用 direction + slope。
-function usesHeading(wave) { return wave.isReturning || wave.kind === 'moonblade' || wave.kind === 'flame'; }
+// 限制每一步的转角，沿最短的弧线转向目标。
+export function turnTowards(wave, dx, dy, maxTurn) {
+  wave.headingX ??= wave.direction;
+  wave.headingY ??= wave.slope;
+  if (!dx && !dy) return;
+  const heading = Math.atan2(wave.headingY, wave.headingX);
+  const difference = Math.atan2(dy, dx) - heading;
+  const turn = Math.atan2(Math.sin(difference), Math.cos(difference));
+  const next = heading + Math.max(-maxTurn, Math.min(maxTurn, turn));
+  wave.headingX = Math.cos(next);
+  wave.headingY = Math.sin(next);
+}
 
 const contactScratch = [];
 export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = [], hostileShots = []) {
@@ -75,8 +86,9 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = [], h
   const source = { x: wave.x, damage: wave.damage };
   let distance = Math.min(wave.remaining, wave.speed * dt);
   let isLeavingScreen = false;
-  const headingX = usesHeading(wave) ? wave.headingX : wave.direction;
-  const headingY = usesHeading(wave) ? wave.headingY : wave.trackingSlope ?? wave.slope;
+  const isGuided = wave.isReturning || wave.kind === 'moonblade' || wave.kind === 'flame' || (wave.isCourseShot && wave.headingX != null);
+  const headingX = isGuided ? wave.headingX : wave.direction;
+  const headingY = isGuided ? wave.headingY : wave.slope;
   if (wave.flightBounds) {
     const b = wave.flightBounds;
     for (const [position, heading, low, high] of [[wave.x, headingX, b.left - 2, b.right + 2], [wave.y, headingY, (b.bottom ?? -Infinity) - 2, (b.top ?? Infinity) + 2]]) {
@@ -90,7 +102,11 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = [], h
   const minX = Math.min(wave.x, wave.x + dx) - radius, maxX = Math.max(wave.x, wave.x + dx) + radius;
   const minY = Math.min(wave.y, wave.y + dy) - radius, maxY = Math.max(wave.y, wave.y + dy) + radius;
   contactScratch.length = 0;
+  const roundHits = wave.volley?.[wave.isReturning ? 'back' : 'out'];
   for (const enemy of enemies) {
+    if (roundHits?.includes(enemy.id)) continue;
+    if (wave.isCourseShot && enemy.arenaKind && enemy.attackStage !== 'weak') continue;
+    if (wave.kind === 'snowflake' && wave.targetId !== enemy.id) continue;
     if (enemy.isDefeated || enemy.isHidden || enemy.isDormant || wave.hitIds.has(enemy.id)) continue;
     if (enemy.x + enemy.width / 2 < minX || enemy.x - enemy.width / 2 > maxX || enemy.y + enemy.height < minY || enemy.y > maxY) continue;
     const time = contactTime(wave.x, wave.y, dx, dy, enemy.x, enemy.y, enemy.width, enemy.height, radius);
@@ -132,6 +148,9 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = [], h
   }
   return targets.filter(enemy => !wave.hitIds.has(enemy.id)).map(enemy => {
     wave.hitIds.add(enemy.id);
+    roundHits?.push(enemy.id);
+    source.damage = wave.isReturning && wave.volley?.out.includes(enemy.id)
+      ? COURSE_ATTACKS.sister.returnDamage : wave.damage;
     const isDefeated = damageEnemy(enemy, elapsed, source);
     return { enemy, isDefeated, damage:enemy.lastDamage, blocked:enemy.lastBlocked };
   });

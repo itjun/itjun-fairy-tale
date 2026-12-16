@@ -1,3 +1,4 @@
+import { FamilyPortrait } from './FamilyPortrait.jsx';
 import { useLayoutEffect, useRef } from 'react';
 import { ArrowCounterClockwise, GearSix, House, MapTrifold, Play } from '@phosphor-icons/react';
 import { navigate } from '../input/gamepad.js';
@@ -12,7 +13,7 @@ function PauseStatus({ stats }) {
   const person = CHARACTERS[survival.character] || CHARACTERS.sister;
   return <div className="pause-status" aria-label="角色状态">
     <div className="pause-status-hero">
-      <img src={`./assets/${person.image}.webp`} alt="" />
+      <FamilyPortrait id={survival.character} />
       <div>
         <strong>{person.name}</strong>
         <small>{COURSE_ATTACKS[survival.character].name}</small>

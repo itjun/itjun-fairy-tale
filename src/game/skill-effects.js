@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { THROW_RELEASE } from './course-play.js';
+import { COURSE_SHOT_SIZE } from './characters.js';
 
 export const SKILL_ART = {
   lightblade:'weapon-lightblade', blade:'light-wave', bubble:'magic-bubble', stars:'collectible-star',
@@ -22,13 +23,19 @@ export class SkillEffects {
   }
   attachShot(wave) {
     const group = this.group(); this.shots.set(wave, group);
+    const size = COURSE_SHOT_SIZE[wave.kind];
     if (wave.kind === 'pulse' && wave.source==='flame') {
       this.add(group,'dragon',2.8,2.3);
       this.add(group,'flame',3.2,1.2).position.x=2;
     } else if (wave.kind === 'lightblade') {
       this.add(group, 'lightblade', wave.reach-.25, wave.halfHeight*2);
     } else if (wave.isCourseShot && wave.kind === 'boomerang') {
-      this.add(group, 'sisterBoomerang', 3.2, 1.6);
+      this.add(group, 'sisterBoomerang', size.width, size.height);
+    } else if (wave.kind === 'snowflake') {
+      this.add(group,'snow',size.width,size.height);
+    } else if (wave.kind === 'fireball') {
+      const ball = this.add(group,'fire',size.width,size.height);
+      ball.material = this.materials.fireFrames[0];
     } else if (wave.kind === 'blade') {
       if (wave.radius > 1) group.scale.y = 2;
       this.add(group, 'blade', 3.8, 1.5);
@@ -37,8 +44,9 @@ export class SkillEffects {
     } else if(wave.kind==='flame'){
       this.add(group,'flame',3.5,1.25);
     } else if (wave.kind==='moonblade') {
-      this.add(group,'moonblade',1.6,1.6);
-      for(let i=0;i<2;i++)this.add(group,'stars',.24-i*.07,.24-i*.07).position.set(-.65-i*.4,0,0);
+      const width = wave.isCourseShot ? size.width : 1.6;
+      this.add(group,'moonblade',width,width);
+      for(let i=0;i<2;i++)this.add(group,'stars',.24-i*.07,.24-i*.07).position.set(-width/2+.15-i*.4,0,0);
     } else {
       this.add(group, wave.kind, wave.kind === 'bubble' ? 2.1 : 1.1, wave.kind === 'bubble' ? 2.1 : 1.1);
       for (let i = 0; i < 3; i++) {
@@ -101,6 +109,15 @@ export class SkillEffects {
         group.children[0].rotation.z = spin - hand * Math.atan2(Math.sin(spin), Math.cos(spin));
         group.position.x += hand * wave.direction * .95;
       } else if ((wave.kind === 'stars' || wave.kind === 'boomerang') && !this.isReducedMotion) group.children[0].rotation.z = elapsed * 6;
+      if (wave.kind === 'snowflake') {
+        const flight=Math.max(0,wave.age-THROW_RELEASE);
+        group.scale.y=.55+.45*Math.min(1,flight*8);
+        group.children[0].rotation.z=this.isReducedMotion?0:-flight*17;
+      }
+      if (wave.kind === 'fireball') {
+        const frames=this.materials.fireFrames;
+        group.children[0].material=frames[this.isReducedMotion?0:Math.floor(elapsed*24)%frames.length];
+      }
       if (wave.kind === 'moonblade') {
         group.scale.x=1;group.rotation.z=Math.atan2(wave.headingY,wave.headingX);
         if(!this.isReducedMotion)group.children[0].rotation.z=-wave.age*10;

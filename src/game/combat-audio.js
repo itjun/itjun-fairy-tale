@@ -40,7 +40,8 @@ export class CombatAudio {
   setMuted(value){this.isMuted=value;if(value)this.pause();}
   play(event){
     if(event==='pause'){this.pause();return;}
-    const [id,type]=event.split(':');
+    const [kind,type]=event.split(':');
+    const id=kind==='snowflake'?'snow':kind==='fireball'?'fire':kind;
     if(type==='stop'){this.stopLoop(id);return;}
     if(!this.context || this.context.state!=='running' || this.isMuted || this.isDisposed)return;
     if(type==='loop'){if(this.loops.has(id))return;const voice=this.start(`${id}-loop`,1,true,.15);if(voice)this.loops.set(id,voice);return;}

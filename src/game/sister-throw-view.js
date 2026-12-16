@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { THROW_RELEASE } from './course-play.js';
 
+// 手持和飞行都按原图比例等比缩放，保留两臂的夹角。
+export const BOOMERANG_WIDTH = 3.2;
+export const BOOMERANG_HEIGHT = BOOMERANG_WIDTH * 897 / 1753;
+
 // 用姐姐原画上的像素坐标划出关节。各部分共用原图，围绕肩、胯转动。
 const SIZE = 1254;
 const HIP = [640, 980];
@@ -63,14 +67,13 @@ export function sisterThrowView(game) {
       arm.position.x -= 115 * (1 - cast);
       balance = lerp(1.95 * draw, -.86, cast) * settle;
       if (held.visible) {
-        // 先握住翼端，越肩时转到爱心处。离手时与飞行贴图等大、同向。
-        const angle = lerp(-.58, 0, cast);
-        held.rotation.z = angle - swing - lean * motion;
-        const width = 3.2 / scale;
-        held.scale.set(width, width / 2, 1);
+        // 握点沿回旋镖右臂移到弯处。离手时与飞行贴图等大、同向。
+        held.rotation.z = -swing - lean * motion;
+        held.scale.set(BOOMERANG_WIDTH / scale, BOOMERANG_HEIGHT / scale, 1);
         const grip = lerp(480, -70, cast);
-        const lift = lerp(-68, 130, cast);
-        held.position.set(202, -210, cast < .84 ? -7 : 4);
+        const lift = lerp(-64, 200, cast);
+        // 甩出前从脸后掠过，出手时仍在裙子前面。
+        held.position.set(202, -210, cast < .84 ? -7 : 0);
         held.position.x += Math.sin(held.rotation.z) * lift - Math.cos(held.rotation.z) * grip;
         held.position.y -= Math.cos(held.rotation.z) * lift + Math.sin(held.rotation.z) * grip;
       }

@@ -1,5 +1,5 @@
-import { fireSkill, stepWave, damageEnemy } from './combat.js';
-import { THROW_RELEASE, trackSisterTarget } from './course-play.js';
+import { fireSkill, stepWave, damageEnemy, turnTowards } from './combat.js';
+import { glideCatch, glideRelease, THROW_RELEASE, trackCourseTarget } from './course-play.js';
 import { upgradePower, weaponShotCount, skillRank } from './adventure.js';
 import { WEAPONS } from '../../shared/adventure-catalog.js';
 import { BURST_SKILLS, isBurstSkill } from '../../shared/combat-catalog.js';
@@ -8,9 +8,7 @@ import { placeLightblade, stepLightblade } from './melee.js';
 import { currentWeapon } from './attack-bindings.js';
 import { isBurstReady } from './magic.js';
 
-export const PROJECTILE_KINDS = Object.freeze([
-  ...Object.keys(WEAPONS), ...Object.keys(BURST_SKILLS), 'pulse',
-]);
+export { projectileKinds as PROJECTILE_KINDS } from './projectile-state.js';
 
 export function attackSource(wave) {
   return WEAPONS[wave.firingWeapon] || isBurstSkill(wave.firingWeapon) ? wave.firingWeapon : wave.source || wave.kind;
@@ -157,11 +155,14 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
   const powers = wave.powers || {}, spawned = [];
   const active = enemies;
   const isSisterThrow = wave.isCourseShot && wave.kind === 'boomerang';
-  if (isSisterThrow && wave.isWindingUp) {
-    // 按下时锁定方向。跳跃和跑动仍会带着手里的飞来骨一起走。
-    wave.x = owner.x + wave.direction * 1.2;
-    wave.y = owner.y + 1.05;
-    wave.remaining = Math.max(0, (wave.turnX - wave.x) * wave.direction);
+  if (wave.isCourseShot && wave.isWindingUp) {
+    // 按下时锁定方向。跳跃和跑动仍会带着手里的武器一起走。
+    // 引臂期间可能刚好展开或收起滑翔翼，按离手当帧的姿势定位。
+    const grip = owner.gliding ? glideRelease[wave.kind] : null;
+    wave.x = owner.x + wave.direction * (grip?.x ?? wave.gripX ?? 1.2);
+    wave.y = owner.y + (grip?.y ?? wave.gripY ?? 1.05);
+    wave.throwY = owner.y;
+    wave.throwX = owner.x;
     const windup = Math.min(dt, Math.max(0, THROW_RELEASE - wave.age));
     wave.age += windup;
     if (wave.age < THROW_RELEASE) return { hits: [], spawned };
@@ -175,7 +176,7 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
     wave.burst = { x: wave.x, y: wave.y, radius: wave.radius };
     return { hits: areaAttack(wave.x, wave.y, wave.radius, active, elapsed, {...powers,damage:wave.damage}), spawned };
   }
-  if (wave.kind === 'moonblade' || wave.kind === 'flame') {
+  if (!wave.isCourseShot && (wave.kind === 'moonblade' || wave.kind === 'flame')) {
     // 追逐太久就沿当前方向出屏，避免绕圈耗尽射程却在屏幕中间凭空补发。
     if (wave.flightBounds && (wave.age >= 2.5 || wave.remaining <= wave.speed * dt) && !wave.isCoasting) {
       wave.isCoasting = true; wave.targetId = null;
@@ -194,27 +195,22 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
     }
     if (targets.length) target ||= targets.sort((a,b)=>Math.hypot(a.x-wave.x,a.y+a.height/2-wave.y)-Math.hypot(b.x-wave.x,b.y+b.height/2-wave.y))[(wave.targetOffset || 0)%targets.length];
     wave.targetId=target?.id ?? null;
-    if(target) {
-      const dx=target.x-wave.x,dy=target.y+target.height/2-wave.y,distance=Math.hypot(dx,dy);
-      if(distance) {
-        const heading=Math.atan2(wave.headingY || 0, wave.headingX || wave.direction),difference=Math.atan2(dy,dx)-heading;
-        const turn=Math.atan2(Math.sin(difference),Math.cos(difference));
-        // 喷火拐弯再快一点，五团火更好咬住小怪。
-        const rate = wave.kind === 'flame' ? 14 : 12;
-        const next=heading+Math.max(-rate*dt,Math.min(rate*dt,turn));
-        wave.headingX=Math.cos(next);wave.headingY=Math.sin(next);
-        wave.direction=Math.sign(wave.headingX) || wave.direction;
-      }
+    if (target) {
+      const rate = wave.kind === 'flame' ? 14 : 12;
+      turnTowards(wave, target.x - wave.x, target.y + target.height / 2 - wave.y, rate * dt);
+      wave.direction = Math.sign(wave.headingX) || wave.direction;
     }
   }
   if (wave.isReturning) {
-    const dx = owner.x - wave.x, dy = owner.y + 1.05 - wave.y;
+    const grip = isSisterThrow && owner.gliding ? glideCatch : null;
+    const dx = owner.x + (grip ? owner.facing*grip.x : 0) - wave.x;
+    const dy = owner.y + (grip?.y ?? 1.05) - wave.y;
     const distance = Math.hypot(dx, dy);
     wave.headingX = dx / (distance || 1);
     wave.headingY = dy / (distance || 1);
     wave.remaining = distance;
-  } else if (isSisterThrow) {
-    trackSisterTarget(wave, active, dt);
+  } else if (wave.isCourseShot && (isSisterThrow || wave.flightBounds)) {
+    trackCourseTarget(wave, active, dt);
   } else if (!wave.isCourseShot && ['firefly','stars','seed','boomerang'].includes(wave.kind)) {
     let target, nearest = Infinity;
     for (const enemy of active) {
@@ -231,12 +227,14 @@ export function stepAdventureWave(wave, enemies, platforms, dt, elapsed, owner, 
     wave.isReturning = true;
     wave.targetId = null;
     wave.isActive = true;
+    wave.volley ??= {out:[...wave.hitIds],back:[],targets:[]};
     wave.hitIds.clear();
   } else if (isSisterThrow && wave.isReturning && !wave.isActive && !wave.clash && !wave.slope) {
     owner.caughtAt = elapsed;
     owner.catchDirection = wave.direction;
   }
   if (wave.kind !== 'lightblade' && wave.flightBounds && (wave.x < wave.flightBounds.left - 2 || wave.x > wave.flightBounds.right + 2 || wave.y < (wave.flightBounds.bottom ?? -Infinity) - 2 || wave.y > (wave.flightBounds.top ?? Infinity) + 2)) wave.isActive = false;
+  if (wave.volley && (!wave.isActive || wave.isReturning)) wave.volley.targets[wave.lane] = null;
   if (wave.kind === 'seed' && (hits.length || !wave.isActive)) {
     wave.isActive = false;
     const radius = (2.8 + (powers.area || 0) * 0.5) * (wave.isBurst ? 1.5 : 1);
