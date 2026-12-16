@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ATLAS_LANDMARKS } from '../shared/world-atlas.js';
 import { createRoomWorld } from '../shared/room-world.js';
 import { GardenEngine } from '../src/game/engine.js';
+import { tickBells } from '../src/game/course-actions.js';
 import { createPlayer } from '../src/game/physics.js';
 import { newAdventure } from '../src/game/adventure.js';
 import { newSurvival } from '../src/game/characters.js';
@@ -85,9 +86,18 @@ test('每一张地图是一整条固定跳台，小红旗沿路记下，终点�
     const copy = fixedCopy(world);
     const start = copy.platforms[room.startId];
     const finish = copy.platforms.find(platform => platform.isFinish);
-    assert.equal(pathExists(copy, copy.rooms[0], start, finish), true, `${stage.id} 不乘升降台也到得了终点`);
+    assert.ok(!pathExists(copy, room, start, finish), stage.id + ' 不能靠普通二段跳通关');
+    // 先验证每一面鼓能走到，顶钟后再检查新铺出的路。
+    for (const bell of copy.course.bells ?? []) {
+      assert.ok(pathExists(copy, copy.rooms[0], start, bell.drum));
+      assert.ok(!pathExists(copy, room, bell.drum, finish));
+      tickBells(copy.course.bells, 1, { struckDrum: bell.drum, x: bell.x, y: bell.y - 1, vy: 5 });
+      tickBells(copy.course.bells, 2);
+    }
+    if (copy.course.bells) assert.ok(pathExists(copy, room, start, finish));
     for (const hidden of copy.platforms.filter(platform => platform.isSecret)) {
-      assert.equal(pathExists(copy, copy.rooms[0], start, hidden), true, `${stage.id} 的藏路跳不上去`);
+      const approach = copy.mainPath.map(id => copy.platforms[id]).filter(t => Math.abs(t.x - hidden.x) < 12);
+      assert.ok(approach.some(t => pathExists(copy, room, t, hidden)), `${stage.id} 的藏路跳不上去`);
     }
     assert.equal(isValidRoomState(newRoomState(world), world), true, stage.id);
   }

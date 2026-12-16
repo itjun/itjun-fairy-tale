@@ -1,3 +1,4 @@
+import { COURSE_ATTACKS } from './characters.js';
 import { applyMotion, landMotion, resetMotion } from './course-motion.js';
 import { landOnNet, netOffset } from './safety-net.js';
 export { randomGenerator } from '../../shared/random.js';
@@ -49,7 +50,8 @@ function stepWalkingVelocity(player, input, dt) {
   if (targetVx) player.facing = Math.sign(targetVx);
   let isJumped = false;
   if (player.buffer > 0 && player.coyote > 0) {
-    player.vy = RULES.jump; player.buffer = 0; player.coyote = 0; player.isGrounded = false; isJumped = true;
+    const height = player.isCourse ? (COURSE_ATTACKS[player.character]?.jump ?? 100) / 100 : 1;
+    player.vy = RULES.jump * Math.sqrt(height); player.buffer = 0; player.coyote = 0; player.isGrounded = false; isJumped = true;
   }
   if (!isJumped && input.jump && !player.isGrounded && !player.isAirJumpUsed && player.dropTime <= 0) {
     player.vy = !player.isCourse && player.character === 'little' ? RULES.jump * 1.16 : RULES.jump;
@@ -74,7 +76,8 @@ export function stepPlayer(player, input, platforms, dt, bounds = {}) {
     if (input.direction) player.facing = Math.sign(input.direction);
   } else {
     const previousVx = player.vx;
-    isJumped = stepWalkingVelocity(player, input, dt);
+    if (player.arc?.isReturn) player.vy -= RULES.gravity * dt;
+    else if (!player.vine && !player.sand && !player.stream) isJumped = stepWalkingVelocity(player, input, dt);
     if (input.course) isJumped = applyMotion(player, input, dt, previousVx, RULES.gravity) || isJumped;
   }
   const support = (!input.isFlying || player.vy <= 0) && player.isGrounded && player.ground && (player.ground.slope || player.ground.isSeesaw || player.ground.skin === 'safety-net') && Math.abs(player.y-platformY(player.ground,player.x))<.05 ? player.ground : null;
@@ -86,7 +89,7 @@ export function stepPlayer(player, input, platforms, dt, bounds = {}) {
   const previousGround = player.isGrounded ? player.ground : null;
   player.isGrounded = false;
   let landing = support?.isEnabled !== false && support && Math.abs(player.x-support.x)<support.width/2+RULES.radius ? support : null;
-  if (player.vy <= 0) {
+  if (player.vy <= 0 && !(player.arc?.isReturn && player.arc.remaining > .04) && !player.vine && !player.sand && !player.stream && !player.rope) {
     for (const platform of platforms) {
       if (platform.isEnabled === false || player.dropTime > 0 && platform.id === player.ignoredPlatform) continue;
       // 升降台这一帧往上走了多少，就把它上一帧的台面往下算多少，不然人会从正在上升的台面穿过去。
@@ -101,10 +104,16 @@ export function stepPlayer(player, input, platforms, dt, bounds = {}) {
     if (landing.skin === 'safety-net' && landing !== previousGround) landOnNet(landing, player.vy);
     player.y = platformY(landing,player.x); player.vy = 0; player.isGrounded = true; player.isAirJumpUsed = false;
     // 记录最近站稳的平台及横向位置，掉坑后不退回平台中央或检查点。
-    if (!landing.isMoving && !landing.isCrumbling && !landing.isSeesaw && Math.abs(player.x - landing.x) < landing.width / 2 - 0.35) { player.safe = landing; player.safeX = player.x; }
+    if (landing.surface !== 'sand' && !landing.isMoving && !landing.isCrumbling && !landing.isSeesaw && Math.abs(player.x - landing.x) < landing.width / 2 - 0.35) { player.safe = landing; player.safeX = player.x; }
   }
-  if (input.course) isJumped = landMotion(player, input, previousX, previousY, previousGround) || isJumped;
+  if (input.course) {
+    isJumped = landMotion(player, input, previousX, previousY, previousGround, dt) || isJumped;
+    // 只算自己走过的距离，平台载着走、顶住边界和被击退都不踏步。
+    const distance = Math.abs(player.x - previousX);
+    player.walkDistance = player.isGrounded && !player.knockTime && distance > 0
+      ? (player.walkDistance || 0) + distance : 0;
+  }
   const isRescued = player.y < (bounds.minY ?? -7);
   if (isRescued && !bounds.isFiniteLife) rescue(player);
-  return { isJumped, isRescued, note: input.course && landing?.pressedAt === input.elapsed && input.course.id === 'castle' };
+  return { isJumped, isRescued, note: input.course?.id === 'castle' && (player.chimeAt === input.elapsed || landing?.pressedAt === input.elapsed) };
 }

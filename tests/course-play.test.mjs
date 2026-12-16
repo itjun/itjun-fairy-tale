@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { COURSE_LEVELS } from '../shared/courses/catalog.js';
 import { buildCourseWorld } from '../shared/courses/build-course.js';
 import { fireCourseAttack, courseSurvival, courseAdventure } from '../src/game/course-play.js';
+import { createPlayer, stepPlayer } from '../src/game/physics.js';
 import { stepAdventureWave } from '../src/game/adventure-combat.js';
-import { newSurvival, bloomAtHit } from '../src/game/characters.js';
+import { newSurvival, COURSE_ATTACKS, isValidSurvival } from '../src/game/characters.js';
 import { saveProjectiles, restoreProjectiles } from '../src/game/projectile-state.js';
 import { takeRoomSupply } from '../src/game/hazards.js';
 import { recordAlbum, emptyAlbum, albumPieces, mergeAlbums, isValidAlbum } from '../src/album/album.js';
@@ -14,19 +15,41 @@ const bounds = { left: -18, right: 18 };
 const hero = () => ({ x: 0, y: 0, facing: 1 });
 const target = x => ({ id: x, x, y: 0, width: 1.5, height: 2, combatVersion: 2, hp: 100 });
 
-test('四人各有一招，按住连发。彩虹加宽光波，其他招式变三发', () => {
-  for (const [id, kind] of Object.entries({ dad: 'blade', mom: 'bubble', sister: 'boomerang', little: 'moonblade' })) {
-    const game = headless('room', 'course-forest');
-    game.survival = newSurvival(id);
+test('四人按各自的间隔连发，彩虹都变三发，跳得高的血条短', () => {
+  for (const [id, kind, damage, interval, hp, jump] of [
+    ['dad','snowflake',27,.45,120,100], ['mom','fireball',18,.30,110,107],
+    ['sister','boomerang',30,.55,100,114], ['little','moonblade',24,.40,90,121],
+  ]) {
+    const game = headless('room','course-forest');
+    game.pause(true);
+    game.elapsed=game.players[0].nextShot=0;
+    assert.equal(game.selectCharacter(id),true);
+    assert.equal(game.players[0].character,id);
+    game.pause(false);
+    assert.equal(game.survival.maxHp,hp);
+    assert.equal(game.survival.hp,hp);
+    assert.ok(isValidSurvival(game.survival));
     game.keys.add('KeyJ');
     run(game, .2);
-    assert.deepEqual(game.waves.map(w => w.kind), [kind]);
-    run(game, .22);
-    assert.ok(game.waves.some(w => w.age < .1));
-    assert.equal(game.survival.attacks, 0);
-    const burst = fireCourseAttack(hero(), 0, bounds, id, true);
-    if (id === 'dad') assert.ok(burst[0].radius > 1);
-    else assert.equal(burst.length, 3);
+    assert.deepEqual(game.waves.map(w=>w.kind), [kind]);
+    assert.equal(game.waves[0].damage, damage);
+    assert.equal(COURSE_ATTACKS[id].interval,interval);
+    // 飞来骨按两次回程中一次估算，四人的基础输出都以每秒 60 点为准。
+    const average = damage + (COURSE_ATTACKS[id].returnDamage ?? 0) / 2;
+    assert.ok(Math.abs(average / interval - 60) < 1e-6);
+    run(game,(Math.round(interval*120)-24)/120);
+    assert.ok(!game.waves.some(w=>w.age<.01));
+    run(game,2/120);
+    assert.ok(game.waves.some(w=>w.age<.01));
+    assert.equal(game.survival.attacks,0);
+    assert.equal(fireCourseAttack(hero(),0,bounds,id,true).length,3);
+    const floor={id:0,x:0,y:0,width:10};
+    const p={...createPlayer(floor),character:id,isCourse:true};
+    const input={direction:0,jump:true};
+    stepPlayer(p,input,[floor],1/120);
+    assert.ok(Math.abs((p.vy+23/120)**2/12.6**2-jump/100)<1e-6);
+    stepPlayer(p,input,[floor],1/120);
+    assert.equal(p.vy,12.6-23/120);
   }
 });
 
@@ -41,6 +64,7 @@ test('飞来骨去回各打一次，读档后仍回到移动中的姐姐手上',
     hits.push(...result.hits.map(hit => hit.enemy.id));
   }
   assert.deepEqual(hits, [3,6,6,3]);
+  assert.deepEqual(enemies.map(e=>e.hp),[64,64]);
   assert.equal(wave.isActive, false);
   assert.ok(Math.abs(wave.x - player.x) < .01);
 });
@@ -69,6 +93,30 @@ test('飞来骨向左右追上移动中的高处小怪，再往下追下一只�
   }
 });
 
+test('飞来骨能拐回来追近处高低差大的敌人，越过目标的横坐标也不丢失', () => {
+  for (const facing of [-1, 1]) for (const y of [-6, 7]) {
+    const player = { ...hero(), facing };
+    const enemy = { ...target(2 * facing), y, isBoss: y > 0 };
+    let [wave] = fireCourseAttack(player, 0, { ...bounds, bottom: -10, top: 10 }, 'sister');
+    let isHitOnWayOut = false, isPastTarget = false;
+    for (let i = 0; i < 180 && wave.isActive; i++) {
+      if (!wave.isReturning) enemy.x -= facing * .015;
+      else player.x -= facing * .04;
+      const result = stepAdventureWave(wave, [enemy], [], 1/120, i/120, player);
+      if (wave.isReturning) continue;
+      if (result.hits.length) isHitOnWayOut = true;
+      if (!isHitOnWayOut && !isPastTarget && (wave.x - enemy.x) * facing > 0) {
+        isPastTarget = true;
+        assert.equal(wave.targetId, enemy.id);
+        [wave] = restoreProjectiles(saveProjectiles([wave], [])).waves;
+      }
+    }
+    assert.ok(isPastTarget && isHitOnWayOut);
+    assert.ok(player.caughtAt > 0);
+    assert.ok(Math.hypot(wave.x - player.x, wave.y - player.y - 1.05) < .01);
+  }
+});
+
 test('飞来骨忽略身后、屏外和藏起来的小怪，目标消失后能改追下一只', () => {
   const player = hero();
   const [wave] = fireCourseAttack(player, 0, { ...bounds, bottom: -6, top: 7 }, 'sister');
@@ -78,14 +126,14 @@ test('飞来骨忽略身后、屏外和藏起来的小怪，目标消失后能�
     { ...target(7), y: 3, isDefeated: true },
   ];
   stepAdventureWave(wave, ignored, [], .2, .2, player);
-  assert.equal(wave.y, 1.05);
+  assert.equal(wave.y, wave.gripY);
   const high = { ...target(10), y: 4 }, low = { ...target(15), y: -4 };
   const enemies = [...ignored, high, low];
   stepAdventureWave(wave, enemies, [], .04, .24, player);
-  assert.ok(wave.y > 1.05);
+  assert.ok(wave.y > wave.gripY);
   high.isHidden = true;
   for (let i = 0; i < 50 && !wave.isReturning; i++) stepAdventureWave(wave, enemies, [], 1/120, .24+i/120, player);
-  assert.equal(low.hp, 76);
+  assert.equal(low.hp, 70);
   assert.equal(high.hp, 100);
 });
 
@@ -150,17 +198,64 @@ test('彩虹三发只在甩出时响一次，暂停和读档不抢先出手或�
   assert.equal(sounds.length, 1);
 });
 
-test('爸爸的光波贯穿，妈妈的泡泡开花减速，妹妹的月牙追向高台', () => {
-  const player = hero(), enemies = [target(3), target(6)];
-  const shoot = id => fireCourseAttack(hero(), 0, bounds, id)[0];
-  assert.equal(stepAdventureWave(shoot('dad'), enemies, [], .2, .2, player).hits.length, 2);
-  const wave = shoot('mom');
-  const { hits } = stepAdventureWave(wave, enemies, [], .2, .2, player);
-  bloomAtHit(wave, hits, enemies, .2);
-  assert.equal(enemies[1].slowUntil, 2.2);
-  const crescent = shoot('little');
-  stepAdventureWave(crescent, [{...target(5), y: 3}], [], .03, .03, player);
-  assert.ok(crescent.headingY > 0);
+test('雪花越过前排追血量最多的，火球追最高的，小月亮能回头，四人都优先追弱点', () => {
+  for (const [id, expected] of [['dad',12],['mom',8],['little',-1],['sister',5]]) {
+    const enemies=[target(5),{...target(12),hp:150},{...target(8),y:5},target(-1)];
+    const [w]=fireCourseAttack(hero(),0,bounds,id);
+    stepAdventureWave(w,enemies,[],.16,.16,hero());
+    assert.equal(w.targetId,expected);
+    const boss={...target(15),y:2,isBoss:true,attackStage:'weak'};
+    stepAdventureWave(w,[...enemies,boss],[],.01,.17,hero());
+    assert.equal(w.targetId,boss.id);
+    boss.isHidden=true;
+    for(let i=0;i<180 && w.isActive;i++) stepAdventureWave(w,enemies,[],1/120,.17+i/120,hero());
+    if(id==='sister')continue;
+    assert.deepEqual(enemies.filter(e=>e.hp!==(e.id===12?150:100)).map(e=>e.id),[expected],id);
+  }
+});
+
+test('彩虹分头追，存读档后同一目标每轮只算一次，飞来骨回程补 6 点',()=>{
+  for(const id of Object.keys(COURSE_ATTACKS)){
+    let waves=fireCourseAttack(hero(),0,bounds,id,true);
+    const targets=[target(6),{...target(9),y:4},target(13)];
+    for(const w of waves)stepAdventureWave(w,targets,[],.16,.16,hero());
+    assert.equal(new Set(waves.map(w=>w.targetId)).size,3);
+    const enemy=targets[0];
+    for(let i=0;i<360;i++){
+      if(i===5||i===35||i===62)waves=restoreProjectiles(JSON.parse(JSON.stringify(saveProjectiles(waves,[])))).waves;
+      for(const w of waves)stepAdventureWave(w,[enemy],[],1/120,.16+i/120,hero());
+    }
+    assert.equal(enemy.hp,100-COURSE_ATTACKS[id].damage-(id==='sister'?6:0),id);
+  }
+});
+
+test('六图路边爱心满血也能捡，受伤最多回 50，读档后不能重领', () => {
+  for (const stage of COURSE_LEVELS) {
+    const hearts = buildCourseWorld(42, stage).supplies.filter(item => item.kind === 'medkit');
+    assert.ok(hearts.length > 0);
+    for (const heart of hearts) for (const hp of [100, 20, 95]) {
+      const game = headless('room', stage.id);
+      const safe = game.platforms[heart.platformId];
+      const x = heart.x - 1.5;
+      Object.assign(game.players[0], { x, y: safe.y, safe, safeX: x, ground: safe, isGrounded: true });
+      game.survival.hp = hp;
+      game.snapCamera();
+      game.keys.add('KeyD');
+      run(game, .4);
+      assert.equal(game.supplyViews.get(heart.id).visible, false, heart.id);
+      assert.deepEqual(game.claimedSupplies, [heart.id]);
+      assert.equal(game.survival.hp, Math.min(hp + 50, game.survival.maxHp));
+      assert.equal(game.survival.lives, 5);
+
+      const resumed = headless('room', stage.id);
+      resumed.restoreState(game.exportState());
+      assert.equal(resumed.supplyViews.get(heart.id).visible, false);
+      resumed.survival.hp = 30;
+      run(resumed, 1 / 60);
+      assert.equal(resumed.survival.hp, 30);
+      assert.deepEqual(resumed.claimedSupplies, [heart.id]);
+    }
+  }
 });
 
 test('六图各三种怪，八块主路画片和三块藏路画片，固定补给不重领，画册按地点合并', () => {
@@ -177,10 +272,7 @@ test('六图各三种怪，八块主路画片和三块藏路画片，固定补�
       const safe = world.platforms[item.platformId];
       assert.ok(!safe.isMoving && !safe.isCrumbling && !safe.isCheckpoint && !safe.slope);
       const take = () => takeRoomSupply(world, claimed, {x:item.x,y:safe.y,safe}, state);
-      if (item.kind === 'medkit') {
-        assert.equal(take(), null);
-        state.hp = 50;
-      }
+      if (item.kind === 'medkit') state.hp = 50;
       assert.equal(take(), item);
       assert.equal(take(), null);
       if (item.kind === 'piece') {
@@ -199,12 +291,12 @@ test('六图各三种怪，八块主路画片和三块藏路画片，固定补�
 
 test('旧局按比例保留血量与命数，清掉搭配。拾取、打怪和通关都不再发强化', () => {
   const saved = {...newSurvival('dad'), hp: 80, maxHp: 160, lives: 3, attacks: 3, shieldRemaining: 12};
-  assert.deepEqual(courseSurvival(saved), {...newSurvival('dad'), hp: 50, lives: 3});
+  assert.deepEqual(courseSurvival(saved), {...newSurvival('dad'), hp: 60, maxHp:120, lives: 3});
   const game = headless('room','course-forest');
   game.survival = courseSurvival(saved);
   game.adventure = courseAdventure(game.seed,{cycle:4, upgrades:{feather:1}, rainbowRemaining:12});
   game.hurt(false, 10);
-  assert.equal(game.survival.hp,40);
+  assert.equal(game.survival.hp,50);
   assert.equal(game.adventure.cycle,1);
   assert.deepEqual(game.adventure.upgrades,{});
   const growth = structuredClone(game.adventure.growth);
@@ -264,6 +356,13 @@ test('每张地图分八段，每段有四到六只怪，每张图四只精英�
       assert.ok(count >= 4 && count <= 6, stage.name + ' ' + end.id);
       start = end.x;
     }
-    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i-1] >= 7 && xs[i] - xs[i-1] <= 60, stage.name);
+    // 抓藤、滑索、暗河等连续动作期间没有地面可供巡逻。
+    const { basins, rivers = [] } = world.course;
+    const gaps = [...basins, ...rivers.map(r => ({ left: r.x, right: r.end }))];
+    for (let i = 1; i < xs.length; i++) {
+      const distance = xs[i] - xs[i-1];
+      const crossing = gaps.reduce((sum, g) => sum + Math.max(0, Math.min(xs[i], g.right) - Math.max(xs[i-1], g.left)), 0);
+      assert.ok(distance >= 7 && distance - crossing <= 60, stage.name);
+    }
   }
 });

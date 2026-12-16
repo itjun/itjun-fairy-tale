@@ -17,14 +17,20 @@ const KEY = ['garden','active','adventure','v1'].join('-');
 const PARKED_PREFIX = 'garden-parked-adventure-v1:';
 // 以前换规则时留下的旧存档备份，现在跟旧地图一起清掉。
 const OLD_BACKUPS = ['single-player', 'life-only', 'boss-growth', 'easier-combat', 'hp-lives'];
+
+// 新冒险每张图只占一个暂存位置，旧档仍按原来的单局编号读取。
+function parkedKey(run, state) {
+  return PARKED_PREFIX + (state.adventureId ? run.levelId : run.id);
+}
+
 export function writeAdventure(run, state, storage = localStorage) {
   storage.setItem(KEY, JSON.stringify({ run, state }));
-  storage.removeItem(PARKED_PREFIX + run.id);
+  storage.removeItem(parkedKey(run, state));
 }
 
 export function clearAdventure(storage = localStorage) {
   const saved = readAdventure(storage);
-  if (saved) storage.removeItem(PARKED_PREFIX + saved.run.id);
+  if (saved) storage.removeItem(parkedKey(saved.run, saved.state));
   storage.removeItem(KEY);
 }
 
@@ -32,18 +38,25 @@ export function clearAdventure(storage = localStorage) {
 export function parkActiveAdventure(nextRunId, storage = localStorage) {
   const raw = storage.getItem(KEY);
   if (!raw) return;
-  const { run } = JSON.parse(raw);
-  if (run.id !== nextRunId) storage.setItem(PARKED_PREFIX + run.id, raw);
+  const { run, state } = JSON.parse(raw);
+  if (run.id !== nextRunId) storage.setItem(parkedKey(run, state), raw);
 }
 
 export function readWorldAdventures(storage = localStorage) {
   const active = readAdventure(storage);
   const saves = active ? [active] : [];
+  const isCourse = !!active && findStage(active.run.levelId)?.structure === 'course';
   const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
   for (const key of keys) {
-    if (!key?.startsWith(PARKED_PREFIX) || key === PARKED_PREFIX + active?.run.id) continue;
+    if (!key?.startsWith(PARKED_PREFIX)) continue;
     const saved = readSave(key, storage);
-    if (saved && key === PARKED_PREFIX + saved.run.id) saves.push(saved);
+    if (!saved || key !== parkedKey(saved.run, saved.state) || saved.run.id === active?.run.id) continue;
+    if (findStage(saved.run.levelId)?.structure === 'course') {
+      if (!isCourse || saved.state.adventureId !== active.state.adventureId ||
+          saved.state.survival.character !== active.state.survival.character ||
+          saves.some(item => item.run.levelId === saved.run.levelId)) continue;
+    } else if (isCourse) continue;
+    saves.push(saved);
   }
   return saves;
 }
@@ -64,14 +77,27 @@ function fitSavedPosition(platform, x, center, margin) {
   return Math.abs(offset) > limit ? center + Math.sign(offset) * limit : x;
 }
 
-// 第一版连续地图没有 courseRevision。原来的平台编号和机关坐标已失效，
+// 第一版连续地图没有 courseRevision，第二、三版分别记为 2、3。旧平台编号和机关坐标已失效，
 // 按走过的距离折算到新图的上一面旗，保留同一次冒险的分数、画片和生命。
 const originalFinishX = { forest: 528.01, cave: 563.94, mushroom: 812.91, snow: 859.24, sky: 663.62, castle: 597.05 };
+const secondFinishX = { forest: 875.7, cave: 915.5, mushroom: 883.2, snow: 1214.7, sky: 919.9, castle: 883.1 };
+const thirdFinishX = { forest: 796.8, cave: 833, mushroom: 836.2, snow: 1129, sky: 860.9, castle: 856.6 };
 function moveToNewCourse(state, world) {
   const player = state.players[0];
-  const distance = ((player.safeX ?? 8) - 8) / (originalFinishX[world.course.id] - 8);
+  const oldFinish = state.courseRevision === 3 ? thirdFinishX : state.courseRevision === 2 ? secondFinishX : originalFinishX;
+  const distance = ((player.safeX ?? 8) - 8) / (oldFinish[world.course.id] - 8);
   const x = world.start.x + distance * (world.finish.x - world.start.x);
-  const flag = state.isCompleted ? world.finish : world.platforms.findLast(p => p.isCheckpoint && !p.isFinish && p.x <= x) ?? world.start;
+  const arena = world.bossArenas[0];
+  const oldBoss = state.enemies[arena.bossId - 1];
+  const isAtBoss = oldBoss && (!oldBoss.isDormant || oldBoss.isDefeated);
+  let flag = world.platforms.findLast(p => p.isCheckpoint && !p.isFinish && p.x <= x) ?? world.start;
+  if (isAtBoss) flag = world.platforms[arena.checkpointId];
+  if (state.isCompleted || oldBoss?.isDefeated) flag = world.finish;
+  // 旧的战斗坐标已经失效，保留首领剩余血量，重新从入口触发。
+  if (oldBoss) state.arenaRevision = undefined;
+  if (world.course.bells) {
+    state.rungBells = world.course.bells.map(b => b.x < flag.x ? Math.max(0, state.elapsed - 1) : null);
+  }
   Object.assign(player, { safeId: flag.id, safeX: flag.x });
   state.checkpointId = flag.id;
   if (state.revival) state.revival = { platformId: flag.id, offsetX: 0 };
@@ -140,7 +166,10 @@ function readSave(key, storage) {
     if (!isValidAdventure(state.adventure, 1) || !isValidJourney(state.journey, 1)) return null;
     const cycle = state.adventure.cycle || 1;
     const world=createRoomWorld(run.seed,stage,cycle);
-    if (world.course && state.courseRevision === undefined) moveToNewCourse(state, world);
+    if (world.course && (state.courseRevision === undefined || state.courseRevision === 2 || state.courseRevision === 3)) moveToNewCourse(state, world);
+    if (state.rungBells !== undefined && (!Array.isArray(state.rungBells) ||
+        state.rungBells.length !== world.course?.bells?.length ||
+        state.rungBells.some(t => t !== null && (!Number.isFinite(t) || t < 0 || t > state.elapsed)))) return null;
     if (world.course && state.courseRevision !== world.course.revision) return null;
     if (world.course && state.arenaRevision===undefined) migrateArena(state,world);
     if (world.course && state.arenaRevision!==world.course.arenaRevision) return null;

@@ -1,6 +1,6 @@
 import { arenaImages, arenaView } from './course-boss-view.js';
 import * as THREE from 'three';
-import { CHARACTERS } from './characters.js';
+import { actionView } from './course-action-view.js';
 import { keyLit, ropeHeight } from './course-motion.js';
 
 const ART = {
@@ -19,6 +19,8 @@ const palette = [0xf44269,0xffb922,0x18c296,0x49aaff,0xad5edf];
 
 export function courseImages(id) {
   const images = [ART[id][0], ...(arenaImages[id] || [])];
+  if (id === 'sky') images.push('sky-glider');
+  if (id === 'mushroom' || id === 'sky') images.push('windmill-tall');
   if (!['sky','castle'].includes(id)) images.push('course-ledges');
   if (['forest','sky','castle'].includes(id)) images.push('course-islands');
   return images;
@@ -83,6 +85,7 @@ export function courseView(game) {
   function deck(group, p) {
     const width = p.width * Math.hypot(1, p.slope || 0);
     const kind = p.surface;
+    if (kind === 'sand') return actions.sandDeck(group, p);
     if (kind === 'house' && !p.inArena) {
       tile(group, 'house', 6, 3.6, 1.7, -1);
       tile(group, 'root', 4.3, 6, -3, -1.5);
@@ -99,6 +102,16 @@ export function courseView(game) {
         // 保留原画的明暗和斑点，只给高处的伞盖叠一层暖黄或粉色。
         part.material.color.setRGB(1.15, p.beat % 2 ? 2.2 : .85, p.beat % 2 ? .62 : 1.8);
       }
+      if (p.spring) {
+        const { side } = p.spring;
+        const x = width * .3 * side;
+        dot(group, x, 0, .8, 0x52244a, 1, .38);
+        dot(group, x, 0, .67, 0xffe453, 1, .4);
+        const arrow = stroke(group, [[-.38,0],[0,.38],[.38,0]], .12, 0x552045, .5);
+        arrow.position.x = x;
+        arrow.rotation.z = -side*.85;
+        for (const dx of [-.3, 0, .3]) if (dx !== side*.3) dot(group, dx*width, -.22, .26, 0xfff3ce, 1, .4);
+      }
       const glow = kind === 'key' && dot(group, 0, -.3, 3.6, 0xffde5a, .48);
       if (glow) {
         part.material = game.material(part.material.clone());
@@ -108,12 +121,16 @@ export function courseView(game) {
         if (!group.visible) return;
         if (glow) {
           glow.visible = keyLit(p, game.elapsed);
+          if (p.revealAt != null && !game.isReducedMotion) {
+            part.rotation.x = Math.max(0, 1 - (game.elapsed-p.revealAt)/.16) * 1.35;
+          }
           if (p.inArena) part.position.y = glow.visible ? -.57 : -.78;
           part.material.color.set(glow.visible ? 0xffffff : [0xaaceff,0xb5ffeb,0xb8d6ff,0xe3baff][p.beat]);
           part.material.color.multiplyScalar(glow.visible ? 1.55 : .82);
         }
         const age = game.elapsed - p.pressedAt;
         const press = !game.isReducedMotion && age < .4 ? Math.sin(age * 19) * Math.exp(-age * 7) * .85 : 0;
+        if (p.isFlexible) part.rotation.z = -press * (p.lean || 0) * .46;
         part.scale.y = height - press;
         if (!p.inArena || !glow) part.position.y = -height * .39 - press / 2;
       });
@@ -131,14 +148,34 @@ export function courseView(game) {
     tile(group, name, width + .15, height, height * (lip - .5));
   }
 
+  const star = new THREE.Shape();
+  star.moveTo(0,.88);
+  for (const [cx, cy, x, y] of [[.08,.08,.88,0],[.08,-.08,0,-.88],[-.08,-.08,-.88,0],[-.08,.08,0,.88]]) {
+    star.quadraticCurveTo(cx, cy, x, y);
+  }
+  const sparkle = game.material(new THREE.ShapeGeometry(star));
+  function addTreasureSparkles(treasure) {
+    // 星光挂在宝物上，拾取、读档和离开画面时一起隐藏。
+    const glints = [[-.51,.24,.21],[.4,.5,.27],[.54,-.16,.16]].map(([x,y,size]) => {
+      const rim = mesh(treasure, sparkle, paint(0xb65719), x, y, .01);
+      rim.scale.setScalar(size);
+      mesh(rim, sparkle, paint(0xffd431), 0, 0, .02).scale.setScalar(.81);
+      mesh(rim, sparkle, paint(0xfffef1), 0, 0, .04).scale.setScalar(.52);
+      return { rim, size };
+    });
+    if (game.isReducedMotion) return;
+    updates.push((player, time) => {
+      if (!treasure.visible) return;
+      glints.forEach(({ rim, size }, i) => {
+        const pulse = .78 + .36 * Math.sin(time * 4 + treasure.position.x + i * 2.1);
+        rim.scale.setScalar(size * pulse);
+      });
+    });
+  }
+
+  const actions = actionView(game, { effect, mesh, paint, dot, stroke, updates, sparkle, tile });
   if (course.lights.length) {
     const ring = game.material(new THREE.RingGeometry(1.19, 1.245, 64));
-    const star = new THREE.Shape();
-    star.moveTo(0,.88);
-    for (const [cx, cy, x, y] of [[.08,.08,.88,0],[.08,-.08,0,-.88],[-.08,-.08,-.88,0],[-.08,.08,0,.88]]) {
-      star.quadraticCurveTo(cx, cy, x, y);
-    }
-    const sparkle = game.material(new THREE.ShapeGeometry(star));
     for (const light of course.lights) {
       const g = effect(light.x, light.y);
       mesh(g, ring, paint(0x5efaff), 0, 0, -.36);
@@ -177,33 +214,61 @@ export function courseView(game) {
       const g = effect(rope.x, rope.y);
       const length = rope.end - rope.x;
       const points = Array.from({ length: 17 }, (_, i) => [length*i/16, ropeHeight(rope, rope.x + length*i/16) - rope.y]);
-      stroke(g, points, .115, 0x352458, -.14);
-      stroke(g, points, .048, 0x6698ff, -.06);
+      const cables = [stroke(g, points, .115, 0x352458, -.14), stroke(g, points, .048, 0x6698ff, -.06)]
+        .map(part => {
+          const position = part.geometry.attributes.position;
+          return { position, rest: position.array.slice() };
+        });
+      let loadX = null;
       const flags = points.slice(1,-1).map(([x,y],i) => mesh(g, flag, paint(palette[i%5]), x, y, -.21));
       for (const x of [0,length]) {
         const post = mesh(g, game.planeGeometry, paint(0x713a28), x, -rope.sag, -.7);
         post.scale.set(.31, rope.sag*2 + 1, 1);
         dot(g,x,.47,.34,0xfffaff,1);
       }
+      const banks = flags.map((_,i) => {
+        const x = rope.x + points[i+1][0];
+        return Math.max(-10,...game.platforms.filter(p => Math.abs(x-p.x) <= p.width/2 && p.y < rope.y+points[i+1][1]).map(p => p.y-rope.y));
+      });
       updates.push((p,t) => {
-        if (Math.abs(p.x - rope.x) > 48) return;
+        if (loadX !== rope.loadX) {
+          loadX = rope.loadX;
+          for (const {position,rest} of cables) {
+            for (let j=0; j<position.count; j++) {
+              const dx = rest[3*j], u = Math.max(0,Math.min(1,dx/length));
+              position.setY(j,rest[3*j+1] + ropeHeight(rope,rope.x+dx) - rope.y + 4*rope.sag*u*(1-u));
+            }
+            position.needsUpdate = true;
+          }
+        }
         flags.forEach((f,i) => {
-          const tug = p.rope === rope && !game.isReducedMotion ? .52 / (1 + (p.x - rope.x - f.position.x)**2) : 0;
-          f.rotation.z = Math.sin(t*4 - i*.6) * .12 + tug;
+          const x = points[i+1][0];
+          const hit = rope.flags?.[i+1];
+          const age = game.elapsed - hit?.at;
+          f.visible = (!rope.tutorial || (i+1)%4 === 0) && (!hit || (!game.isReducedMotion && age < 1.7));
+          if (!f.visible) return;
+          if (hit) {
+            const fall = hit.y - rope.y + age*.8 - 5*age*age;
+            f.position.x = x + .45*Math.sin(age*8);
+            f.position.y = Math.max(banks[i], fall);
+            f.rotation.z = fall > banks[i] ? age*6 + i : Math.PI*.5;
+            f.scale.setScalar(Math.min(1, (1.7-age)*3));
+          } else {
+            f.position.y = ropeHeight(rope,rope.x+x) - rope.y;
+            f.rotation.z = Math.sin(t*4 - i*.6) * .12;
+          }
         });
       });
     }
   }
 
   if (course.winds.length) {
-    const wing = game.sprite(cell('glider'),0,0,5,2.2,.7);
-    updates.push((p,t) => {
-      wing.visible = !!p.gliding;
-      wing.position.set(p.x + p.facing * .45, p.y + CHARACTERS[game.survival.character].height * 1.03 + .99, .53);
-      wing.rotation.z = -.012*p.vx + .035*Math.sin(t*4);
-    });
     for (const w of course.winds) {
-      const g = effect(w.x,w.y), height = w.top - w.y;
+      const g = effect(w.x,w.y), height = w.cross ? w.width : w.top - w.y;
+      if (w.cross) {
+        g.position.set(w.x - w.width/2, (w.top+w.y)/2, 0);
+        g.rotation.z = -Math.PI/2;
+      }
       if (w.side) updates.push(()=>{ g.scale.y=(w.top-w.y)/height; });
       for (let j = -1; j <= 1; j++) {
         const line = Array.from({ length: 10 }, (_, i) => [j*1.3 + Math.sin(i*.7)*.47, i*height/9]);
@@ -220,7 +285,7 @@ export function courseView(game) {
     }
   }
   // 拖尾采样自固定步长运动的实际位置，停下来或减少动效时不再绘制。
-  if (['sky','snow','cave'].includes(course.id) && !game.isReducedMotion) {
+  if (['snow','cave'].includes(course.id) && !game.isReducedMotion) {
     const dots = Array.from({length: 12}, (_,i) => dot(game.scene, 0, 0, .14 - .008*i,
       course.id === 'cave' ? 0xffde77 : palette[i%5], .85 - .06*i, .45));
     updates.push(p => {
@@ -234,6 +299,7 @@ export function courseView(game) {
   arenaView(game,{effect,stroke,dot,tile,updates});
   return {
     deck,
+    addTreasureSparkles,
     update() {
       const time = game.isReducedMotion ? 0 : game.elapsed;
       for (const update of updates) update(game.players[0], time);

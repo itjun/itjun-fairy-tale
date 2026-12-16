@@ -1,45 +1,56 @@
 import { newAdventure } from './adventure.js';
-import { COURSE_ATTACKS, INITIAL_HP, migrateSurvival } from './characters.js';
-import { fireWave } from './combat.js';
+import { CHARACTERS, COURSE_ATTACKS, COURSE_SHOT_SIZE, migrateSurvival } from './characters.js';
+import { fireWave, turnTowards } from './combat.js';
+import { bodyCenter, familyIndex, glideArm, release, releaseGrip } from './family-motion.js';
 
 export const THROW_RELEASE = .15;
+export const COURSE_PLAYER_SCALE = 1.48;
 
-// 镜头会跟着姐姐跑，出手后仍按眼前的屏幕边缘决定折返点。
-export function aimSisterThrow(wave, { left, right, top, bottom }) {
-  wave.viewTop = top;
-  wave.viewBottom = bottom;
-  wave.turnX = wave.direction > 0 ? right : left;
-  wave.remaining = Math.max(0, (wave.turnX - wave.x) * wave.direction);
+// 三路优先分头追。只有一个目标时可以同时瞄准，但伤害按一轮计算。
+function selectTarget(wave, enemies) {
+  const {left, right, top, bottom} = wave.throwBounds || wave.flightBounds;
+  const {kind, volley} = wave;
+  let best, rank;
+  for (const enemy of enemies) {
+    const y = enemy.y + enemy.height / 2;
+    if (enemy.isDefeated || enemy.isHidden || enemy.isDormant || wave.hitIds.has(enemy.id)
+        || volley?.out.includes(enemy.id) || (enemy.arenaKind && enemy.attackStage !== 'weak')
+        || enemy.x < left || enemy.x > right || y < bottom || y > top) continue;
+    const weak = enemy.isBoss && enemy.attackStage === 'weak';
+    if (!weak && kind === 'boomerang' && (enemy.x-wave.throwX)*wave.direction < 0 && enemy.id !== wave.targetId) continue;
+    const dx = enemy.x-wave.x, dy = y-wave.y;
+    const taken = volley?.targets.some((id,i)=>id===enemy.id && i!==wave.lane);
+    // 先分配目标，再看首领弱点。同一优先级锁定目标，避免小怪交错时来回摆动。
+    const priority = kind === 'snowflake' ? enemy.hp ?? 0
+      : kind === 'fireball' && enemy.y > wave.throwY + .35 ? y-wave.throwY : 0;
+    const score = [Number(!taken), Number(!!weak), Number(enemy.id === wave.targetId), priority, -(dx*dx+dy*dy)];
+    const first = rank ? score.findIndex((v,i)=>v!==rank[i]) : -1;
+    if (!best || (first >= 0 && score[first] > rank[first])) {
+      best = enemy;
+      rank = score;
+    }
+  }
+  return best;
 }
 
-// 只调整去程的高度，横向一直向前。保留原来的 slope 区分彩虹三发和姐姐手中的那一把。
-export function trackSisterTarget(wave, enemies, dt) {
-  let target, nearest = Infinity;
-  for (const enemy of enemies) {
-    if (enemy.isDefeated || enemy.isHidden || enemy.isDormant || wave.hitIds.has(enemy.id)) continue;
-    const dx = (enemy.x - wave.x) * wave.direction;
-    const y = enemy.y + enemy.height / 2;
-    if (dx <= 0 || dx > wave.remaining || y < wave.viewBottom || y > wave.viewTop) continue;
-    if (enemy.id === wave.targetId) {
-      target = enemy;
-      break;
-    }
-    // 彩虹三发优先找各自飞行方向上的小怪。
-    const dy = y - wave.y - dx * wave.slope;
-    const distance = dx * dx + dy * dy;
-    if (distance < nearest) {
-      nearest = distance;
-      target = enemy;
-    }
-  }
+export function trackCourseTarget(wave, enemies, dt) {
+  const returningWeapon = wave.kind === 'boomerang';
+  const seeking = wave.age < THROW_RELEASE + (returningWeapon ? 1.25 : 2.5);
+  const target = seeking ? selectTarget(wave, enemies) : null;
   wave.targetId = target?.id ?? null;
-  let slope = wave.slope;
-  if (target) {
-    const dx = Math.max(.5, Math.abs(target.x - wave.x));
-    slope = Math.max(-1.5, Math.min(1.5, (target.y + target.height / 2 - wave.y) / dx));
-  }
-  const previous = wave.trackingSlope ?? wave.slope;
-  wave.trackingSlope = slope + (previous - slope) * Math.exp(-32 * dt);
+  if (wave.volley) wave.volley.targets[wave.lane] = wave.targetId;
+  const dx = target ? target.x-wave.x : wave.direction;
+  const dy = target ? target.y+target.height/2-wave.y : wave.slope;
+  const radius = target ? Math.min(1.7, Math.hypot(dx,dy)/2) : 1.7;
+  if (target || returningWeapon) turnTowards(wave, dx, dy, wave.speed*dt/Math.max(.55,radius));
+  if (!returningWeapon) return;
+  const {left,right,top,bottom} = wave.throwBounds;
+  // 按当前飞行方向算到屏幕边缘的距离，保留投掷方向供接回动作使用。
+  const edgeX = wave.headingX > 0 ? right : left;
+  const edgeY = wave.headingY > 0 ? top : bottom;
+  const toX = wave.headingX ? (edgeX - wave.x) / wave.headingX : Infinity;
+  const toY = wave.headingY && edgeY != null ? (edgeY - wave.y) / wave.headingY : Infinity;
+  wave.remaining = Math.max(0, Math.min(toX, toY));
 }
 
 // 沿用旧存档的外层格式，六张跳台图只继承彩虹的有效游玩时间。
@@ -52,24 +63,42 @@ export function courseAdventure(seed, saved) {
 
 export function courseSurvival(saved) {
   const state = migrateSurvival(saved);
-  if (state.phase === 'alive') state.hp = Math.max(1, Math.round(INITIAL_HP * state.hp / state.maxHp));
-  return { ...state, maxHp: INITIAL_HP, attacks: 0, shieldRemaining: 0 };
+  const maxHp = COURSE_ATTACKS[state.character].hp;
+  if (state.phase === 'alive') state.hp = Math.max(1, Math.round(maxHp * state.hp / state.maxHp));
+  return { ...state, maxHp, attacks: 0, shieldRemaining: 0 };
 }
 
+// 滑翔时身体横过来，从原画中心换算到脚下的游戏坐标。出手和接回都用空出的手。
+function glideGrip(character, frame) {
+  const [x,y] = glideArm(character,frame).grip;
+  const scale = CHARACTERS[character].height * COURSE_PLAYER_SCALE / 627;
+  return { x: x*scale, y: (bodyCenter(character)-y)*scale };
+}
+
+export const glideRelease = Object.fromEntries(Object.entries(COURSE_ATTACKS).map(
+  ([id,attack]) => [attack.kind,glideGrip(id,release)]
+));
+export const glideCatch = glideGrip('sister',0);
+
 export function fireCourseAttack(player, elapsed, bounds, character, rainbow) {
-  const shot = fireWave(player, elapsed, bounds);
+  const attack = COURSE_ATTACKS[character];
+  const shot = fireWave(player, elapsed, bounds, attack.interval);
   if (!shot) return [];
-  const { kind } = COURSE_ATTACKS[character];
-  const base = { ...shot, kind, firingWeapon: kind, isCourseShot: true, damage: 24 };
-  if (kind === 'blade') return [{ ...base, isPiercing: true, radius: rainbow ? 1.55 : .65 }];
-  return (rainbow ? [-.25, 0, .25] : [0]).map(angle => {
-    const wave = { ...base, slope: Math.sin(angle), hitIds: new Set() };
-    if (kind === 'bubble') return { ...wave, speed: 15, burstRadius: 3.8, isFloral: true };
+  const {kind, damage} = attack;
+  const volley = { out: [], back: [], targets: [] };
+  const [x,y] = releaseGrip[familyIndex[character]];
+  const scale = CHARACTERS[character].height * COURSE_PLAYER_SCALE / 627;
+  player.throwAt = elapsed;
+  player.throwDirection = shot.direction;
+  return (rainbow ? [0,-.25,.25] : [0]).map((angle,lane) => {
+    const slope = Math.sin(angle);
+    const wave = {...shot, kind, firingWeapon:kind, damage, radius:COURSE_SHOT_SIZE[kind].radius, isCourseShot:true, isWindingUp:true,
+      gripX:x*scale, gripY:-y*scale, volley, lane, slope, hitIds:new Set(),
+      headingX:shot.direction*Math.cos(angle), headingY:slope, targetId:null};
     if (kind === 'boomerang') {
-      aimSisterThrow(wave, bounds);
-      return { ...wave, speed: Math.max(40, wave.speed), radius: .8, isPiercing: true, isWindingUp: true };
+      return {...wave, throwBounds:{...bounds}, speed:Math.max(40,shot.speed)*Math.hypot(1,slope),
+        isPiercing:true};
     }
-    return { ...wave, speed: 20, radius: .7, remaining: 40, flightBounds: { ...bounds },
-      headingX: wave.direction * Math.cos(angle), headingY: Math.sin(angle), targetId: null };
+    return {...wave, speed:kind==='snowflake'?25:20, remaining:90, flightBounds:{...bounds}};
   });
 }

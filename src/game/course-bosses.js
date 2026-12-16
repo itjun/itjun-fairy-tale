@@ -24,7 +24,7 @@ function forest({b,a,t,x,h,shots}) {
   const high = b.isEnraged && b.attackIndex % 2 === 0;
   const lane = high ? 5.4 : 0;
   b.warningY = a.y + lane + .8;
-  b.hint = high ? '桥在摇，从缺口落到树桩！' : '树根来了，跳上吊桥！';
+  b.hint = high ? '桥在摇，从缺口落到树桩！' : '跳起抓藤，向前荡高再跳上桥！';
   if (b.isWarning) {
     b.y = mix(b.y, a.y + lane * .6, .045);
     if (t >= 2.3) {
@@ -114,7 +114,7 @@ function sky({b,a,p,t,x,h,shots}) {
   const dir = b.isEnraged ? -1 : 1;
   b.y = a.y+3.25+Math.sin(b.elapsed*3)*.3;
   b.hint = b.progress===2 ? (dir>0 ? '松开跳跃，落到右岛！' : '松开跳跃，落到左岛！') :
-    b.progress ? '按住跳跃，飘过风车！' : (dir>0 ? '在左岛跳起，按住跳跃开伞！' : '在右岛跳起，按住跳跃开伞！');
+    b.progress ? '按住跳跃，飞过风车！' : `在${dir>0 ? '左' : '右'}岛跳起，按住跳跃展开滑翔翼！`;
   if (p.gliding && h>8.6 && (x-12)*dir < -4) b.progress = 1;
   if (p.gliding && h>7.6 && (x-12)*dir >= 0 && b.progress) b.progress = 2;
   if (b.progress===2 && p.ground?.islandSide===dir) {

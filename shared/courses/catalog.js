@@ -1,11 +1,11 @@
 // 传统关卡目录。布局是写死的一条路，不按种子重抽。
 export const COURSE_WORLDS = Object.freeze([
-  Object.freeze({ id: 'forest', name: '梦幻森林', themeId: 'forest', landmark: 'forest', color: '#347d73', backdrop: 'landscape-forest', blurb: '跳上树枝，找找树屋里的画片', coin: 'mushroom', enemy: 'jelly', skin: 'root', hazard: 'thorns' }),
-  Object.freeze({ id: 'cave', name: '地下洞穴', themeId: 'desert', landmark: 'desert', color: '#aa6540', backdrop: 'landscape-desert', blurb: '靠近亮星，再按跳跃', coin: 'star', enemy: 'wool', skin: 'rock', hazard: 'thorns' }),
-  Object.freeze({ id: 'mushroom', name: '蘑菇王国', themeId: 'meadow', landmark: 'rainbow', color: '#8a8d35', backdrop: 'level-meadow', blurb: '踩上蘑菇，按住跳跃弹得高', coin: 'mushroom', enemy: 'mushroom', skin: 'bank', hazard: 'thorns' }),
-  Object.freeze({ id: 'snow', name: '冰雪山脉', themeId: 'snow', landmark: 'snow', color: '#7376bb', backdrop: 'level-snow', blurb: '跳上彩旗绳，滑到屋顶去', coin: 'snowflake', enemy: 'jelly', skin: 'ice', hazard: 'thorns' }),
-  Object.freeze({ id: 'sky', name: '天空岛屿', themeId: 'cartoon', landmark: 'cartoon', color: '#b4556c', backdrop: 'level-cartoon', blurb: '按住跳跃，乘风飞起来', coin: 'balloon', enemy: 'puff', skin: 'cloud', hazard: 'thorns' }),
-  Object.freeze({ id: 'castle', name: '水晶城堡', themeId: 'sweet', landmark: 'sweet', color: '#4f8eaa', backdrop: 'landscape-sweet', blurb: '跟着亮起来的琴键跳', coin: 'icecream', enemy: 'jelly', skin: 'cookie', hazard: 'steam' }),
+  Object.freeze({ id: 'forest', name: '梦幻森林', themeId: 'forest', landmark: 'forest', color: '#347d73', backdrop: 'landscape-forest', blurb: '跳向绿藤，荡高了再按跳跃', coin: 'mushroom', enemy: 'jelly', skin: 'root', hazard: 'thorns' }),
+  Object.freeze({ id: 'cave', name: '地下洞穴', themeId: 'desert', landmark: 'desert', color: '#aa6540', backdrop: 'landscape-desert', blurb: '跳进金沙，冲出来再借光跳', coin: 'star', enemy: 'wool', skin: 'rock', hazard: 'thorns' }),
+  Object.freeze({ id: 'mushroom', name: '蘑菇王国', themeId: 'meadow', landmark: 'rainbow', color: '#8a8d35', backdrop: 'level-meadow', blurb: '踩中间向上弹，踩伞边斜着飞', coin: 'mushroom', enemy: 'mushroom', skin: 'bank', hazard: 'thorns' }),
+  Object.freeze({ id: 'snow', name: '冰雪山脉', themeId: 'snow', landmark: 'snow', color: '#7376bb', backdrop: 'level-snow', blurb: '顺坡起跳，按住滑翔，松开落上彩旗绳', coin: 'snowflake', enemy: 'jelly', skin: 'ice', hazard: 'thorns' }),
+  Object.freeze({ id: 'sky', name: '天空岛屿', themeId: 'cartoon', landmark: 'cartoon', color: '#b4556c', backdrop: 'level-cartoon', blurb: '下落时按住跳跃，展开滑翔翼', coin: 'balloon', enemy: 'puff', skin: 'cloud', hazard: 'thorns' }),
+  Object.freeze({ id: 'castle', name: '水晶城堡', themeId: 'sweet', landmark: 'sweet', color: '#4f8eaa', backdrop: 'landscape-sweet', blurb: '踩鼓顶响金钟，跟着亮键跳', coin: 'icecream', enemy: 'jelly', skin: 'cookie', hazard: 'steam' }),
 ]);
 
 // 九颗地图针进哪个世界。草原并进森林，海边并进天空，小镇并进城堡。

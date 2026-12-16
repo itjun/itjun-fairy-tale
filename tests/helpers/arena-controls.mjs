@@ -14,10 +14,12 @@ export function playArena(g) {
   if (b.isDefeated) { g.keys.add('KeyD'); return; }
   switch (a.layout) {
     case 'forest':
-      move(9,1);
+      if (p.vine) { if (p.angle > .45) jump(); break; }
+      if (p.arc) break;
+      move(b.warningY-a.y>3 || h>4 ? 14 : 2.9,1);
       if (b.warningY-a.y>3) {
         if (h>4 && p.isGrounded) { g.keys.add('KeyS'); jump(); }
-      } else if (h<5.3) rise();
+      } else if (h<5.3 && p.isGrounded) jump();
       break;
     case 'cave': {
       if (weak) { move(12,-1); if (h<4) rise(); break; }
