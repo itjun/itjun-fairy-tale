@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>僵尸小镇 第六稿</title>
+<style>
+@font-face{font-family:wen;src:url('../../../public/fonts/LXGWWenKai-Regular.woff2');font-display:swap}
+:root{--ink:#193653;--blue:#1b548b;--line:#d8c7a9;--paper:#fff9ea;--gold:#ffcf4f;--red:#af402d;--hand:wen,"Kaiti SC",KaiTi,serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper) url('../../../public/assets/paper-texture.webp') center/560px;background-blend-mode:soft-light;font:16px/1.65 system-ui,"PingFang SC",sans-serif}
+button,h1,h2,h3,.hand,summary{font:700 1em/1.3 var(--hand);color:var(--ink)}
+button{padding:0;border:none;background:none;cursor:pointer;touch-action:manipulation;display:inline-flex;gap:.38em;align-items:center;justify-content:center;flex-shrink:0}
+button:hover{color:var(--red)}button:focus-visible,summary:focus-visible{outline:3px solid #1980cf;outline-offset:2px}
+button:disabled{opacity:.42;cursor:default}
+button img{object-fit:contain}img{display:block;user-select:none;-webkit-user-drag:none}
+svg{vertical-align:middle;flex:none}p,h1,h2,h3,figure{margin:0}
+main{width:min(95%,1600px);margin:auto}
+header,nav,.line,.brand,.tools,.group,.row,.switch,footer{display:flex;align-items:center}
+header,.line,.tools,.row,footer{justify-content:space-between;gap:10px}
+header{padding:12px 0 10px;border-bottom:1.5px solid var(--line)}
+.brand{gap:10px;white-space:nowrap}.brand img{width:clamp(46px,4.7vw,74px);transform:rotate(-11deg)}h1{font-size:clamp(27px,2.6vw,42px);letter-spacing:.035em}
+.stamp{color:var(--red);font:700 16px var(--hand);border:2px solid;border-radius:5px;padding:1px 6px;transform:rotate(-6deg)}
+nav{gap:clamp(14px,2.4vw,44px)}nav button{position:relative;font-size:clamp(17px,1.42vw,23px);padding:9px 1px}
+nav button[aria-current]{color:var(--red)}
+nav button[aria-current]:after{content:"";position:absolute;bottom:-3px;left:0;width:100%;background:#f1ae28;height:6px;transform:rotate(-1deg);border-radius:70% 9% 60% 10%}
+.tools{flex-wrap:wrap;margin:16px 0 13px;min-height:41px}.group,.switch{gap:7px}.group{flex-wrap:wrap}
+.chip,.switch button,.pill{background:#fffdf4;border:1.4px solid #c1b294;border-radius:10px;padding:7px 12px;min-height:39px;font-size:17px}
+.switch button.on,.chip.on,.pill.on{background:#ffdf85;border-color:#b57b20;color:#553b1d}
+.chip:hover,.pill:hover,.switch button:hover{border-color:#a15124}
+.zoom{min-width:56px;text-align:center;font-weight:600}.square{width:39px;padding:0}.primary{background:var(--blue);border:2px solid #143c63;color:white;padding:9px 18px;border-radius:14px;box-shadow:0 3px #143c63;font-size:19px}
+.primary:hover{background:#23669e;color:white;transform:translateY(-1px)}
+.spread{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,24vw,376px);gap:clamp(20px,2vw,38px);align-items:start}
+.atlas{position:relative;overflow:hidden;aspect-ratio:3/2;touch-action:pan-y;isolation:isolate;cursor:zoom-in}
+.frame,.atlas,.scene,.thumb{border-radius:17px;box-shadow:0 0 0 2px #65472e,0 4px 0 #58391f24;overflow:hidden}
+#paper,.bleed,.marks,.sky{position:absolute;inset:0;width:100%;height:100%}
+#paper{transform-origin:0 0;container-type:inline-size}.marks,.sky{pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);background:#fff9ea;border:.2cqw solid #593a28;box-shadow:0 .25cqw #50322277;border-radius:2cqw;padding:.23cqw 1.1cqw .37cqw;font-size:2.05cqw;white-space:nowrap;gap:.4cqw}
+.pin.active,.pin:hover{background:var(--gold);color:#302911;z-index:5}
+.pin.jump{font-size:1.55cqw;background:#e2fffc;padding:.28cqw .68cqw;border-color:#176d75;color:#085b66}
+.pin.jump:hover{background:var(--gold)}
+.pin.hot{font:800 1.95cqw system-ui;color:white;background:#a93f22;border:.2cqw solid white;width:3.6cqw;height:3.6cqw;padding:0}
+.pin.hot:hover,.pin.hot.active{background:#173f62}
+.note{display:flex;align-items:center;gap:7px;color:#566572;font-size:14px;margin-top:13px;flex-wrap:wrap}
+.side h2,.title{font-size:clamp(23px,2vw,32px)}
+.side h3{font-size:21px}.side p,.text{color:#465765;line-height:1.7;font-size:clamp(15px,1.1vw,18px)}
+.side p{margin:10px 0 14px}.side .primary{width:100%}
+hr{border:none;border-top:2px dashed var(--line);margin:19px 0 15px}
+.thumb{position:relative;display:block;width:100%;border-radius:11px;margin:12px 0 0;aspect-ratio:16/9}
+.thumb:hover{outline:3px solid #eca427}
+.side .thumb .scene,.mini .scene{box-shadow:none;border-radius:0}
+.row{width:100%;text-align:left;gap:12px;font-size:18px;padding:8px 0;border-bottom:1px solid #dfd3bc}.row>span{flex:1}.row img{width:45px;height:44px}.row small{display:block;font:14px/1.6 system-ui;color:#54636c}.row.on{color:var(--red)}
+.eyebrow{font:700 16px/1.6 var(--hand);color:var(--red)}
+.caption{color:#556575;font-size:14px}.section{margin-top:23px}.section h2{font-size:25px}
+footer{border-top:1px solid var(--line);padding:15px 0 24px;color:#645f57;font-size:14px;flex-wrap:wrap;margin-top:22px}
+.scene{display:block;position:relative;isolation:isolate;aspect-ratio:16/9;width:100%;container-type:inline-size;background:#d9caa3}
+.scene .bleed{object-fit:fill}.actor,.spot,.hud,.dot,.star,.miniPin{position:absolute;pointer-events:none}
+.actor,.spot,.star{transform:translate(-50%,-100%);height:auto;filter:drop-shadow(0 .32cqw .09cqw #372c1d59)}
+.spot img,.star img,.actor img,.actor canvas{width:100%;display:block}
+.star{filter:drop-shadow(0 0 .5cqw #fffcd8) drop-shadow(0 0 .15cqw #a94b10)}
+.hud{background:#fff8e9f5;border:.23cqw solid #493325;border-radius:1.3cqw;padding:.48cqw 1cqw;box-shadow:0 .26cqw #3921144d;font:700 2cqw/1.22 var(--hand);color:#142e4d;display:flex;align-items:center;gap:.5cqw}
+.hud img{width:2.45cqw}.bar{height:1.25cqw;width:9.2cqw;border:.17cqw solid #592839;border-radius:2cqw;background:#eac4b4;overflow:hidden}.bar i{display:block;background:#e94b54;height:100%}
+.radar{position:absolute;top:2.7%;right:1.65%;width:17.5%;border:.23cqw solid #402921;box-shadow:0 0 0 .25cqw ivory,0 .44cqw #24170866;border-radius:1.15cqw;overflow:hidden;background:#6f9b70}
+.radar svg{display:block;width:100%}.radar b{display:block;font:700 1.72cqw/1.4 var(--hand);color:#fff9e7;background:#173756;text-align:center}
+.zones{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin:14px 0}
+.zones button{padding:5px 1px;border:1.5px solid transparent;font-size:clamp(15px,1.25vw,20px);border-radius:13px;gap:5px}
+.zones button.on{border-color:#bb882b;background:#ffe69f}.zones img{width:clamp(33px,3.7vw,59px);height:clamp(34px,3.7vw,59px)}
+.locator{position:relative;display:block;width:100%;aspect-ratio:3/2;border-radius:10px;overflow:hidden;margin-top:13px}
+.locator img{width:100%}.locator i{position:absolute;transform:translate(-50%,-50%);background:#f54539;border:3px solid white;width:7%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 2px #aa1b0b}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}.steps button{display:block;text-align:left;padding:6px;border:2px solid transparent;border-radius:11px;font-size:18px}
+.steps button.on{border-color:#b87c20;background:#ffe69f}.steps .mini{display:block;margin-bottom:6px}
+.time{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.choices{display:flex;gap:10px;flex-wrap:wrap}.choices .chip{flex:1}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
+th{font:700 19px var(--hand)}td img{width:54px}
+dialog{padding:0;background:var(--paper);border:0;border-radius:18px;width:min(96vw,148vh);overflow:auto}dialog::backdrop{background:#132035db}
+dialog .line{padding:12px 18px;flex-wrap:wrap}dialog .scene{border-radius:0;box-shadow:none}
+@media(max-width:1180px){.zones button{flex-direction:column}.side .row{padding:5px 0}.side p{margin:6px 0 10px}.row img{width:34px;height:34px}.side hr{margin:12px 0}.chip,.switch button{padding:6px 9px;font-size:16px}.square{width:34px}.spread{gap:16px;grid-template-columns:minmax(0,1fr) 262px}}
+@media(max-width:940px){header{flex-direction:column;padding-bottom:7px}nav{justify-content:space-between;width:100%;gap:0}.spread{display:block}.side{margin:18px 0}.side .thumb,.side .locator{width:min(100%,410px)}.side .primary{width:auto;min-width:200px}.zones{display:flex;overflow:auto}.zones button{width:76px}.tools{margin:10px 0}.pin{font-size:2.5cqw}.steps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:610px){nav button{font-size:15px;flex-direction:column}.line{flex-wrap:wrap}.stamp{font-size:13px}.chip,.switch button,.pill{padding:5px 8px;font-size:15px;min-height:36px}.group,.switch{gap:5px;flex-wrap:wrap}.tools{gap:6px}.pin{font-size:3.15cqw;padding:.3cqw .72cqw}.pin.jump{font-size:2.65cqw}.atlas,.scene{border-radius:10px}td,th{padding:6px;font-size:14px}.note{font-size:13px}.zones{margin:8px 0}.zones button{width:70px}.steps{gap:6px}.spread{margin-top:8px}}
+</style>
+<main>
+<header><div class="brand"><img src="../../../public/town/walker.webp" alt=""><h1>僵尸小镇</h1><span class="stamp">第六稿</span></div><nav></nav></header>
+<div id="view"></div>
+<footer><span>第六稿设计预览　画面与路线为示意，尚未接入游戏。</span><span>每晚 5 分钟　开局 5 条命　撑到天亮就赢</span></footer>
+</main>
+<dialog><div class="line" id="bar"></div><div id="full"></div></dialog>
+<script>
+const $=s=>document.querySelector(s)
+const root='../../../public/',art=k=>root+'town/'+k+'.webp',asset=k=>root+'assets/'+k+'.webp'
+const icons={map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16M15 5v16',play:'M7 6h10q3 0 4 6l1 5q0 5-6-1H8q-6 6-6 1l1-5Q4 6 7 6 M6 11h4m-2-2v4M15 12h.3m2-2h.3',stomp:'M9 20l-6-6 6-6 6 6-6 6zM10 7l4-4 7 7-4 4M17 17l3 3M17 21h-2M21 16v-2',moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11zM17 2v6M14 5h6',book:'M12 6Q8 3 2 5v15Q7 18 12 21Q17 18 22 20V5Q16 3 12 6v15',pin:'M20 10q0 4-8 12Q4 14 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0',path:'M3 18c0-5 12-3 12-6S6 11 6 7s11-2 14-4',wall:'M2 5h20v14H2zM2 12h20M8 5v7m8 0V5m-4 7v7',right:'M4 12h16m-7-7 7 7-7 7',next:'M9 5l7 7-7 7',prev:'M15 5l-7 7 7 7',plus:'M12 4v16M4 12h16',minus:'M4 12h16',big:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',close:'M5 5l14 14M19 5 5 19',reset:'M3 11a9 9 0 1 1 3 8M3 4v7h7'}
+const ico=k=>'<svg width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'
+const img=(src,alt='')=>'<img src="'+src+'" alt="'+alt+'">'
+const btn=(label,act,cls='',on,title='')=>'<button class="'+cls+(on?' on':'')+'" '+(on===undefined?'':'aria-pressed="'+!!on+'" ')+(title?'aria-label="'+title+'" title="'+title+'" ':'')+'onclick="'+act+'">'+label+'</button>'
+const pct=(x,y,w=1536,h=1024)=>'left:'+100*x/w+'%;top:'+100*y/h+'%'
+const places=['风车麦田','月亮钟楼','水车磨坊','萤火果园','灯火广场','星河双桥','星星乐园','积木车站','灯塔海湾','磨坊溪石','海湾礁石']
+const stamps=['mill','clock','wheel','apples','duck','bridge','fair','train','beacon']
+const pins=[[244,97],[754,282],[1321,48],[288,553],[557,342],[1065,440],[209,827],[650,960],[1368,874],[1355,291],[1007,992]]
+const points=[[268,275],[762,202],[1264,215],[300,461],[553,495],[994,527],[217,761],[750,889],[1260,822],[1354,240],[999,945]]
+let tab=0,place=4,fx=true,clean=false,showRun=false,step=1,night=0,track=0,tick=4,ring=-1,gate=0
+const layers=[true,false,false,false]
+let zoom=1,dx=0,dy=0,hop=0
+const landings=[[[215,139],[236,139],[252,139],[269,139],[288,142]],[[52,171],[115,172],[175,144],[247,133],[316,148],[366,114],[431,111]]]
+function go(t,i=place){
+ tab=t;place=i;clean=false;showRun=false;fx=i<9;hop=0
+ render();window.scrollTo(0,0)
+}
+function render(){
+ $('nav').innerHTML=['全镇地图','九区游玩','大脚拆墙','七晚冒险','玩法手册'].map((n,i)=>btn(ico(['map','play','stomp','moon','book'][i])+n,'go('+i+')').replace('<button ',i===tab?'<button aria-current="page" ':'<button ')).join('')
+ $('#view').innerHTML=[atlas,district,giant,evenings,guide][tab]()
+ if(tab===0) wire()
+ document.querySelectorAll('canvas').forEach(drawGirl)
+ if(tab===1)$('.zones .on')?.scrollIntoView({block:'nearest',inline:'nearest'})
+}
+
+const roads=[
+'M542 503 Q492 503 450 482 C395 464 341 457 374 394 Q408 344 329 298 Q394 278 382 232 Q413 174 491 184 Q521 185 548 176 Q549 218 638 237 Q712 251 764 252 Q784 278 733 312 Q704 356 633 360 Q571 344 552 405 Q469 439 542 503',
+'M552 406 Q570 352 615 360 Q698 371 736 308 Q782 272 762 250 Q857 262 911 217 Q1004 163 918 144 Q982 80 1085 139 Q1090 193 1152 220 Q1219 209 1260 223 L1290 230 L1421 248 Q1529 308 1417 331 Q1340 343 1335 379 Q1218 409 1169 366 Q1084 314 1021 366 Q959 349 927 384 Q913 403 862 404 Q770 394 761 450 L688 468 Q596 524 542 503',
+'M540 503 Q455 562 555 599 Q531 645 550 680 Q587 730 514 768 Q527 832 606 805 Q685 705 749 773 Q869 791 786 852 Q804 883 834 894 L864 952 L1120 943 Q1143 891 1212 887 Q1300 833 1353 814 Q1324 803 1264 839 Q1249 820 1152 819 Q1007 780 1097 730 Q1173 677 1202 660 Q1171 614 1162 574 Q1122 523 1082 530 Q1026 479 966 534 L893 537 Q786 495 758 451 L688 468 Q621 524 540 503',
+'M540 503 Q480 501 422 479 Q370 519 310 522 Q245 552 209 572 Q181 608 232 617 Q280 646 215 671 Q160 657 94 701 Q11 756 125 805 Q202 846 295 821 Q343 819 376 799 Q431 780 512 767 Q550 828 605 800 Q709 716 749 774 Q877 801 788 856 Q876 798 749 774 Q685 713 607 812 Q550 845 512 767 Q581 733 559 695 Q495 658 554 591 Q444 539 540 503'
+]
+const loops=[
+ ['田园环线','果园、麦田、钟楼',0,'#096455','从西门钻进果园，借麦浪上坡。到钟楼踩铃，穿拱门回市集。'],
+ ['山河环线','钟楼、磨坊、溪石、红桥',2,'#204caf','顺山腰到水车边，跳过三块溪石。东岸沿弯道下山，过红桥回家。'],
+ ['海岸环线','车站、礁石、灯塔、木桥',8,'#aa3617','下站台，踩五块礁石去灯塔。贴着崖顶北上，过木桥回广场。'],
+ ['游乐环线','果园、乐园、车站',6,'#6c2d98','从湖边小路去花院，跳过矮墙，从车站北边的山坡回到广场。']
+]
+const gates=[
+[3,'果园 → 麦田','救出小猫，打开北边的木栏。','M251 509 Q220 443 248 364 Q238 332 252 297',251,361],
+[1,'钟楼 → 广场','踩金铃，铁栅升起，穿拱门进老街。','M757 171L763 255Q803 302 702 345Q561 364 551 411',766,227],
+[2,'磨坊 → 双桥','转水车露出浅滩。水涨时也能跳溪石。','M1224 156Q1221 215 1294 225L1425 249Q1550 320 1333 363Q1255 411 1170 366',1280,214],
+[5,'木桥 → 车站','推开货车，顺西岸货运路往南。','M970 536 L894 538 Q808 575 858 640 Q902 695 818 716 Q728 754 809 809 Q846 837 784 863',857,636],
+[6,'乐园 → 果园','踩蹦床翻过矮墙，从里面打开花门。','M228 761Q261 731 218 665Q278 625 220 613Q152 575 253 533',219,645],
+[8,'车站 → 灯塔','点灯照亮礁顶，退潮后沙滩也能走。','M836 889L865 950L1122 942Q1133 898 1191 894Q1240 896 1256 840Q1290 811 1356 810',1153,897],
+[4,'广场 → 乐园','把大脚引到裂墙边，跺开西南巷。','M530 489Q471 528 436 548 Q330 597 371 617 Q406 685 260 677',463,523]]
+const barriers='M65 169 Q140 111 191 126M128 260Q232 320 347 265M301 168 Q500 144 527 176M627 196Q712 242 733 236M787 234Q884 217 891 172M1101 214Q1148 241 1212 212M1181 364Q1280 412 1334 362M1361 435Q1440 500 1517 451M143 410Q210 532 398 473M182 378 Q264 333 340 368M416 439Q388 358 518 352M451 497L504 527M543 548L624 567M79 732Q72 809 304 806L359 783M276 900Q359 856 422 864M508 931Q719 933 818 918M993 687L912 717M1078 764Q1124 813 1212 809'
+function path(d,c,w=6,dash=''){
+ return '<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="'+dash+'"/>'
+}
+const ribbon=(d,c,w=8,dash='')=>path(d,'#fffbdf',w+5,dash)+path(d,c,w,dash)
+function mapInk(){
+ const lines=roads.map((r,i)=>ring===i||layers[1]&&ring<0?ribbon(r,loops[i][3],ring===i?9:6):'').join('')
+ const extra=[gates[0][3],gates[6][3]].map(d=>path(d,'#734229',15)+path(d,'#ffe3a1',12)+path(d,'#d49c61',9,'2 6')).join('')+gateArt(251,361,false)+gateArt(764,248,false)+'<g transform="translate(444 503) rotate(25)">'+wall(false).replace('77 196','0 0')+'</g>'
+ return '<svg class="marks" viewBox="0 0 1536 1024">'+extra+(ring>=0?'<rect width="1536" height="1024" fill="#1b244c" opacity=".19"/>':'')+lines+(layers[2]?gates.map((g,i)=>ribbon(g[3],i===gate?'#ec511a':'#8d4432',i===gate?11:6,'12 14')).join(''):'')+(layers[3]?ribbon(barriers,'#712687',7,'20 8')+[[311,329,28],[144,492,25],[626,496,30],[472,452,26],[816,880,29],[568,884,40],[963,621,35],[1315,790,25],[151,745,35],[837,472,22]].map(([x,y,r])=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#ce3f1133" stroke="white" stroke-width="10"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="#bd3314" stroke-width="6"/>').join(''):'')+'</svg>'
+}
+function filter(i){layers[i]=!layers[i];if(i===1||i===2)ring=-1;if(i===1)layers[2]=false;render()}
+function pick(i){ring=ring===i?-1:i;layers[1]=layers[2]=false;render()}
+function atlas(){
+ let i=ring<0?place:loops[ring][2],g=gates[gate]
+ return '<div class="tools"><div class="group">'+['地名','主路','七条近道','墙与障碍'].map((s,j)=>btn(ico(['pin','path','map','wall'][j])+s,'filter('+j+')','chip',layers[j])).join('')+'</div><div class="group">'+btn(ico('minus'),'scaleMap(-.5)','chip square',undefined,'缩小')+'<span class="zoom"></span>'+btn(ico('plus'),'scaleMap(.5)','chip square',undefined,'放大')+btn(ico('reset')+'全镇','reset()','chip')+'</div></div>'+
+ '<div class="spread"><div><div class="atlas"><div id="paper"><img class="bleed" src="v6/town.png" alt="沿山河铺开的九个街区，东北有三块溪石，南岸有五块礁石">'+mapInk()+(layers[0]?pins.map(([x,y],j)=>'<button class="pin '+(j===i?'active ':'')+(j>8?'jump':'')+'" style="'+pct(x,y)+'" onclick="go(1,'+j+')">'+places[j]+'</button>').join(''):'')+
+ (layers[2]?gates.map((q,j)=>'<button class="pin hot '+(j===gate?'active':'')+'" style="'+pct(q[4],q[5])+'" onclick="gate='+j+';render()" aria-label="'+q[1]+'">'+(j+1)+'</button>').join(''):'')+'</div></div><div class="note">'+ico('pin')+(layers[3]?'紫色虚线标出主要墙与围栏，红圈标出障碍。':'点地名看游玩画面，点空地放大，拖动看周围。')+'　规划尺寸 19,200 × 12,960</div></div><aside class="side">'+
+ (layers[2]?'<h2>抄条近道</h2><p>点编号看入口。打开后这晚一直能走，原来的大路也保留。</p>'+gates.map((q,j)=>btn('<span>'+(j+1)+'　'+q[1]+(gate===j?'<small>'+q[2]+'</small>':'')+'</span>'+ico('next'),'gate='+j+';render()','row',gate===j)).join('')+'<br>'+btn('看'+places[g[0]]+ico('right'),gate===6?'go(2)':'go(1,'+g[0]+')','primary'):
+ '<div class="line"><h2>'+(ring<0?(i===4?'从广场出发':places[i]):loops[ring][0])+'</h2><span class="eyebrow">'+(ring<0?'游玩预览':'路线预览')+'</span></div>'+btn(scene(i,true),'go(1,'+i+')','thumb',undefined,'进入'+places[i])+'<p>'+(ring<0?info[i][2]:loops[ring][4])+'</p>'+btn('看'+places[i]+ico('right'),'go(1,'+i+')','primary')+'<hr><div class="line"><h3>四条环线</h3><span class="caption">点选看走法</span></div>'+loops.map(([name,h,k,c],j)=>btn(img(art(stamps[k]))+'<span style="color:'+c+'">'+name+'<small>'+h+'</small></span>'+ico('next'),'pick('+j+')','row',ring===j)).join(''))+'</aside></div>'
+}
+function applyScale(){
+ let box=$('.atlas'),w=box.clientWidth,h=box.clientHeight
+ dx=Math.min(0,Math.max(dx,w*(1-zoom)));dy=Math.min(0,Math.max(dy,h*(1-zoom)))
+ $('#paper').style.transform='translate('+dx+'px,'+dy+'px) scale('+zoom+')'
+ $('.zoom').textContent=Math.round(zoom*100)+'%'
+ box.style.cursor=zoom>1?'grab':'zoom-in';box.style.touchAction=zoom>1?'none':'pan-y'
+}
+function scaleMap(d,x=.5,y=.5){
+ const box=$('.atlas'),z=Math.min(4,Math.max(1,zoom+d))
+ dx=x*box.clientWidth*(1-z/zoom)+dx*z/zoom;dy=y*box.clientHeight*(1-z/zoom)+dy*z/zoom;zoom=z;applyScale()
+}
+function reset(){zoom=1;dx=dy=0;ring=-1;layers.splice(0,4,true,false,false,false);render()}
+function wire(){
+ const b=$('.atlas');applyScale()
+ let start
+ b.onpointerdown=e=>{if(e.target.closest('button'))return;start=[e.clientX,e.clientY,dx,dy];b.setPointerCapture(e.pointerId)}
+ b.onpointermove=e=>{if(!start)return;dx=start[2]+e.clientX-start[0];dy=start[3]+e.clientY-start[1];applyScale()}
+ b.onpointercancel=()=>start=null
+ b.onpointerup=e=>{if(!start)return;let r=b.getBoundingClientRect();if(Math.hypot(e.clientX-start[0],e.clientY-start[1])<5)scaleMap(zoom===4?-3:1,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);start=null}
+}
+addEventListener('resize',()=>{if(!tab)applyScale()})
+
+const sisterOutline=()=>new Path2D('M0 627 V250 H200 V138 L207 122 L196 96 Q168 -18 318 -16 Q462 -15 434 95 L422 123 L430 144 V250 H627 V627Z')
+const makeTail=()=>new Path2D('M-5 5 C6 -36 54 -41 74 -2 C99 44 67 117 118 149 Q98 154 77 141 L85 154 C25 142 32 77 28 45 Q24 12 -5 14 Z')
+function hairTie(c,path,color,shine){
+ c.strokeStyle='#271f26';c.lineWidth=25;c.stroke(path)
+ c.strokeStyle=color;c.lineWidth=15;c.stroke(path)
+ c.strokeStyle='#ffd9cb';c.lineWidth=4;c.stroke(shine)
+}
+function drawSister(c,swing,art,tie='#f578a7'){
+ const tailShape=makeTail()
+ c.save();c.lineJoin='round';c.lineCap='round'
+ for(const side of [-1,1]){
+  c.save();c.translate(side<0?207:420,side<0?88:85)
+  c.rotate(swing);c.scale(side,1)
+  c.fillStyle='#242225';c.strokeStyle='#1d1b1e';c.lineWidth=10
+  c.fill(tailShape);c.stroke(tailShape)
+  c.clip(tailShape)
+  for(let i=0;i<24;i++){
+   c.strokeStyle=['#141416','#3c393d','#242326','#484446','#19191a'][i%5]
+   c.lineWidth=2+i%4;c.beginPath();c.moveTo(-4,17-i)
+   c.bezierCurveTo(38+i*2,-13-i*3,11+i*2.8,144-i*2,87+i*1.5,156-i*.23);c.stroke()
+  }
+  c.strokeStyle='#ece2d6';c.lineWidth=2.5
+  c.stroke(new Path2D('M17 -10 Q40 -26 56 -8 M62 19 C68 35 64 51 69 77 M48 89 Q51 113 64 126'))
+  c.restore()
+ }
+ c.save();c.clip(sisterOutline());c.drawImage(art,0,0,627,627);c.restore()
+ c.strokeStyle='#211f22';c.lineWidth=12
+ c.stroke(new Path2D('M211 147 Q207 119 207 92 M418 149 Q422 116 420 86'))
+ for(const side of [-1,1]){
+  c.save();c.translate(side<0?204:423,side<0?88:85);c.scale(side,1)
+  hairTie(c,new Path2D('M-4 -12 Q10 -4 11 16'),tie,new Path2D('M-3 -14 L3 -9'))
+  c.restore()
+ }
+ c.restore()
+}
+const info=[
+ ['借风推草捆','顺着麦浪跑！','把追兵引到斜坡，再靠近圆草捆。借风滚下去，能撞翻一整排。','绕风车走北边，或穿过右上谷仓去钟楼。左下果树旁能回果园。',[3,1]],
+ ['金铃开拱门','叮！它们晕啦','先把铁锅僵尸引上平台。踩响右侧金铃，钟声震晕身边的追兵，右下拱门的铁栅升起。','穿过拱门进老街，或沿正南的大台阶回广场。西边的斜坡通麦田。',[4,0,2]],
+ ['开闸冲走追兵','水退了，过河！','扳动水车边的木杆，第一股水冲走浅滩上的追兵，水退后露出石滩。','从左边的洞口绕回钟楼。沿右岸去双桥，水涨时可以跳三块溪石。',[9,5,1]],
+ ['撞树救小猫','苹果滚下来啦！','从湖边绕到树下，撞落苹果。救出小猫，它会帮忙捡星星，还能推开北边的木门。','北门直通麦田。绕西边湖岸去乐园，东边的弯道能回广场。',[0,6,4]],
+ ['喷泉推开追兵','冲呀，小鸭子！','绕喷泉把追兵聚到一起，踩下踏板，水花把它们推开。等水池蓄满，还能再用。','北上钟楼，西去果园，向东过双桥。南面通车站，西南角裂墙后还藏着去乐园的小巷。',[3,5,7,1]],
+ ['木桥边的货运路','沿河跑，去车站！','红桥前面有门板僵尸。换木桥过河，推开西岸挡路的货车，沿着水边直接去车站。','两桥轮流亮灯提示出口。过红桥回老街，顺东岸往南走能去灯塔。',[7,8,9,4]],
+ ['蹦床越墙','跳过去，甩掉它们！','在紫色蹦床上按跳跃，越过矮墙。跑进北边的花院，从里面打开通往果园的小门。','木马旁有条弯路通车站。绕摩天轮走西门，或从花院两侧撤回。',[3,7]],
+ ['让火车扫开追兵','呜——火车来啦！','踩下汽笛踏板，路灯闪两下，列车驶过轨道。车开动前，车厢里的家人先回到同侧站台。','绕货箱走东北的仓库，接河岸去双桥。南面石阶下到沙滩，可以跳礁石去灯塔。',[5,10,6,4]],
+ ['点亮海湾','跟着灯光走！','靠近塔门让灯光扫过海岸，照到的小僵尸会停一会儿。退潮后，沙滩上出现一条近路。','涨潮就沿高处石墙跑，左下角台阶能去礁石。北面山路绕回双桥。',[10,5]],
+ ['三块溪石','再跳一块！','从磨坊往东岸跳。看准金边石头，按一下只跳一块，连同上岸一共四跳。','青蛙会跟跳，落地前先有影子。它不会抢走唯一的落脚点。站稳后可以原路返回。',[2,5]],
+ ['五块海湾礁石','大礁石上歇一歇','从车站下海滩，沿五块礁石跳到灯塔，一共六跳。中间的大礁石可以站稳再看方向。','落空会回到上一块石头，松开再按才能继续。涨潮前会冒泡，始终留有能跳的落点。',[7,8]]
+]
+// 坐标对应每张新图的地面，脚底、机关和小地图共用定位。
+const shots=[
+ [[235,151],[245,151],[[113,151],[151,93],[157,66],[268,145],[302,122],[365,94],[410,101],[176,210],[296,190],[93,110],[64,167],[336,73]],[[206,171],[216,103],[382,97]],'M9 141Q89 203 116 143Q121 115 94 109C-15 98 12 8 102 21Q174 24 149 83L111 148Q189 169 221 137L250 140Q352 107 376 90L425 54 M230 148Q130 236 183 243Q194 179 287 190Q322 119 416 149Q481 136 377 91'],
+ [[298,153],[373,120],[[229,146],[256,114],[184,162],[136,167],[83,146],[258,195],[348,145],[429,141],[404,198],[65,95],[343,66],[200,118]],[[278,129],[335,150],[240,217]],'M0 135Q40 106 49 68Q138 13 162 89L210 124Q266 166 334 88Q390 16 467 42M38 207Q45 130 123 157Q199 179 256 149L377 120M245 282L241 175L253 68 M268 167Q351 124 419 140Q522 192 386 235L406 210'],
+ [[170,118],[207,147],[[107,114],[60,95],[37,112],[153,167],[224,134],[281,148],[330,167],[284,105],[327,97],[91,188],[60,219],[230,194]],[[152,116],[265,142],[286,133]],'M0 94Q95 115 162 103L222 139L285 139Q235 100 276 73Q303 37 259 0 M162 103Q247 121 164 164L102 172Q74 133 34 142M166 162Q202 185 240 193L308 158Q358 133 397 148Q449 103 390 74Q320 115 282 138M169 166Q119 213 64 188Q8 214 8 279'],
+ [[237,111],[209,141],[[288,81],[256,105],[299,67],[144,135],[96,125],[75,156],[256,177],[216,198],[328,191],[340,77],[405,48],[79,200]],[[258,83],[174,135],[262,190]],'M0 274Q81 233 153 211Q305 208 245 169Q132 122 252 84Q314 56 263 41L261 8 M250 86Q316 76 360 52Q514 2 476 107Q519 187 428 200Q386 229 339 211L287 164M46 249Q86 191 56 123Q86 57 56 24 M72 199Q107 128 194 132'],
+ [[255,167],[253,188],[[184,163],[291,142],[249,94],[171,124],[313,135],[379,150],[187,103],[272,109],[252,225],[108,169],[140,211],[327,202]],[[148,164],[277,132],[225,193]],'M0 162Q78 155 111 171L214 165Q278 130 337 146Q374 113 399 124L500 126M249 282L253 197Q244 153 187 145C132 120 184 69 237 84Q291 87 273 135L247 171 M246 92L250 3 M188 168Q77 151 5 273 M326 145Q408 218 461 164L399 100Q356 52 456 26'],
+ [[294,145],[112,190],[[213,76],[269,79],[187,83],[313,98],[373,91],[255,169],[191,186],[79,189],[131,157],[317,175],[350,223],[156,117]],[[277,158],[222,187],[85,217]],'M0 49Q36 57 56 79Q99 86 156 65L283 68Q300 100 248 149L211 184L111 184C61 179 13 219 72 247Q102 261 103 282 M59 80Q-41 145 70 164Q102 178 174 119Q168 97 106 80M278 130Q306 103 346 91Q426 80 500 112 M268 151Q328 154 348 218L322 282'],
+ [[254,229],[254,180],[[174,226],[209,241],[307,241],[361,206],[326,159],[182,143],[214,111],[325,117],[136,95],[145,180],[455,148],[383,57]],[[231,165],[268,123],[303,213]],'M254 282L254 223L254 131L250 78L250 7M251 221Q168 256 126 213Q49 194 67 158Q182 186 209 135Q306 45 324 58C477 -16 528 173 410 157Q333 118 320 202L254 221 M0 112Q77 121 164 56Q137 16 226 11'],
+ [[218,148],[269,164],[[197,213],[247,215],[281,213],[339,213],[369,180],[130,178],[155,118],[199,94],[315,129],[281,83],[97,134],[80,173]],[[262,143],[314,190],[376,143]],'M3 155Q53 180 139 178Q107 112 167 82L316 82Q335 151 391 143Q463 159 474 109L429 44L345 61L318 82 M220 79Q201 121 222 143L317 157L306 199L397 206L406 255 M149 177L226 147 M65 195L317 197'],
+ [[314,138],[272,156],[[163,117],[132,101],[109,126],[202,159],[249,180],[324,92],[363,138],[172,207],[99,181],[69,148],[308,197],[41,164]],[[271,164],[216,87],[162,133]],'M0 166Q105 138 158 109C216 18 339 40 321 139Q277 186 158 109M105 138Q68 70 141 44Q204 53 290 40L428 48L500 13M28 175L85 221Q136 163 179 205Q245 253 366 201L325 141M92 239Q212 251 413 214'],
+ [[215,139],[236,139],[[168,119],[198,152],[306,161],[342,143]],[[252,139],[270,139]],'M89 114L156 105L218 139L287 138L346 104L403 131'],
+ [[52,171],[115,172],[[39,122],[20,106],[452,119],[472,97]],[[247,133],[366,114]],'M35 145L54 171L115 172L175 144L247 133L316 148L366 114L427 94L467 99']
+]
+const girl=new Image()
+girl.src=asset('sister-player')
+function drawGirl(canvas){
+ if(!girl.complete)return
+ const c=canvas.getContext('2d')
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,627,627);drawSister(c,.06,girl)
+}
+girl.onload=()=>document.querySelectorAll('canvas').forEach(drawGirl)
+function dot(x,y,r,color,stroke='none',w=0,ry=r){return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+ry+'" fill="'+color+'" stroke="'+stroke+'" stroke-width="'+w+'"/>'}
+const svg=(inside)=>'<svg class="sky" viewBox="0 0 500 282" preserveAspectRatio="none">'+inside+'</svg>'
+function sprite(k,x,y,w=21,rot=0,cls='spot'){
+ const src=typeof k==='number'?'v5/p'+k+'.webp':k.startsWith('@')?asset(k.slice(1)):art(k)
+ return '<span class="'+cls+'" style="'+pct(x,y,500,282)+';width:'+w/5+'%;transform:translate(-50%,-100%) rotate('+rot+'deg)">'+img(src)+'</span>'
+}
+function gateArt(x,y,open){
+ return '<g transform="translate('+x+' '+y+')">'+[-14,14].map(a=>'<path d="M'+a+' 0v-22" stroke="#623524" stroke-width="4"/>').join('')+(open?'':path('M-13 -17H13 M-13 -4H13 M-12 -3L12 -17 M-12 -17L12 -3','#74381c',3))+ '</g>'
+}
+function wall(broken){
+ let s=''
+ for(let r=0;r<3;r++)for(let i=0;i<5;i++){
+ if(broken&&i>0&&i<4)continue
+ s+='<rect x="'+(i*10+r%2*2)+'" y="'+(-7*r)+'" width="10" height="7" rx="1" fill="'+['#cb93bc','#dfa9c3','#a57da9'][(i+r)%3]+'" stroke="#512e42" stroke-width=".8"/>'
+ }
+ return '<g transform="translate(77 196) rotate(18)">'+s+(broken?path('M9 8l7 1m21-6 1 5m-12-14 3 1','#745271',4):path('M23 -13l6 6-7 4 9 8','#452141',2))+'</g>'
+}
+const sparkle=(x,y)=>'<path d="M'+x+' '+y+'l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#ffec56" stroke="#fff" stroke-width="1"/>'
+function action(i,on,boss,index){
+ const ripple=(x,y,n,col)=>[1,.72,.43].map(k=>dot(x,y,n*k,'none',col,1.8,n*k*.55)).join('')
+ let v='',s=''
+ if(i===4){
+ v+=wall(boss===3)
+ if(boss<0){
+ s+=sprite(8,253,184,15)
+ if(on)v+=ripple(225,127,72,'#fcffff')+[[311,143],[171,162],[210,84],[276,95],[233,179],[153,108]].map(([x,y])=>path('M224 115Q'+((224+x)/2)+' '+(Math.min(y,115)-26)+' '+x+' '+y,'#039de2',5)+dot(x,y,4,'#bcf5ff','#126496',1)).join('')
+ }else{
+ if(boss===1||boss===2)v+=dot(127,187,52,'#fc483349','white',4,36)+dot(127,187,52,'none','#d73526',2.8,36)
+ if(boss===2)v+=ripple(127,187,52,'#e85126')
+ if(boss===3)v+=ripple(127,187,49,'#ffed9c')+[[82,188],[118,216],[104,177],[85,209],[132,202]].map(([x,y])=>dot(x,y,4,'#bc86ac','#603651',1,3)).join('')
+ }
+ }
+ if(i===0&&on){v+=path('M337 114Q290 134 226 173','#ffefd5',3,'12 6');s+=sprite('hay',271,150,33,-24)}
+ if(i===1){
+ v+=gateArt(402,217,on)+(on?'':path('M394 197v18m8-21v21m8-17v17','#433340',2))
+ if(on)v+=ripple(382,113,70,'#ffe563')+sparkle(380,95)
+ }
+ if(i===2&&on){
+ v+=path('M214 148Q252 159 286 149','#ffdc96',8,'7 3')+ripple(225,54,32,'#b3fbff')+path('M208 65L221 85L231 63','#ecffff',3)
+ }
+ if(i===3){
+ v+=gateArt(266,48,on)
+ s+=sprite(5,on?234:194,on?157:113,24)
+ if(on)for(let [x,y] of [[141,131],[166,145],[105,149],[73,162]])v+=dot(x,y,6,'#f14029','#5f3617',1.3)+dot(x-2,y-2,1.5,'#ffe4a3')+path('M'+x+' '+(y-6)+'l3-4','#427029',2)
+ }
+ if(i===5){
+ const x=on?64:58,y=on?166:207
+ v+=path('M'+x+' '+y+'h20v-13h-20z','#442517',2)+'<rect x="'+(x+1)+'" y="'+(y-12)+'" width="18" height="11" fill="#ce7031"/>'+dot(x+4,y+1,3,'#462e18')+dot(x+17,y+1,3,'#462e18')
+ if(on)v+=path('M99 189Q-4 211 107 274','#fcffbd',3,'4 4')+sparkle(137,166)
+ }
+ if(i===6){
+ v+=gateArt(248,80,on)
+ if(on)v+=path('M253 225Q224 162 254 178','white',2,'4 3')+ripple(254,226,24,'#e2acf9')
+ }
+ if(i===7){
+ s+=sprite(8,239,150,16)
+ if(on){v+=path('M170 206H395 M173 214H354','#fff1a4',2,'18 7')+ripple(165,211,24,'white')+path('M170 210l11-7m-11 7 11 7','#ffde43',3)+dot(41,177,7,'#fff9ec')+dot(52,169,9,'#fffaef')+dot(62,166,6,'#fff')}
+ }
+ if(i===8)v+=on?'<path d="M275 75L58 97 112 191Z" fill="#fffaa4" opacity=".55"/>'+sparkle(271,67)+path('M95 244Q255 244 383 217','#fff1a2',4,'5 5'):'<path d="M65 247Q216 242 353 218T484 242L500 290H60Z" fill="#009eda" opacity=".65"/>'
+ if(i>8){
+ const route=landings[i-9], [x,y]=route[Math.min(index+1,route.length-1)]
+ if(index===route.length-1)return svg(v+sparkle(x+14,y-31))+s
+ v+=dot(x,y, i===9?10:23,'#ffe55865','white',3,i===9?6:14)+dot(x,y,i===9?10:23,'none','#ffc31e',1.7,i===9?6:14)+sparkle(x,y-22)
+ }
+ return svg(v)+s
+}
+const enemy=['walker','runner','pot','walker','walker','runner','walker','pot','walker','walker','runner','walker']
+function scene(i,on,boss=-1,opts={}){
+ const pic=i===10?'play-reef.webp':'v6/'+(i===9?2:i)+'.webp'
+ const index=i>=9?(tab===1?hop:Number(on)):0
+ const sh=shots[i],p=i>=9?landings[i-9][index]:boss>=0?[[147,177],[145,182],[181,157],[82,231]][boss]:sh[Number(on)]
+ const [x,y]=p, end=opts.at===7,tm=opts.at??4
+ const num=end?0:(opts.count??sh[2].length)
+ const enemyPoints=opts.at===0?[[299,151],[338,140],[379,153],[407,142],[385,183],[431,182]]:sh[2]
+ const foes=enemyPoints.slice(0,num).map(([a,b],j)=>{
+ let kind=opts.at===0?'walker':enemy[j]
+ if((opts.n??1)>0&&(i===5&&j===0||i===7&&j===3))kind=0
+ if((opts.n??1)>0&&(i===2||i===10||i===9)&&j===0)kind=2
+ if((opts.n??4)>=4&&i===6&&j===5)kind=3
+ const hit=(boss===3&&j===9)||on&&({0:[3,4],1:[6,7],2:[4,5],3:[3,4,5],4:[0,1,2,3,7],5:[3],6:[],7:[0,1,2,3],8:[0,1,2],9:[],10:[]}[i]).includes(j)&&boss<0
+ if(hit&&i===4){a+=(a<240?-12:16);b+=(b<110?-9:10)}
+ if(i===5&&on&&j===7)b=216
+ return [a,b,kind,hit]
+ }).filter(([a,b])=>Math.hypot(x-a,y-b)>22)
+ let s='<span class="scene"><img class="bleed" src="'+pic+'" alt="'+places[i]+'俯视设计图">'
+ if(opts.bare)return s+'</span>'
+ let bg='<rect width="500" height="282" fill="#16184d" opacity="'+(end?0:.26)+'"/>'
+ if(opts.n===5&&!end)for(let j=0;j<80;j++)bg+=path('M'+(j*101%500)+' '+(j*53%282)+'l-4 9','#b1e3fc90',.8)
+ if(opts.run)bg+=path(sh[4],'#fffce8',4.8)+path(sh[4],'#007568',2.6,'7 4')
+ if(opts.n===6&&!end)bg+=dot(390,35,24,'#fff9d8','#fff2a5',2)
+ if(end)for(let j=0;j<60;j++)bg+=path('M'+(j*113%500)+' '+(j*41%282)+'l3 4',['#ff4a37','#fffc91','#409aca'][j%3],2)
+ s+=svg(bg)+action(i,on,boss,index)
+ let items=sh[3].map(([u,v])=>[u,v])
+ if(boss===3)items.push([99,211],[75,238])
+ s+=items.map(([a,b])=>sprite('@collectible-star',a,b,13,-8,'star')).join('')
+ let dust=''
+ for(const [a,b,k,hit] of foes){
+ const ang=hit?(i===1||i===8?15:76):(a>x?-8:6)
+ s+='<span class="actor" style="'+pct(a,b,500,282)+';width:'+(i===9?3.4:4.9)+'%;transform:translate(-50%,-100%) rotate('+ang+'deg) scaleX('+(a>x?-1:1)+')">'+img(typeof k==='number'?'v5/p'+k+'.webp':art(k))+'</span>'
+ if(hit)dust+=sparkle(a-1,b-30)
+ }
+ if(boss===3)s+=svg(sparkle(128,204)+sparkle(99,187)+path('M138 184Q94 182 53 249','#ffe774',2.5,'5 4'))
+ if(boss>=0)s+=sprite('boss',boss===0?201:127,boss===0?159:187,47,boss===2?-12:0)
+ s+=svg(dust+dot(x,y,i===9?7:13,'#194a8da3','#fff',1,5)+dot(x,y,i===9?6:11,'none','#50f3ff',1.8,4)+path('M'+(x-4)+' '+(y-36)+'l4 4 4-4','#fff',4)+path('M'+(x-4)+' '+(y-36)+'l4 4 4-4','#0572d9',2))
+ s+='<span class="actor" style="'+pct(x,y,500,282)+';width:6.5%;filter:drop-shadow(0 0 .35cqw white) drop-shadow(0 .22cqw .19cqw #512e30)"><canvas width="627" height="627"></canvas></span>'
+ if(i<9&&boss<0&&!end&&foes.length){
+ let [a,b]=foes.reduce((r,m)=>Math.hypot(r[0]-x,r[1]-y)<Math.hypot(m[0]-x,m[1]-y)?r:m)
+ const u=x+(a-x)*.57,v=y+(b-y)*.57
+ s+=svg(path('M'+x+' '+(y-8)+'Q'+x+' '+(v-25)+' '+u+' '+(v-9),'#ffffef',1.2,'3 2'))+sprite('@sister-boomerang',u,v,16,-51)
+ }
+ let time=opts.at!=null?['05:00','04:40','04:00','03:20','02:50','01:50','01:00','00:00'][tm]:boss>=0?['00:45','00:43','00:42','00:41'][boss]:'02:40'
+ let n=opts.n??[2,0,5,0,0,1,4,3,1,1,1][i]
+ s+='<span class="hud" style="left:1.5%;top:2.5%">'+img(asset('collectible-heart'))+'× '+(n?4:5)+'<span class="bar"><i style="width:'+(end||tm===0?100:76)+'%"></i></span>'+img(asset('collectible-star'))+(opts.at===0&&!n?' 0/8':' 6/8')+'</span><span class="hud" style="left:50%;top:2.5%;transform:translateX(-50%)">第 '+(n+1)+' 晚　'+time+'</span>'
+ s+='<span class="radar"><svg viewBox="0 0 500 282"><image href="'+pic+'" width="500" height="282" preserveAspectRatio="none"/><rect width="500" height="282" fill="#14294280"/>'+path(sh[4],'#fff6c6',10)+foes.map(([a,b])=>dot(a,b,10,'#e34432','white',3)).join('')+(boss>=0?dot(boss?127:201,boss?187:159,16,'#8b122f','white',4):'')+'<path transform="translate('+x+' '+y+')" d="M0 -39L28 24 0 13-28 24Z" fill="#0a5ce3" stroke="white" stroke-width="7"/><text x="440" y="49" fill="white" font-size="44" font-weight="800">北</text></svg><b>'+places[i]+'</b></span>'
+ const cue=end?'天亮啦！':i>=9&&tab===1?(index===landings[i-9].length-1?'到岸啦！':index===3&&i===10?'大礁石上歇一歇':'跳到金圈里　'+index+' / '+(landings[i-9].length-1)):opts.cue|| (boss>=0?bossText[boss][0]:on?info[i][1]:info[i][0])
+ return s+'<span class="hud" style="bottom:3%;left:50%;transform:translateX(-50%);background:#173657ed;color:white;border-color:#fff6dc;white-space:nowrap">'+cue+'</span></span>'
+}
+function controls(){
+ if(place>=9){
+ const last=landings[place-9].length-1
+ return '<div class="switch">'+btn('回岸边','hopTo(0)','',!hop&&!clean)+btn('上一跳','hopTo('+Math.max(0,hop-1)+')','').replace('<button','<button '+(hop?'':'disabled'))+btn(hop===last?'再走一次':'下一跳','hopTo('+(hop===last?0:hop+1)+')','',!clean&&hop>0)+btn('看底图','change(2)','',clean)+btn('走法','change(3)','pill',showRun&&!clean)+'</div>'
+ }
+ return '<div class="switch">'+btn('触发前','change(0)','',!fx&&!clean)+btn(place>8?'下一跳':'触发后','change(1)','',fx&&!clean)+btn('看底图','change(2)','',clean)+btn(ico('path')+'走法','change(3)','pill',showRun&&!clean)+'</div>'
+}
+function hopTo(n){hop=n;fx=n>0;clean=false;refresh()}
+function change(n){
+ if(n===3){showRun=!showRun;clean=false}else{clean=n===2;if(!clean)fx=!!n}
+ refresh()
+}
+function refresh(){
+ if($('dialog').open)large()
+ render()
+}
+function swap(d){place=(place+d+11)%11;hop=0;fx=place<9;refresh()}
+function currentScene(){return tab===1?scene(place,fx,-1,{bare:clean,run:showRun}):tab===2?scene(4,false,step):story()}
+function large(){
+ const dlg=$('dialog')
+ $('#bar').innerHTML=(tab===1?btn(ico('prev'),'swap(-1)','chip',undefined,'上一区')+'<h3>'+places[place]+'</h3>'+btn(ico('next'),'swap(1)','chip',undefined,'下一区')+controls():tab===2?stepControls():timeline())+btn(ico('close')+'关闭','shut()','chip')
+ $('#full').innerHTML=currentScene();$('#full canvas')&&drawGirl($('#full canvas'));if(!dlg.open)dlg.showModal()
+}
+function shut(){$('dialog').close()}
+$('dialog').onclose=()=>{if(!$('dialog').open){$('#full').replaceChildren();$('#bar').replaceChildren()}}
+function zoneButtons(){
+ return '<div class="zones">'+places.slice(0,9).map((n,i)=>btn(img(art(stamps[i]))+n,'go(1,'+i+')','',place===i)).join('')+'</div>'
+}
+const expand=()=>btn(ico('big')+'放大看','large()','chip')
+function district(){
+ const i=place,t=info[i]
+ return zoneButtons()+'<div class="tools"><div class="group"><h2 class="title">'+places[i]+'</h2>'+btn('三块溪石','go(1,9)','chip',i===9)+btn('五块礁石','go(1,10)','chip',i===10)+'</div>'+controls()+expand()+'</div><div class="spread"><div>'+currentScene()+'<div class="note">'+ico('pin')+'蓝箭头是姐姐，红点是追兵。小地图北朝上，转动镜头时箭头跟着转。</div></div><aside class="side"><span class="eyebrow">'+(clean?'地形底图':i>8?'落点 '+hop+' / '+(landings[i-9].length-1):fx?'机关触发后':'机关触发前')+'</span><h2>'+t[0]+'</h2><p>'+t[2]+'</p><h3>被围住往哪儿走？</h3><p>'+t[3]+'</p><div class="group">'+t[4].map(k=>btn(places[k]+ico('next'),'go(1,'+k+')','chip')).join('')+'</div>'+(i===4?'<p>'+btn('看大脚拆墙'+ico('right'),'go(2)','primary')+'</p>':'')+'<hr><div class="line"><h3>在镇上的位置</h3>'+btn('返回全图','go(0)')+'</div><button class="locator" onclick="reset();go(0)" aria-label="在全图定位">'+img('v6/town.png')+'<i style="'+pct(...points[i])+'"></i></button></aside></div>'
+}
+const bossText=[
+ ['带它去裂墙边','广场西南侧，有道墙上画着深色裂纹。绕开左边的小摊，把戴橙锅的大脚引过来。'],
+ ['等它抬脚','看见红圈压住裂纹，就往喷泉那边跑。落点已经定了，大脚不会跟着转。'],
+ ['快跑出红圈！','姐姐已经跑到白边外。墙还在圈里，等大脚落地，周围的追兵也会被震倒。'],
+ ['小巷打开啦！','碎石落到路边，从缺口穿到乐园。捷径保留到这晚结束，没拆开也能从西门绕行。']]
+function stepControls(){return '<div class="group">'+bossText.map((b,j)=>btn(j+1+' '+b[0],'step='+j+';refresh()','chip',j===step)).join('')+'</div>'}
+function giant(){
+ return '<div class="tools"><h2 class="title">借大脚的力，踩开西南巷</h2>'+expand()+'</div><div class="spread"><div>'+currentScene()+'<div class="steps">'+bossText.map(([name],i)=>btn('<span class="mini">'+scene(4,false,i)+'</span>'+(i+1)+'　'+name,'step='+i+';render()','',i===step)).join('')+'</div></div><aside class="side"><span class="eyebrow">灯火广场　分镜 '+(step+1)+' / 4</span><h2>'+bossText[step][0]+'</h2><p>'+bossText[step][1]+'</p>'+btn(step===3?'从头看':('下一步'+ico('right')),'step=(step+1)%4;render()','primary')+'<hr><h3>这条巷子通向哪儿？</h3><div class="locator">'+img('v6/town.png')+'<svg viewBox="0 0 1536 1024" class="marks">'+ribbon(gates[6][3],'#ee472d',18)+dot(463,523,28,'#fc4826','white',7)+'</svg></div><p>大僵尸每晚最后一分钟出现。只有带裂纹的矮墙能被踩碎，普通围栏仍能挡住追兵。</p>'+btn('去星星乐园'+ico('right'),'go(1,6)','chip')+'</aside></div>'
+}
+const nights=[
+ ['月亮升起来了','撞苹果、踩金铃，学会借喷泉解围。',3,4],
+ ['海湾涨潮','浅滩被淹，石面仍露在水上。木桥西边的货运道能回车站。',10,8],
+ ['风车起风','顺风跑上坡，把草捆推向追兵。',0,0],
+ ['午夜列车','站台灯闪两下，红色列车经过。绕货仓走也来得及。',7,7],
+ ['乐园狂欢','鼓手带队，借木马旁的蹦床把它们甩开。',6,6],
+ ['小镇下雨','雨水汇进磨坊的水沟，水车旁的闸门能放水。',2,2],
+ ['满月之夜','把大脚引到裂墙旁，让它替你打开小巷。',1,4]]
+const beats=['广场起跑','自由探索','第一波追兵','捡星歇一歇','借机关反击','第二波追兵','大脚来了','天亮了']
+const times=['0:00','0:20','1:00','1:40','2:10','3:10','4:00','5:00']
+const plans=[
+ [[4,3,3,0,3,1,4,4],[4,7,5,8,7,6,6,6]],
+ [[4,3,0,1,2,9,5,5],[4,7,7,10,10,8,5,5]],
+ [[4,3,3,0,0,1,1,1],[4,1,1,0,0,3,3,3]],
+ [[4,3,6,7,7,5,5,5],[4,5,5,7,7,6,6,6]],
+ [[4,3,3,6,6,7,7,7],[4,7,7,6,6,3,3,3]],
+ [[4,1,1,2,2,9,5,5],[4,5,5,9,2,1,1,1]],
+ [[4,3,0,1,1,4,4,4],[4,7,7,5,4,4,4,4]]]
+const which=()=>plans[night][track][tick]
+function story(){
+ const i=which()
+ const big=tick===6
+ let s=scene(i,tick>0&&tick!==7,big&&i===4?1:-1,{at:tick,n:night,count:[6,7,12,4,8,12,7,0][tick],cue:big?'快跑出红圈！':tick===0?'从喷泉出发':tick===4?info[i][1]:beats[tick]})
+ if(big&&i!==4){
+ const [x,y]=shots[i][2][1]
+ s=s.slice(0,-7)+svg(dot(x,y,49,'#ff452953','white',4,31)+dot(x,y,49,'none','#d73227',2,31))+sprite('boss',x,y,43)+'</span>'
+ }
+ return s
+}
+function timeline(){return '<div class="time">'+times.map((t,i)=>btn(t,'tick='+i+';refresh()','chip',i===tick)).join('')+'</div>'}
+function evenings(){
+ let i=which()
+ return '<div class="tools"><div class="group">'+nights.map((n,k)=>btn('第'+(k+1)+'晚','night='+k+';tick=4;render()','chip',night===k)).join('')+'</div>'+expand()+'</div><div class="spread"><div>'+story()+
+ '<div class="line">'+timeline()+'<span class="caption">已过时间</span></div><div class="line"><h3>同一晚，换个方向跑</h3><div class="switch">'+btn('从西门走','track=0;render()','',!track)+btn('从东南走','track=1;render()','',!!track)+'</div></div></div><aside class="side"><span class="eyebrow">第 '+(night+1)+' 晚　'+nights[night][0]+'</span><h2>'+places[i]+'</h2><p>'+nights[night][1]+'</p><h3>'+times[tick]+'　'+beats[tick]+'</h3><p>'+(tick===7?'记下完整撑过的夜晚。接着打会回满当前血条，保留剩余命数、本领和星星。':tick===6?'哪条路都能遇到大脚。看到白边红圈就跑出去，不用打倒它。':tick===0?'右边先来一小队，西门留给孩子起跑。按住攻击，招式自动追敌。':info[i][2])+'</p><div class="locator">'+img('v6/town.png')+'<i style="'+pct(...points[i])+'"></i></div><p>按时间调节追兵，机关跟着地点变。分镜只举一种走法，可以留在喜欢的街区。</p>'+btn('看这里的走法'+ico('right'),'go(1,'+i+');showRun=true;render()','chip')+'</aside></div>'
+}
+let card=-1,confirmed=false
+const cards=[['@sister-boomerang','招式更强','飞来骨再追一只'],['@collectible-heart','保护自己','护盾挡下一击'],['@collectible-star','方便跑图','远一点也能吸星星']]
+const mobs=[['walker','补丁','跟在身后，遇墙绕行。','引进窄巷，排成一列。'],['runner','球鞋','弯腰后直冲，撞墙会发晕。','横着躲，让它撞墙。'],['pot','铁锅','走得慢，能多挨几下。','引到钟楼踩铃。'],[0,'门板','正面挡招，木板能打碎。','绕到侧面，也可持续攻击。'],[2,'青蛙','蹲一下再跟跳。','看影子躲开落点。'],[3,'鼓手','鼓声让附近的追兵加速。','按住攻击，优先追打够得着的鼓手。'],['boss','大脚','最后一分钟到场，跺脚能踩碎裂墙。','跑出白边红圈，撑到天亮。']]
+function guide(){
+ return '<div class="tools"><h2 class="title">一家四口，选一个出发</h2></div><div class="spread"><div><p class="text">爸爸发雪花，妈妈托火球，姐姐扔飞来骨，妹妹甩小月亮。按住攻击才会自动追打，墙后的敌人排在后面。小镇单独保存，不影响六张跳台地图。</p><hr><h2>捡够 8 颗星，暂停选本领</h2><p class="text">用姐姐举例。先点一张，再确认。只在这局有效。</p><div class="choices" style="margin:16px 0">'+cards.map(([a,b,c],i)=>btn(img(asset(a.slice(1)))+'<span>'+b+'<br><small>'+c+'</small></span>','card='+i+';confirmed=false;render()','chip',card===i).replace('<img','<img style="width:48px"')).join('')+'</div><div class="line"><span>'+(confirmed?'姐姐学会了「'+cards[card][2]+'」':card<0?'还没选':'选好后点确认')+'</span>'+(confirmed?btn('重新选','card=-1;confirmed=false;render()','chip'):btn('确认本领','confirmed=true;render()','primary').replace('<button','<button '+(card<0?'disabled':'')))+'</div><hr><h2>七种追兵</h2><table><tr><th>模样</th><th>名字</th><th>它会做什么</th><th>怎么躲</th></tr>'+mobs.map(([a,b,c,d])=>'<tr><td>'+img(typeof a==='number'?'v5/p'+a+'.webp':art(a))+'</td><th>'+b+'</th><td>'+c+'</td><td>'+d+'</td></tr>').join('')+'</table></div><aside class="side"><h2>键鼠和手柄</h2><table>'+[['动作','键鼠','手柄'],['移动','WASD','左摇杆'],['追打','按住左键或 J','RT'],['转镜头','右键拖动','右摇杆'],['跳跃','空格','A'],['回正','R','按右摇杆'],['全镇','M','地图键']].map(row=>'<tr>'+row.map(a=>'<td>'+a+'</td>').join('')+'</tr>').join('')+'</table><p>默认朝北，八方向跑。跳石时只微调落点，方向差太多就留在原地。</p><hr><h3>这一晚怎么赢？</h3><p>开局 5 条命，血空才扣命。点继续会推开周围的僵尸。撑满 5 分钟就赢，按完整夜晚数记纪录。第八晚起组合熟悉的事件。</p><h3>追兵有多少？</h3><p>开场 5～7 只，第一波 12～16 只，歇一歇时 3～6 只，第二波 16～22 只，最后 8～14 只加大脚。连续受伤会让下一队晚点来，始终留一条出路。</p><p class="caption">数量为待试玩的目标。分镜只画镜头内的追兵。辅助选项拟包括跳跃校准、镜头灵敏度、追兵速度、受伤保护和减少震动。</p></aside></div>'
+}
+document.addEventListener('keydown',e=>{
+ if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return
+ const n=e.key==='ArrowRight'?1:-1
+ if(tab===1) swap(n)
+ if(tab===2){step=(step+n+4)%4;refresh()}
+ if(tab===3){tick=(tick+n+8)%8;refresh()}
+})
+render()
+</script></html>

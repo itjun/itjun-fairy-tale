@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小镇 水晶保卫战</title>
+<link rel="icon" href="v8/crystal.webp">
+<style>
+@font-face{font-family:wen;src:url('../../../public/fonts/LXGWWenKai-Regular.woff2');font-display:swap}
+:root{--hand:wen,"Kaiti SC",KaiTi,serif;--ink:#193653;--blue:#1b548b;--paper:#fff9ea;--line:#cfbea0;--red:#a93826;--green:#116451}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper) url('../../../public/assets/paper-texture.webp') center/560px;background-blend-mode:soft-light;color:var(--ink);font:16px/1.65 system-ui,"PingFang SC",sans-serif}
+main{width:min(94%,1530px);margin:0 auto 30px}
+button,h1,h2,h3,strong,th,.hand{font:bold 1em/1.35 var(--hand);color:inherit}
+button{cursor:pointer;border:0;padding:0;background:transparent;touch-action:manipulation}
+button:hover{color:var(--red)}button:focus-visible{outline:3px solid #137fc7;outline-offset:3px}
+button:disabled{cursor:default}
+img{display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
+h1,h2,h3,p{margin:0}
+header,nav,h1,.zones button,.line,.hud,.flex,.actions,.reward,.waves button,.note,.book button{display:flex;align-items:center}
+header{justify-content:space-between;border-bottom:1.5px solid var(--line);padding:13px 0}
+h1{font-size:clamp(28px,2.5vw,42px);gap:12px}
+h1 img{width:1.36em;transform:rotate(-9deg)}
+.stamp{font-size:16px;letter-spacing:.08em;border:2px solid;color:var(--red);transform:rotate(-6deg);padding:1px 6px;border-radius:5px}
+nav{gap:clamp(18px,3vw,50px)}nav button{font-size:clamp(18px,1.52vw,24px);padding:6px 1px;border-bottom:5px solid transparent}
+nav [aria-current]{color:var(--red);border-color:#f1ae28}
+.zones{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin:13px 0 20px}
+.zones button{gap:6px;justify-content:center;padding:7px 0;border:2px solid transparent;border-radius:13px;font-size:clamp(16px,1.3vw,21px);white-space:nowrap}
+.zones img{width:clamp(32px,3.4vw,56px);height:clamp(32px,3.4vw,56px)}
+.zones button:hover,.waves button:hover{border-color:#bf8543}
+.zones [aria-pressed=true]{background:#ffdf85;border-color:#b57b20;color:#553b1d}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,25vw,405px);gap:clamp(20px,2.35vw,40px)}
+.scene{width:100%;position:relative;aspect-ratio:1672/941;container-type:inline-size;overflow:hidden;border-radius:18px;box-shadow:0 0 0 2.5px #613d26,0 5px #58391f26;isolation:isolate;background:#dfe6ae}
+.land{width:100%;height:100%;filter:saturate(.83) brightness(.94)}
+.unit,.gem{position:absolute;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 .38cqw .16cqw #3b1d29a8)}
+.unit img{width:100%;filter:drop-shadow(1px 0 0 white) drop-shadow(-1px 0 0 white) drop-shadow(0 -1px 0 white) drop-shadow(0 1px 0 white)}
+.gem{width:8%;filter:drop-shadow(0 0 .52cqw white) drop-shadow(0 .4cqw .12cqw #13265091)}
+.gem.lost{filter:grayscale(1);opacity:.6}
+.hud{position:absolute;right:1.7%;top:3%;background:#fffaf0f7;border:.23cqw solid #583922;box-shadow:0 .28cqw #45281550;border-radius:1.4cqw;padding:.58cqw 1.2cqw;gap:.8cqw;font-size:2.2cqw}
+.hud img{width:3.3cqw;height:3.3cqw}.hud b{padding-left:.95cqw;border-left:.15cqw solid #c3ae91}
+.status{position:absolute;left:1.7%;bottom:3%;top:auto;right:auto;font-size:2.28cqw}
+.status meter{width:13cqw;height:2.3cqw;appearance:none;background:#e8e2d4;border-radius:1cqw}
+meter::-webkit-meter-bar{height:100%;background:#e8e2d4;border:none}
+meter::-webkit-meter-optimum-value{background:#13ad9e;border-radius:1cqw}
+meter::-webkit-meter-even-less-good-value,meter::-webkit-meter-suboptimum-value{background:#d4522a;border-radius:1cqw}
+.banner{bottom:3%;right:1.6%;top:auto;background:#fff1ad;color:#693c11;max-width:62%;font-size:2.45cqw}
+.banner.good{background:#eaffdd;color:var(--green)}.banner.bad{background:#ffe7df;color:var(--red)}
+.waves{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.waves button{gap:10px;justify-content:center;font-size:clamp(17px,1.45vw,23px);border:2px solid var(--line);padding:10px 5px;border-radius:12px;text-align:left;background:#fffdf4}
+.waves img{height:2.45em;width:2.35em}.waves small{display:block;font-size:.75em;font-weight:400;color:#526073}
+.waves [aria-pressed=true]{border-color:#a66720;background:#ffe59a;color:#563716}
+aside{padding-top:3px}
+.line{justify-content:space-between;font-size:16px;color:#89401c;gap:12px}
+.line button{font-size:17px;text-decoration:underline;text-underline-offset:4px}
+h2{font-size:clamp(28px,2.5vw,42px);margin:10px 0 12px}
+aside p,.rules p{font-size:clamp(16px,1.21vw,19px);line-height:1.68;color:#384d60}
+.actions{gap:10px;margin:19px 0;flex-wrap:wrap}
+.actions button{flex:1 0 auto;border:1.6px solid #957958;background:#fffdf4;border-radius:13px;padding:10px 14px;font-size:clamp(17px,1.32vw,21px);box-shadow:0 2px #967a5540}
+.actions .primary{background:var(--blue);color:white;border-color:#15375b;box-shadow:0 3px #123456;flex-basis:100%}
+.actions .primary:hover{background:#2368a2}
+.actions button:active{transform:translateY(2px)}
+.tip{border-block:1px solid var(--line);padding:16px 0;margin:18px 0}
+.reward{gap:14px}.reward img{width:clamp(52px,5vw,84px);height:70px;flex-shrink:0}
+h3,.reward strong{font-size:clamp(21px,1.65vw,27px)}
+.tip p,.note{font-size:clamp(15px,1.1vw,18px)}
+.reward div{flex:1}.tip h3{margin-bottom:6px}
+.note{gap:9px;color:#735334}.note img{width:2em;flex:none}
+.foot{font-size:14px;color:#76644e;margin:16px 0}
+.book{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);text-align:left;padding:10px}
+th{font-size:21px;color:#89401c}
+.book button{white-space:nowrap;font-size:20px;gap:12px;text-align:left}
+.book img{width:54px;height:54px}.book strong{display:block;font-size:20px}
+.book td:last-child{color:var(--green)}.book button:hover{text-decoration:underline}
+.lead{margin:24px 0 12px}
+.rules{max-width:1080px;margin:20px auto}
+.rules section{display:grid;grid-template-columns:145px 1fr;align-items:center;gap:30px;border-bottom:1px solid var(--line);padding:20px 0}
+.rules img{width:100%;max-height:112px}
+.rules h3{margin-bottom:6px}.rules p+p{margin-top:8px}
+[hidden]{display:none!important}
+@media(max-width:1190px){.zones button{flex-direction:column;gap:2px}.waves button{gap:4px}.layout{gap:20px}.tip{padding:12px 0;margin:14px 0}.actions{margin:13px 0}h2{margin:6px 0}}
+@media(max-width:930px){.layout{display:block}.zones{display:flex;overflow:auto;scrollbar-width:thin;margin:9px 0 14px}.zones button{flex:none;width:81px}aside{margin:18px 0}.actions .primary{flex-basis:auto}.book td{padding:9px 4px}.book img{width:42px;height:42px}.book button{gap:5px}nav{gap:13px}}
+@media(max-width:740px){main{width:93%}header{flex-direction:column;gap:6px;padding:10px 0 4px}nav{width:100%;justify-content:space-around}nav button{font-size:17px}.waves{gap:5px;margin-top:11px}.waves button{font-size:16px;flex-direction:column;text-align:center;gap:2px;padding:6px 0}.waves img{height:30px}.waves small{font-size:13px}.scene{border-radius:10px}.hud{font-size:3.2cqw}.hud img{width:4.6cqw;height:4.6cqw}.book thead{display:none}.book tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.book td{display:block;padding:3px 0;border:0}.book strong{display:inline;font-size:17px;margin-right:8px}.book td[data-wave]:before{content:attr(data-wave);font-size:14px;margin-right:10px;color:#89401c}.rules section{grid-template-columns:58px 1fr;align-items:start;gap:14px}.rules h2,h2.lead{font-size:25px}.stamp{font-size:14px}.note{margin-bottom:15px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><img src="v8/crystal.webp" alt="">小镇水晶保卫战<span class="stamp">第八稿</span></h1>
+<nav aria-label="查看设计"><button aria-current="page">守塔分镜</button><button>九关奖励</button><button>难度与重试</button></nav>
+</header>
+<div id="story">
+<div class="zones" aria-label="选地图"></div>
+<div class="layout">
+<div>
+<div class="scene" aria-label="守塔画面"></div>
+<div class="waves" aria-label="选一波看分镜"></div>
+</div>
+<aside aria-live="polite"></aside>
+</div>
+<p class="foot">分镜从每波最后 10 只开始。假设已经捡了 8 颗星，水晶还剩 3 格光。正式游玩时，照常跑跳、按住攻击、踩机关。</p>
+</div>
+<div id="prizes" hidden>
+<h2 class="lead">每守住一波，地标就帮一次忙</h2>
+<p>前两波的礼物自动收好，只能在下一波用一次。最后一波点亮地标，把它的手绘印章贴进小镇画册。点地标看走法。</p>
+<table class="book"><thead><tr><th>要守的地标</th><th>第一波守住后</th><th>第二波守住后</th><th>第三波守住后</th></tr></thead><tbody></tbody></table>
+</div>
+<div id="rules" class="rules" hidden></div>
+</main>
+<script>
+const $=selector=>document.querySelector(selector)
+const art=name=>'../../../public/'+name+'.webp'
+const gem='v8/crystal.webp'
+const town=name=>art('town/'+name)
+const prop=id=>town('valley/prop'+id)
+const star=art('assets/collectible-star')
+const icon=src=>'<img src="'+src+'" alt="">'
+// 底图用第六稿编号。位置是画幅内的点，沿用第七稿的 500 × 282 坐标。
+const maps=[
+
+{
+ id:4,name:'灯火广场',icon:'duck',tower:'小鸭喷泉',point:[226,75],base:[239,132],hero:[258,179],
+ lane:[[63,96],[110,137],[150,149],[173,148],[194,158],[221,145]],side:[[491,121],[442,123],[385,125],[341,139],[308,135],[276,119]],
+ tool:'踩下喷泉踏板',move:'等左边的僵尸挤到水池和花墙之间，踩踏板。水柱把它们推到墙上，撞到墙才算打倒。',last:'右边摊子后面还藏着一只，赶快绕回池边。',fail:'追到左边的花墙，右路就空了。',
+ gift:[['泡泡围裙','下波第一次受伤时，泡泡替你挡一下。'],['回头水柱','下波第一次踩踏板，水柱再向身后喷一次。'],['小鸭灯会','喷泉亮起彩灯，小鸭子喷水庆祝。']]
+},
+{
+ id:0,name:'风车麦田',icon:'mill',tower:'红顶风车',point:[88,44],base:[103,111],hero:[350,107],
+ lane:[[110,273],[144,232],[178,208],[220,181],[275,148],[324,125]],side:[[381,74],[336,68],[281,59],[236,76],[193,69],[153,91]],
+ tool:'松开草捆',move:'绕到谷仓坡顶，等长队走上斜坡再松木楔。草捆会沿田埂一路滚下去。',last:'石墙挡住了草捆，北边那条小路还得自己守。',fail:'跟着草捆往山下跑，僵尸就从麦垛后面溜进去了。',
+ gift:[['顺风小径','下波第一次离开谷仓，跑回风车时加速 4 秒。'],['草垛路障','下波第一次松开草捆，在北路留一道草墙，挡 5 秒。'],['金麦风车','风车转起来，金色麦浪一直翻到谷仓。']]
+},
+{
+ id:1,name:'月亮钟楼',icon:'clock',tower:'月亮大钟',point:[252,34],base:[251,94],hero:[376,117],
+ lane:[[249,270],[246,216],[243,182],[221,161],[184,149],[141,141]],side:[[484,89],[449,121],[410,146],[353,145],[295,151],[271,120]],
+ tool:'踩响金铃',move:'先守长阶，把队伍引上两座花台之间的石板，再踩右边的金铃。巨钟沿弧线扫过去。',last:'钟摆只擦过外圈，快从右边楼梯追上去。',fail:'在长阶底下等下一批，漏掉了绕花台走的那只。',
+ gift:[['报时鸟','下波第一支侧路队伍提前 5 秒亮出脚印。'],['第二声钟','下波第一次敲钟后再响一声，近塔的僵尸停 2 秒。'],['满月钟声','大钟敲三响，月亮从钟楼后升起来。']]
+},
+{
+ id:2,name:'水车磨坊',icon:'wheel',tower:'磨坊大水车',point:[120,49],base:[146,99],hero:[167,111],
+ lane:[[470,244],[404,219],[338,190],[297,172],[263,151],[230,123],[211,103]],side:[[23,225],[43,202],[80,182],[94,157],[71,117],[110,105]],
+ tool:'扳开水闸',move:'等队伍踩进浅滩，再从西岸放水。水会带走浅滩里的僵尸，溪石上仍能站人。',last:'岸上的小路没被水冲到，回磨坊门前堵住它。',fail:'往下游追漂走的星星，西岸的小路就没人看了。',
+ gift:[['浮木桥','下波第一次开闸，浮木连起两岸 6 秒，只有家人能走。'],['回旋水涡','下波第一只青蛙游上岸时，被水涡留住 4 秒。'],['水车歌谣','水车重新转动，水滴敲响磨坊的木琴。']]
+},
+{
+ id:3,name:'萤火果园',icon:'apples',tower:'百年苹果树',point:[122,58],base:[142,126],hero:[207,113],
+ lane:[[22,258],[66,212],[69,169],[98,146],[133,142],[172,133]],side:[[481,250],[410,220],[341,201],[276,177],[230,154],[192,128]],
+ tool:'摇动苹果树',move:'贴着湖边矮栏跑，等僵尸排成一串，碰一下最右边的树干。掉下来的红苹果会接连撞动旁边的树。',last:'右边还有一只从果篮后钻出来，别顺着苹果跑远了。',fail:'跑到湖边捡果子，另一排树下的僵尸就摸到了树根。',
+ gift:[['香苹果','下波第一次受伤后，树上掉一颗苹果，吃了回 20 点血。'],['小猫帮忙','下波第一次有僵尸靠近树根，小猫把它引开 5 秒。大脚不跟。'],['萤火树屋','萤火虫围住树冠，小猫点亮枝头的灯。']]
+},
+{
+ id:5,name:'星河双桥',icon:'bridge',tower:'红桥东灯楼',point:[259,51],base:[272,92],hero:[248,175],
+ lane:[[18,245],[53,201],[96,191],[136,187],[178,186],[212,185]],side:[[23,55],[77,61],[115,58],[148,51],[184,55],[222,60]],
+ tool:'抬起木桥',move:'先到东岸，再碰绞盘。桥灯闪两下，等你离开桥面，桥板才会抬起。青蛙会游泳。',last:'上面的红桥一直通着，快沿河岸跑回桥头。',fail:'留在木桥旁看落水的僵尸，红桥那一路就进了灯楼。',
+ gift:[['河岸滑索','下波第一次抬桥后，踩亮绳头就能滑到红桥东岸。'],['拦路渔网','下波第一队踩上红桥时，渔网把它们拦住 4 秒。'],['双桥星河','两座桥同时亮灯，河上漂起星星灯。']]
+},
+{
+ id:6,name:'星星乐园',icon:'fair',tower:'星星旋转木马',point:[393,73],base:[373,124],hero:[291,128],
+ lane:[[494,107],[462,143],[430,157],[395,150],[357,132],[334,101]],side:[[29,95],[105,97],[148,107],[204,128],[252,150],[307,135]],
+ tool:'踩亮木马踏板',move:'绕着木马跑，让追兵踏进外圈。踩亮星星踏板，把它们甩向花墙。落在软垫上的还会爬起来。',last:'摩天轮方向有动静，回到木马前的空地截住它。',fail:'跑去蹦床连跳，正门这边没人拦了。',
+ gift:[['弹跳鞋','下波第一次踩蹦床，可以越过花墙直接回木马旁。'],['替身木马','下波第一次转动木马，一匹小马把 3 只普通僵尸带走 5 秒。'],['星光巡游','木马排成一队，绕着摩天轮巡游。']]
+},
+{
+ id:7,name:'积木车站',icon:'train',tower:'红砖候车厅',point:[242,43],base:[234,86],hero:[300,165],
+ lane:[[407,271],[394,238],[376,211],[340,210],[301,210],[260,210],[207,210]],side:[[21,180],[75,178],[133,165],[193,155],[211,115],[206,86]],
+ tool:'站上站台鸣笛',move:'等五只追兵沿着铁轨跑过来，先上站台，再踩汽笛。信号灯闪两下，确认你离轨，火车才开。',last:'站台上的僵尸躲过了火车，赶快绕过木箱回候车厅。',fail:'顺着铁轨追车，箱子后面的僵尸就冲进候车厅了。',
+ gift:[['快递轨道','下波第一次鸣笛，站台小车送你回候车厅。'],['加班列车','下波第一次通车后，隔 6 秒再来一趟，照样等你离轨。'],['末班车票','最后一班车开动，车窗里亮起九盏灯。']]
+},
+{
+ id:8,name:'灯塔海湾',icon:'beacon',tower:'海角灯塔',point:[276,61],base:[286,125],hero:[132,198],
+ lane:[[399,204],[365,215],[320,226],[264,235],[213,239],[158,231]],side:[[455,206],[423,169],[411,128],[379,108],[342,121],[313,143]],
+ tool:'跳上高礁等涨潮',move:'趁退潮把僵尸带到湿沙上。看到灯塔闪两下就跳上礁石，潮水会自己涨起来。',last:'石路比沙滩高，快从礁石跳回灯塔旁。',fail:'绕着沙滩等第二次涨潮，高处那一路已经到了塔下。',
+ gift:[['引航灯','下波第一次涨潮，灯光照住石路，僵尸走慢一半，持续 5 秒。'],['救生浮标','下波第一次跳进深水，浮标立刻把你送回塔下。'],['归航灯火','灯塔照亮港口，九艘小船跟着灯光回家。']]
+}]
+
+// 后两波借各处地形换进攻方向，分镜展示末段如何回防。
+const attacks=[
+ ['铁锅堵住水池边，飞毛腿从摊子后面冲刺。让泡泡挡一下，先护住右边。','鼓手在摊位边催队。借第二股水赶走身后的小怪，把大脚引到空地。'],
+ ['谷仓和北路同时亮灯，先滚草捆，再借顺风赶回风车。','北路草墙能挡一会儿。先截住坡下的鼓手，别让大脚在风车旁跺脚。'],
+ ['报时鸟先指向东阶。让先到的飞毛腿追你，把两队带到同一个钟摆下。','鼓手躲在外圈。等第二声钟把近处的小怪定住，再穿过长阶去拦大脚。'],
+ ['青蛙从浅滩游上岸，飞毛腿走西路。沿浮木回到磨坊门前拦它们。','青蛙会钻出水涡。趁它还在水里，把大脚带离水车。'],
+ ['两排果树后都有追兵。先摇右边的树，受伤时绕回树根吃苹果。','小猫能把小怪引开。趁树下空出来，先从湖边把大脚引走。'],
+ ['木桥有铁锅，红桥来了一队飞毛腿。抬桥后搭滑索回红桥。','渔网拦住红桥上的第一队。先抬木桥，再去东岸引开大脚。'],
+ ['飞毛腿绕着花墙跑。先踩蹦床抄近路，落地再开木马。','替身木马能带走三只小怪，把空地留给你躲开大脚的红圈。'],
+ ['先让火车扫过铁轨，再搭小车回候车厅，拦下从木箱后绕来的飞毛腿。','两队隔几秒冲过道口。等第二趟车收尾，你留在站台上把大脚引开。'],
+ ['水里的青蛙还能上岸。趁灯光照慢石路上的追兵，先守住沙滩出口。','大脚逼近灯塔，鼓手还在低处。赶在涨潮前回防，失足时浮标能救你一次。']
+]
+const waves=[
+ {name:'大队进城',count:18,kind:'walker',last:'小僵尸',hint:'按住攻击挡住另一边，留心最后一个路口。'},
+ {name:'两路夹击',count:28,kind:'runner',last:'飞毛腿',hint:'铁锅挡一下武器。飞毛腿趁你开机关时从侧路冲过来。'},
+ {name:'大脚来了',count:36,kind:'boss',last:'大脚',hint:'把大脚引到空地。看到脚下的红圈就跑出去，等它跺完脚再打。'}
+]
+let index=0,wave=0,phase='crowd',timer=0
+const zones=$('.zones'),steps=$('.waves'),scene=$('.scene')
+const selected=(a,b)=>' aria-pressed="'+(a===b)+'"'
+const button=(label,action,cls='')=>'<button class="'+cls+'" data-action="'+action+'">'+label+'</button>'
+const position=([x,y])=>'left:'+x/5+'%;top:'+y/2.82+'%;'
+function unit(src,xy,width,dir=1,id=''){
+ return '<div class="unit" '+(id?'id="'+id+'"':'')+' style="'+position(xy)+'width:'+width/5+'%"><img src="'+src+'" alt="" style="transform:scaleX('+dir+')"></div>'
+}
+function pointAt(points,t){
+ const part=(points.length-1)*Math.min(1,Math.max(0,t))
+ const i=Math.min(points.length-2,Math.floor(part))
+ return points[i].map((v,j)=>v+(points[i+1][j]-v)*(part-i))
+}
+function moving(src,points,t,width,id){
+ const pt=pointAt(points,t)
+ return unit(src,pt,width,pointAt(points,t+.015)[0]>=pt[0]?1:-1,id)
+}
+function panel(n){
+ ;['story','prizes','rules'].forEach((name,i)=>{
+  $('#'+name).hidden=i!==n
+  const el=document.querySelectorAll('nav button')[i]
+  if(n===i)el.setAttribute('aria-current','page')
+  else el.removeAttribute('aria-current')
+ })
+}
+function choose(i,w=0){
+ index=i
+ wave=w
+ phase='crowd'
+ clearTimeout(timer)
+ zones.innerHTML=maps.map((m,j)=>'<button data-map="'+j+'"'+selected(i,j)+'>'+icon(town(m.icon))+m.name+'</button>').join('')
+ steps.innerHTML=waves.map((v,j)=>'<button data-wave="'+j+'"'+selected(w,j)+'>'+icon(town(v.kind))+'<span>第'+(j+1)+'波<small>'+v.name+'　'+v.count+' 只</small></span></button>').join('')
+ const current=zones.querySelector('[aria-pressed=true]')
+ zones.scrollLeft=current.offsetLeft-zones.offsetLeft-(zones.offsetWidth-current.offsetWidth)/2
+ draw()
+}
+function draw(){
+ const m=maps[index],v=waves[wave]
+ const isCrowd=phase==='crowd',isWin=phase==='win',isLost=phase==='lost'
+ const remaining=isWin?0:isCrowd?10:1
+ const hp=isLost?0:isWin&&wave<2?4:3
+ let field='<img class="land" src="v6/'+m.id+'.webp" alt="'+m.name+'俯视图">'
+ if(isCrowd){
+  for(let i=0;i<5;i++)field+=moving(town(wave&&i===3?'pot':'walker'),m.lane,.18+i*.17,20,'mob'+i)
+  for(let i=0;i<4;i++)field+=moving(town(i===1&&wave===2?'valley/drummer':wave&&[2,8].includes(m.id)&&i===2?'valley/frog':i%2&&wave?'runner':'walker'),m.side,.30+i*.173,19,'other'+i)
+ }
+ if(!isWin){
+  const end=wave===2?40:23
+  const path=m.side.concat([m.base])
+  field+=moving(town(v.kind),path,isLost?1:isCrowd ? .09 : .85,end,'last')
+ }
+ const hero=isLost?m.lane[0]:isCrowd?m.hero:[m.base[0]-21,m.base[1]+25]
+ field+=unit(art('assets/sister-player'),hero,29,1,'hero')
+ if(!isWin&&!isLost)field+=unit(art('assets/sister-boomerang'),pointAt([hero,isCrowd?m.side[3]:m.side.at(-1)],.49),29,1,'bone')
+ field+='<img class="gem '+(isLost?'lost':'')+'" style="'+position(m.point)+'" src="'+gem+'" alt="'+m.tower+'的水晶">'
+ field+='<div class="hud hand">'+icon(star)+'8<b>还剩 '+remaining+' 只</b></div>'
+ field+='<div class="hud status hand">'+icon(gem)+'水晶 <meter min="0" max="5" low="2" high="3" optimum="5" value="'+hp+'"></meter>'+hp+' / 5</div>'
+ if(!isCrowd)field+='<div class="hud banner hand '+(isWin?'good':isLost?'bad':'')+'">'+(isWin?'守住了！获得「'+m.gift[wave][0]+'」':isLost?'水晶熄灭了，这波再来一次':'小心！'+v.last+'快到啦')+'</div>'
+ scene.innerHTML=field
+ let title='守住'+m.tower,copy=wave?attacks[index][wave-1]:m.move,actions=button(m.tool,'trap','primary')
+ let tipTitle='最后 10 只',tip=v.hint
+ let visual=prop(m.id)
+ if(wave>0&&isCrowd){tipTitle='上波拿到「'+m.gift[wave-1][0]+'」';tip=m.gift[wave-1][1].replace('下波','这波')}
+ if(phase==='last'){
+  title='还有一只！'
+  copy=wave===2?v.hint:m.last
+  actions=button(wave===2?'引开大脚，躲完再打':'回到水晶旁，打倒它','defend','primary')+button('离开水晶，看看会怎样','leave')
+  tipTitle='还不能领奖';tip='这一波已经打倒 '+(v.count-1)+' 只。'+v.last+'还在，水晶只剩 3 格光。'
+  visual=town(v.kind)
+ }else if(isWin){
+  title=wave===2?'点亮了'+m.name:'第'+(wave+1)+'波守住了！'
+  copy='全部 '+v.count+' 只都打倒了，水晶还亮着。'+(wave===2?'这枚印章贴进了画册。':'水晶补了 1 格光。礼物已经收好，准备好了再出发。')
+  actions=button(wave<2?'准备第'+(wave+2)+'波':index===8?'翻开九关奖励':'去'+maps[index+1].name,'next','primary')
+  tipTitle=m.gift[wave][0];tip=m.gift[wave][1];visual=wave===2?town(m.icon):prop(m.id)
+ }else if(isLost){
+  title='水晶熄灭了'
+  copy=m.fail+' '+(wave===2?'大脚连续跺了两次。':'它连敲了三下。')+'这波没拿到礼物。'
+  actions=button('重试这一波','again','primary')
+  tipTitle='保留前面的进度';tip='从这波开头再试，撤回这波的星星和消耗。'+(wave?'上波的礼物还在。':'不用重选角色。')
+  visual=town(v.kind)
+ }
+ $('aside').innerHTML='<div class="line hand">第 '+(index+1)+' 关　'+m.name+'<button data-action="again">重看本波</button></div><h2>'+title+'</h2><p>'+copy+'</p><div class="actions">'+actions+'</div><div class="tip"><div class="reward">'+icon(visual)+'<div><h3>'+tipTitle+'</h3><p>'+tip+'</p></div></div></div><div class="note">'+icon(star)+'<span>星星只记分。整波清空、水晶还亮着，才领奖励。</span></div>'
+}
+function move(id,points,ms,fade=false){
+ const el=document.getElementById(id)
+ if(!el||!el.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const frames=points.map(([x,y],i)=>({left:x/5+'%',top:y/2.82+'%',opacity:fade&&i===points.length-1?0:1}))
+ el.animate(frames,{duration:ms,fill:'forwards',easing:'ease-in-out'})
+}
+function advance(action){
+ const m=maps[index]
+ if(action==='again')return choose(index,wave)
+ if(action==='next'&&phase==='win'){
+  if(wave<2)return choose(index,wave+1)
+  if(index===8)return panel(1)
+  return choose(index+1)
+ }
+ if((phase!=='crowd'||action!=='trap')&&(phase!=='last'||!['leave','defend'].includes(action)))return
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const duration=reduced?0:action==='trap'?1700:1200
+ const route=m.side.concat([m.base])
+ if(action==='trap'){
+  const trapPaths=[
+   [[349,118],[300,136],[234,166],[167,211]],[[355,121],[290,157],[185,154],[146,135]],
+   [[213,96],[238,125],[278,165],[318,198]],[[195,123],[128,143],[90,157],[66,175]],
+   [[224,127],[194,148],[170,168],[146,184]],[[175,185],[175,172]],
+   [[337,112],[391,156],[448,107],[393,65],[337,112]],[[133,212],[255,212],[390,212],[535,212]],
+   [[250,273],[250,240],[250,217]]]
+  const track=trapPaths[m.id]
+  scene.insertAdjacentHTML('beforeend',unit(m.id===7?town('train'):m.id===4?prop(2):prop(m.id),track[0],m.id===7?105:39,1,'machine'))
+  move('machine',track,duration,true)
+  const targets=[]
+  for(let i=0;i<5;i++){
+   const t=.18+i*.17
+   const p=pointAt(m.lane,t),q=pointAt(m.lane,t+.09)
+   const fall=m.id===4?[p[0]-12,p[1]+18]:[q[0],q[1]+9]
+   move('mob'+i,[p,q,fall],duration*(m.id===7 ? .97-i*.1 : .99-i*.095),true)
+   const sideT=.30+i*.173
+   if(i<4){
+    const a=pointAt(m.side,sideT+.06)
+    targets.unshift(a)
+    move('other'+i,[pointAt(m.side,sideT),a,a],duration*(1-i*.16),true)
+   }
+  }
+  move('bone',[pointAt([m.hero,m.side[3]],.49),...targets,m.base],duration)
+  move('hero',[m.hero,[m.base[0]-21,m.base[1]+25]],duration)
+  move('last',[pointAt(route,.09),...m.side.slice(1),pointAt(route,.85)],duration)
+  phase='last'
+ }else{
+  const target=pointAt(route,.85)
+  const pos=[m.base[0]-21,m.base[1]+25]
+  if(action==='leave'){
+   move('hero',[pos,m.lane[2],m.lane[1],m.lane[0]],duration)
+   move('last',[target,m.base,m.base],duration)
+   move('bone',[pos,m.lane[0]],duration,true)
+   phase='lost'
+  }else{
+   move('bone',[pos,target,pos,target,pos],duration)
+   move('last',[target,target,target],duration,true)
+   phase='win'
+  }
+ }
+ $('.actions').innerHTML='<strong>'+(phase==='last'?'机关发动了，赶快回防…':phase==='win'?'拦住它！':'水晶在闪！')+'</strong>'
+ timer=setTimeout(draw,duration)
+}
+
+$('tbody').innerHTML=maps.map((m,i)=>'<tr><td><button data-open="'+i+'">'+icon(town(m.icon))+'<span>'+m.tower+'<small style="display:block">'+m.name+'</small></span></button></td>'+m.gift.map(([name,text],w)=>'<td data-wave="第'+(w+1)+'波"><strong>'+name+'</strong>'+text+'</td>').join('')+'</tr>').join('')
+const rules=[
+ [gem,'一关守一处，别处不用管','从灯火广场学起，再沿镇上的路去下一处地标。沿用一张大地图，九关都能单独重玩。每次只有选中的地标会受攻击。开战前走到水晶旁，按确认才来第一波。','三波都守住才过关。天亮只改变天色，跑到远处拖时间也不会赢。建议每关约 4～5 分钟，波间休息不限时。'],
+ [town('walker'),'先看路口，再看塔边','先亮 3 秒脚印，第一波 18 只先走主路，快到塔时会有几只绕道。第二波 28 只分两路，铁锅挡在前面，飞毛腿绕后。第三波 35 只小怪加 1 只大脚，鼓手给后排加速。','同时在场先试 10、13、16 只。家人靠近时可以把追兵带开，3 秒后它们继续往水晶走。敲塔的僵尸优先被瞄准。小地图标出最后一只，路被截断就绕路。'],
+ [town('boss'),'水晶有 5 格光','普通僵尸到塔前先举手 1.5 秒，再敲掉 1 格。受到攻击会松手，2 秒后才能再试。挤在一起时，同一秒最多掉 1 格。大脚先画圈，2 秒后跺掉 2 格，能把它引离塔。','每关开始时水晶满格，每守完一波补 1 格，最多 5 格。机关只伤僵尸，大脚被击中会受伤、停一下，仍要靠自己打倒。'],
+ [art('assets/sister-boomerang'),'捡到第 8 颗星，也能接着打','旧版姐姐的飞来骨去程打 30 点，第一晚普通僵尸有 36 点血。连选 5 次武器后，去程就能打 36 点。','新方案去程一直是 30 点，回程再打 6 点。普通僵尸先试 42 点血，飞毛腿 32 点。保留四人的出手节奏，不再加伤害或增加齐射。靠卡住路口、借机关打倒一排来应付大队。'],
+ [star,'清完这一波，才有一次奖励','每只只掉一颗记分星，不用捡完。还有僵尸没出场、场上还剩一只，或水晶已经熄灭，都不给奖励。最后一击和水晶熄灭同时发生，先算水晶。','守住后在画面边上亮出礼物。前两份在下一波触发一次，没用也会到期。第三份是地标庆典和画册印章。重玩可以再看庆典，印章只贴一枚。'],
+ [art('assets/collectible-heart'),'失手就从这一波再来','每关带 5 条命。家人倒下时暂停，点继续才在塔边起身。水晶不回血。水晶熄灭或命数用完，回到本波开头，恢复当时的水晶、命数、礼物和分数。','离开后续玩保留本波进度与已领礼物。过关重新计算战斗能力。旧生存进度独立保留，旧强化不带进守塔，六张跳台照常续玩。']
+]
+$('#rules').innerHTML='<h2>守到最后一只，水晶还要亮着</h2><p>第八稿提议，波数、节奏和血量还要让四位家人分别试玩。</p>'+rules.map(([src,title,a,b])=>'<section>'+icon(src)+'<div><h3>'+title+'</h3><p>'+a+'</p><p>'+b+'</p></div></section>').join('')
+document.querySelectorAll('nav button').forEach((el,i)=>el.onclick=()=>panel(i))
+document.addEventListener('click',event=>{
+ const el=event.target.closest('button')
+ if(!el)return
+ const d=el.dataset
+ if('map' in d)choose(+d.map)
+ if('wave' in d)choose(index,+d.wave)
+ if('action' in d)advance(d.action)
+ if('open' in d){panel(0);choose(+d.open);window.scrollTo(0,0)}
+})
+choose(0)
+</script>
+</body>
+</html>

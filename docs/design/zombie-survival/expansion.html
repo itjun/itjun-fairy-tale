@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>僵尸小镇 · 溪石与礁石</title>
+<style>
+@font-face{font-family:Wen;src:url(../../../public/fonts/LXGWWenKai-Regular.woff2);font-display:swap}
+:root{--ink:#16365c;--muted:#4c6070;--blue:#154f8b;--paper:#fff9ea;--rule:#d7ceba;--hand:Wen,Kaiti SC,STKaiti,KaiTi,serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--paper) url(../../../public/assets/paper-texture.webp) center/620px;background-blend-mode:soft-light;font:16px/1.65 system-ui,"PingFang SC",sans-serif}
+h1,h2,h3,button,.hand,dt,summary{font:700 1em/1.28 var(--hand)}
+button{cursor:pointer;color:inherit;border:none;background:none;padding:0;touch-action:manipulation}
+button:focus-visible,summary:focus-visible{outline:3px solid #3473c5;outline-offset:3px}
+button:hover,summary:hover{color:#9b4521}
+p,h1,h2,h3,dl,dd,figure{margin:0}
+svg{flex:none;vertical-align:middle}
+main{width:min(94vw,1560px);margin:auto;padding-bottom:24px}
+header,nav,.brand,.row,nav button,.expand,.note h3,.jump,.numbers,.chapters button{display:flex;align-items:center}
+header,.row{justify-content:space-between}
+header{border-bottom:1px solid var(--rule);margin-bottom:clamp(16px,3vh,35px);gap:14px}
+.brand{gap:12px;white-space:nowrap}
+.brand img{height:clamp(45px,5.4vw,77px);transform:rotate(-7deg)}
+h1{font-size:clamp(30px,3vw,47px);letter-spacing:.04em}
+.brand small{font:700 17px var(--hand);color:var(--muted)}
+nav{gap:clamp(10px,2.6vw,50px)}
+nav button{gap:7px;font-size:clamp(18px,1.55vw,24px);padding:1.32em .35em 1.08em;color:var(--muted);border-bottom:5px solid transparent}
+nav button[aria-pressed=true]{border-color:#f1ac22;color:var(--blue)}
+.spread{display:grid;grid-template-columns:minmax(0,1fr) clamp(285px,23vw,366px);gap:clamp(23px,2.6vw,50px)}
+.art{display:block;width:100%;height:auto;aspect-ratio:1672/941;border-radius:15px 13px 17px 12px;box-shadow:0 2px 0 #6b381e48}
+button.show{display:block;width:100%;cursor:zoom-in}
+.caption{color:var(--muted);gap:8px;font-size:14px;padding:11px 1px}
+.expand,.jump{gap:7px;font-size:18px;color:var(--blue)}
+.expand svg,.jump svg{width:19px}
+.chapters{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.15vw,22px);margin-top:4px}
+.chapters button{border-radius:12px 15px 13px 17px;gap:.6em;padding:6px;text-align:left;border:2px solid #c0b49b;font-size:clamp(16px,1.4vw,23px)}
+.chapters button[aria-pressed=true]{background:#ffe283;border-color:#664124;color:#452910}
+.chapters img{display:block;width:35%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.chapters small{display:block;margin-top:3px;font:500 clamp(12px,1vw,16px)/1.45 system-ui}
+.note{padding-top:3px;min-width:0}
+.kicker{color:#974329;font:700 clamp(17px,1.35vw,21px)/1.4 var(--hand);letter-spacing:.04em}
+h2{font-size:clamp(30px,2.5vw,43px);margin:.28em 0 .4em;line-height:1.23}
+.note p,.lead,dd{color:#384f60;font-size:clamp(15px,1.13vw,18px)}
+.note h3,dt{font-size:clamp(20px,1.6vw,27px);gap:.34em;margin:1em 0 .36em}
+.note h3 svg{color:#b05430;width:1.1em}
+hr{border:none;border-top:1px solid var(--rule);margin:1.25em 0}
+.note .jump{margin-top:18px;border:2px solid var(--ink);border-radius:24px 27px 24px 22px;background:var(--blue);color:white;padding:9px 17px;justify-content:center}
+.jump:hover{background:#103860}
+footer{border-top:1px solid var(--rule);color:var(--muted);margin-top:24px;padding-top:15px;font-size:14px}
+footer strong{color:var(--ink)}
+.plan{position:relative}
+.plan img{width:100%;display:block;border-radius:14px}
+.place{position:absolute;translate:-50% -50%;font-size:clamp(16px,1.5vw,25px);background:#fff9e7;border:2px solid #56371f;border-radius:24px;padding:.2em .58em;box-shadow:0 2px #68381f62;white-space:nowrap}
+.place[aria-pressed=true]{background:#ffdc59;border-color:#42260d;color:#43220f}
+.numbers{justify-content:space-between;gap:10px;border-block:1px solid var(--rule);margin:12px 0 13px;padding:12px 0}
+.numbers div{font-size:14px;color:var(--muted)}
+.numbers b{font:700 clamp(21px,2.25vw,38px)/1.4 var(--hand);color:var(--ink);display:block}
+#zone h3:first-of-type{font-size:clamp(18px,1.32vw,22px);text-wrap:balance}
+#zoneTitle{display:flex;align-items:center;gap:12px}
+#zoneTitle img{width:2.1em;height:1.8em;object-fit:contain}
+#zoneTitle h2{margin:.2em 0}
+#zoneTitle{font-size:29px;margin:9px 0 16px}
+.lead{max-width:64em}
+#zoneLinks{display:flex;flex-wrap:wrap;gap:10px}
+#zoneLinks button{border-bottom:1px solid;font-size:18px;padding:5px 1px}
+.camera-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:clamp(24px,3vw,60px)}
+.camera-grid table{width:100%;text-align:left;border-collapse:collapse;margin:18px 0}
+th,td{padding:.65em .5em;border-bottom:1px solid var(--rule)}
+th{font:700 clamp(17px,1.35vw,21px) var(--hand);white-space:nowrap}
+th svg{margin-right:5px;width:1.1em}
+td{font-size:clamp(14px,1.1vw,18px);color:#344c5c}
+.camera-grid .note h3:first-child{margin-top:0}
+.camera-grid h2{margin-top:.25em}
+.camera-grid .caption{margin-bottom:4px}
+dialog{position:fixed;padding:0;border:0;background:transparent;width:100vw;max-width:none;height:100dvh;max-height:none;margin:auto}
+dialog[open]{display:grid;place-items:center}
+dialog::backdrop{background:#0a1424f7}
+dialog img{display:block;max-width:100%;max-height:calc(100dvh - 64px);margin-top:54px}
+dialog button{position:absolute;right:14px;top:8px;background:var(--paper);border-radius:25px;padding:8px 16px}
+@media(max-width:980px){
+ header{flex-wrap:wrap;justify-content:center;gap:6px;padding-top:10px}nav{width:100%;justify-content:space-evenly;gap:5px}
+ nav button{padding:.58em .1em;font-size:17px;gap:4px}nav button svg{width:19px}
+ .spread,.camera-grid{grid-template-columns:1fr;gap:20px}
+ .note h3{margin-top:.8em}.note .jump{margin:18px 0 0}.note{padding-inline:3px}
+ .camera-grid table{margin-top:5px}
+}
+@media(max-width:600px){
+ .brand{gap:6px}.brand small{font-size:14px}.brand img{height:37px}h1{font-size:25px}
+ nav button{font-size:16px;border-bottom-width:3px}.caption{font-size:12px}.expand{font-size:15px;white-space:nowrap}
+ .chapters{gap:5px}.chapters button{display:block;text-align:center;padding:4px 3px 7px;font-size:15px}
+ .chapters img{width:100%;margin-bottom:4px}.chapters small{font-size:11px}
+ .numbers b{font-size:20px}.numbers div{font-size:12px}.place{font-size:13px;padding:4px 6px;border-width:1.5px}
+ .camera-grid th,.camera-grid td{font-size:14px;padding:8px 4px}th svg{display:none}
+ .note h2,h2{font-size:27px}.note p,.lead{font-size:15px}
+}
+.world{display:grid;grid-template-columns:minmax(0,1fr) clamp(266px,21vw,330px);gap:clamp(20px,2.5vw,40px)}
+#atlas{--aqua:#05616c;--wall:#582782;--obj:#c53612}
+#frame{position:relative;overflow:hidden;aspect-ratio:3/2;width:100%;touch-action:none;background:#e4e0b3;border-radius:14px;isolation:isolate;cursor:zoom-in;user-select:none}
+#frame.magnified{cursor:grab}#frame.dragging{cursor:grabbing}
+#paper,#paper>img,#paper>svg,#names{width:100%;height:100%;display:block;position:absolute;left:0;top:0;pointer-events:none}
+#paper{transform-origin:0 0}
+#names button{pointer-events:auto;position:absolute;translate:-50% -50%;font-size:clamp(15px,1.22vw,20px);background:#fffbef;color:var(--ink);border:1.6px solid #492d1d;border-radius:19px;padding:.2em .62em;box-shadow:0 2px #492d1d77;white-space:nowrap}
+#names button:hover,#names button[aria-pressed=true]{background:#ffdc59}
+#atlas [data-layer],.tools button{padding:6px 9px;display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:8px;font-size:clamp(15px,1.22vw,19px);border:1px solid #c2b79e;background:#fffdf6}
+#atlas [data-layer][aria-pressed=true]{border-color:#ad802a;background:#ffe69c}
+#atlas button:hover{color:#923913}
+.bar,.tools,.filters,.key{display:flex;align-items:center;gap:7px}
+.bar{flex-wrap:wrap;justify-content:space-between;margin-bottom:10px}
+.bar svg{width:20px;height:21px}
+.tools{font-size:14px;font-variant-numeric:tabular-nums}
+.tools output{width:46px;text-align:center}
+.tools button{justify-content:center;min-width:36px}
+#atlas .ico{display:block;width:18px;border-top:4px solid var(--aqua);border-radius:2px}
+#atlas .brick{border-color:var(--wall);border-top-style:dashed}
+#atlas .obj{width:14px;height:14px;border-radius:50%;border:3px solid var(--obj)}
+#atlas .key{flex-wrap:wrap;font-size:14px;column-gap:15px;color:var(--muted);margin-top:10px}
+.key span{display:inline-flex;align-items:center;gap:5px}
+#guide h2{font-size:clamp(25px,2.06vw,33px);margin:.2em 0 .5em}
+#guide p{line-height:1.7;text-wrap:pretty}
+#guide hr{margin:1em 0}
+#guide .kicker{display:flex;gap:8px;align-items:center}
+#guide .kicker svg{width:22px}
+#guide h3{font-size:21px;margin:.65em 0}
+#quick{display:grid;grid-template-columns:1fr 1fr;gap:2px 13px;margin-top:7px}
+#quick button{display:flex;gap:6px;align-items:center;font-size:clamp(16px,1.2vw,19px);text-align:left;padding:6px 2px;border-radius:6px}
+#quick button[aria-pressed=true]{background:#ffe59c}
+#quick img{width:32px;height:31px;object-fit:contain;flex:none}
+#guide .jump{margin-top:14px}
+#guide .jump:hover{color:#fff}
+#guide .minor{font-size:14px;color:var(--muted);margin-top:1.2em}
+#atlas .scale{font:700 clamp(17px,1.35vw,22px)/1.45 var(--hand);margin-top:1em}
+#atlas .scale+p{font-size:15px;margin:.35em 0}
+header{margin-bottom:20px}
+#atlas .section-title{margin:0 0 10px;font-size:clamp(21px,1.7vw,27px)}
+@media(max-width:1050px){.world{grid-template-columns:1fr}#guide{display:grid;grid-template-columns:1fr 1fr;gap:22px}#guide hr{display:none}#guide h3{margin-top:0}}
+@media(max-width:650px){#guide{display:block}#guide h3{margin-top:18px}header{margin-bottom:12px}.bar{gap:8px}#names button{font-size:clamp(10px,2.7vw,14px);border-width:1px;padding:2px 4px}.tools,.filters{gap:4px}#atlas [data-layer],.tools button{font-size:14px;padding:6px;gap:3px}.tools output{font-size:13px}.world{gap:13px}.key{line-height:1.25}#atlas .key{font-size:12px}#atlas .scale{font-size:16px}#quick{grid-template-columns:repeat(3,1fr)}#quick img{width:24px;height:24px}#quick button{font-size:15px}}
+@media(max-width:440px){.bar{justify-content:space-between}#atlas [data-layer]{padding:6px 5px}#atlas [data-layer] svg,#atlas [data-layer] .ico,.tools output,.tools button svg{display:none}.tools button{min-width:29px}.tools button:first-child{padding-inline:5px}.tools{gap:4px}.bar svg{height:17px}.filters{gap:3px}}
+/* 游玩稿，人物和界面按同一屏幕比例排布 */
+.vista{position:relative;display:block;overflow:hidden;isolation:isolate;width:100%;aspect-ratio:1672/941;cursor:zoom-in;container-type:inline-size;color:#213459;border-radius:14px;background:#e3d7bc}
+.vista:hover{color:#213459}
+.vista .terrain,.cast{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vista .cast{display:block;background:#38317014}
+.cast .figure{position:absolute;display:block;translate:-50% -100%;height:9.1%;aspect-ratio:1;filter:drop-shadow(0 .15cqw .12cqw #35274654)}
+.figure:before{content:"";position:absolute;bottom:-4%;left:19%;width:62%;height:20%;background:#40272b52;border-radius:50%}
+.figure img,.figure canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.figure.flip img{transform:scaleX(-1)}
+.cast .figure.player{height:10.5%;z-index:2;filter:drop-shadow(0 .13cqw .13cqw #41254199)}
+.figure.player:before{height:27%;bottom:-9%;background:#ffda4980;left:14%;width:72%;border:.28cqw solid #ffcd13;outline:.16cqw solid white;box-sizing:border-box}
+.player canvas{filter:drop-shadow(0 0 .12cqw white) drop-shadow(.08cqw .05cqw .05cqw white)}
+.cast .object{position:absolute;display:block;translate:-50% -50%;pointer-events:none}
+.cast .gem{width:3.7%;filter:drop-shadow(0 0 .25cqw #fff) drop-shadow(0 0 .55cqw #ffcc00)}
+.cast .boomer{width:4.6%;filter:drop-shadow(.12cqw .12cqw .14cqw #54240a9c) drop-shadow(0 0 .13cqw #fff)}
+.cast .tag{position:absolute;display:flex;align-items:center;gap:.35em;line-height:1;font:700 1.95cqw/1 var(--hand);border:.21cqw solid #593b2e;background:#fffae9;padding:.29em .6em;box-shadow:0 .2cqw 0 #54362550;border-radius:1.3em 1.05em 1.2em 1.1em;white-space:nowrap}
+.tag img{width:1.48em;height:1.48em;object-fit:contain}
+.tag svg{width:1.25em;height:1.25em}
+.tag.status{top:2%;left:1.15%}
+.health{position:relative;display:block;overflow:hidden;background:#ffe4e2;color:#462138;border:.15cqw solid #893e4e;border-radius:1em;padding:.19em 1.4em;font-size:.92em}
+.health i{display:block;position:absolute;inset:0 24% 0 0;background:#ff949e}
+.health b{position:relative}
+.tag.time{top:2%;left:50%;translate:-50% 0;padding:.4em .78em}
+.tag.time svg{color:#704eae}
+.tag.pause{top:2%;right:1.15%;justify-content:center;padding:0;width:4.32%;aspect-ratio:1}
+.tag.stars{bottom:2%;left:1.15%}
+.locator{position:relative;display:block;width:100%;aspect-ratio:1.5;overflow:hidden;border-radius:12px;border:2px solid #5c432e}
+.locator img{display:block;width:100%;height:100%;object-fit:cover}
+.locator:after{content:"";position:absolute;inset:0;background:#191d392b}
+.locator i,.locator b{translate:-50% -50%;position:absolute;display:block;z-index:1}
+.locator i{aspect-ratio:16/9;width:20%;border:.14em solid white;box-shadow:0 0 0 .08em #102e49, inset 0 0 0 .06em #193650;border-radius:.15em}
+.locator b{width:5.6%;aspect-ratio:1;border-radius:100%;border:.18em solid white;box-shadow:0 0 0 .11em #96223b;background:#ff2947;z-index:2}
+.cast .locator{position:absolute;right:1.2%;bottom:2.1%;width:16.5%;font-size:.93cqw;border:.25cqw solid #fffaeb;outline:.2cqw solid #56381f;border-radius:1.25cqw;box-shadow:0 .25cqw .25cqw #33233a65}
+#guidePlay{padding-top:0}
+#guidePlay h2{font-size:clamp(30px,2.4vw,39px);margin:.2em 0 .32em}
+#guidePlay h3{font-size:clamp(18px,1.45vw,22px);margin:.8em 0 .35em}
+#guidePlay p{line-height:1.65;text-wrap:pretty}
+#about .locator{margin:1.05em 0 .55em;font-size:13px}
+#about .ref{font-size:14px;line-height:1.5}
+.actions,.actions button,.pager,.pager button,#light div,#light button{display:flex;align-items:center;gap:6px}
+.actions{flex-wrap:wrap;gap:12px;margin-top:14px}
+.actions button,.actions .jump{margin:0;font-size:clamp(15px,1.15vw,18px);padding:8px 10px}
+.actions svg,.pager svg,#light svg{width:1.1em;height:1.1em}
+#clear[aria-pressed=true]{color:#97371b}
+.pager{justify-content:space-between}
+.pager button{border:1px solid #bead90;padding:4px 6px;border-radius:8px;font-size:20px}
+.pager>span:last-child{display:flex;gap:8px}
+#roll{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(5px,.65vw,12px);margin-top:12px}
+#roll button{padding:4px;border-radius:12px;border:2px solid transparent;font-size:clamp(15px,1.22vw,20px);display:grid;gap:.3em;justify-items:center}
+#roll img{width:100%;aspect-ratio:1672/941;display:block;border-radius:7px}
+#roll button:hover{border-color:#bd885b}
+#roll button[aria-pressed=true]{color:#47341d;background:#ffe495;border-color:#69462a}
+#light{padding:0;background:#111825;color:#fff;overflow:hidden;border:none;max-width:none;max-height:none;width:100vw;height:100dvh}
+#light[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+#light div{justify-content:space-between;gap:10px}
+#light .vista,#light div{width:min(100vw,calc((100dvh - 76px) * 1.7768))}
+#light .vista{cursor:default;border-radius:0;color:#213459}
+#light button{padding:8px 10px;position:static;font-size:18px;background:#fff7e5;color:#1c3452;white-space:nowrap}
+#light strong{font:700 clamp(16px,2vw,23px) var(--hand)}
+#light > div > span{display:flex;align-items:center;gap:12px}
+#light img{margin:0;max-height:none;max-width:none}
+#light .figure img{height:100%;width:100%}
+@media(max-width:1050px){#guidePlay #about{display:grid;grid-template-columns:1fr 36%;gap:16px}#about .locator{margin-top:0}#roll{grid-template-columns:repeat(5,minmax(0,1fr))}#views .world{gap:3px}.actions{margin-top:4px}}
+@media(max-width:640px){#roll{grid-template-columns:repeat(3,minmax(0,1fr))}#guidePlay #about{display:block}#about .locator{display:none}#about .ref{margin-top:8px}.actions{margin-top:12px}#light button{font-size:14px;padding:6px}#light div,#light > div > span{gap:5px}#light button svg{display:none}#guidePlay .pager{margin:5px 0}#guidePlay h2{font-size:25px}}
+
+.tower .tag.time{left:69%}
+.cast .boomer{width:5.2%;filter:drop-shadow(0 0 .12cqw #fff) drop-shadow(.1cqw .08cqw .1cqw #513016)}
+@media(min-width:1051px) and (max-height:820px){
+ header{margin-bottom:12px}header .brand img{height:52px}header nav button{padding:.75em .35em}
+ #roll{margin-top:0}#roll button{padding:3px}#roll img{max-height:9vh;object-fit:cover}
+ #views .caption{padding:6px 0}#about .locator{margin:.55em 0}#about .ref{font-size:13px}#guidePlay h3{margin:.55em 0 .25em}#guidePlay p{line-height:1.5}
+ #guidePlay .actions{margin-top:10px}#guidePlay .actions button{padding:6px 9px}
+}
+#passes{position:absolute;inset:0;pointer-events:none}
+#passes button{position:absolute;pointer-events:auto;translate:-50% -50%;width:clamp(24px,2.3vw,37px);aspect-ratio:1;border-radius:50%;color:#fff;background:#a63319;border:2px solid #fff7ce;box-shadow:0 1px 0 1px #4c2318;font:bold clamp(15px,1.5vw,23px) var(--hand)}
+#atlas #passes button:hover{background:#68220f;color:white}
+#atlas .pebble{display:inline-block;border:2px solid #542d28;background:#ffcd68;box-shadow:0 2px #69405c;border-radius:50% 42% 45% 35%;width:16px;height:11px}
+#atlas .routeChoice{margin-top:12px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#atlas .routeChoice button,.switchCross button{color:var(--blue);font-size:16px;display:inline-flex;align-items:center;gap:4px;padding:6px 8px 6px 0}
+#atlas .routeChoice button:last-child,.switchCross button{color:white;background:var(--blue);border-radius:18px;padding:7px 13px}
+#atlas .routeChoice button:last-child:hover,.switchCross button:hover{background:#133a61}
+.routeChoice button svg{width:1em;height:1em}
+#story .routeName{font-size:clamp(17px,1.35vw,22px);margin:14px 0 5px}
+#story .routeName b{background:#a63319;color:white;border-radius:50%;font-size:.86em;font-family:var(--hand);padding:3px 8px;display:inline-block}
+#story .routeChoice{margin-top:3px}
+#story .detailVisual{display:block;margin-top:13px;overflow:hidden;border-radius:10px;width:100%;cursor:zoom-in}
+.detailVisual img{display:block;width:100%}
+#story .closeup{display:flex;gap:14px;margin-top:13px}
+.closeup button{color:var(--blue);border-bottom:1px solid}
+#frame #names button[data-place="7"]{translate:-65% -50%}
+#roll{grid-template-columns:repeat(11,minmax(0,1fr))}
+.jumpDrawing{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.locator svg{position:absolute;left:0;top:0;width:100%;height:100%}
+#views .note .stepHelp{font-size:14px;color:var(--muted);line-height:1.5;margin:.6em 0}
+#atlas .wideTip{margin-top:.8em;font-size:15px;color:var(--muted)}
+#atlas .routeOption{display:inline-flex;margin-top:12px;gap:8px;color:var(--blue);border-bottom:1px solid}
+@media(max-width:1200px){#roll{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:700px){#roll{grid-template-columns:repeat(3,minmax(0,1fr))}#atlas .bar{gap:6px}#atlas .filters{flex-wrap:wrap}#atlas .routeChoice{gap:15px}#passes button{width:21px;font-size:13px}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="brand"><img src="../../../public/town/walker.webp" alt=""><h1>僵尸小镇</h1><small>第四稿　溪石与礁石</small></div>
+<nav aria-label="设计稿章节">
+<button data-page="atlas" aria-pressed="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M231.38,46.54a12,12,0,0,0-10.29-2.18L161.4,59.28l-60-30a12,12,0,0,0-8.28-.91l-64,16A12,12,0,0,0,20,56V200a12,12,0,0,0,14.91,11.64L94.6,196.72l60,30a12,12,0,0,0,8.28.91l64-16A12,12,0,0,0,236,200V56A12,12,0,0,0,231.38,46.54ZM108,59.42l40,20V196.58l-40-20Zm-64,6,40-10V174.63l-40,10ZM212,190.63l-40,10V81.37l40-10Z"></path></svg> 全镇地图</button>
+<button data-page="views" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M160,88a16,16,0,1,1,16,16A16,16,0,0,1,160,88Zm76-32V160a20,20,0,0,1-20,20H204v20a20,20,0,0,1-20,20H40a20,20,0,0,1-20-20V88A20,20,0,0,1,40,68H60V56A20,20,0,0,1,80,36H216A20,20,0,0,1,236,56ZM180,180H80a20,20,0,0,1-20-20V92H44V196H180Zm-21.66-24L124,121.66,89.66,156ZM212,60H84v67.72l25.86-25.86a20,20,0,0,1,28.28,0L192.28,156H212Z"></path></svg> 游玩画面</button>
+<button data-page="camera" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M176,116H152a12,12,0,0,1,0-24h24a12,12,0,0,1,0,24ZM104,92h-4V88a12,12,0,0,0-24,0v4H72a12,12,0,0,0,0,24h4v4a12,12,0,0,0,24,0v-4h4a12,12,0,0,0,0-24ZM244.76,202.94a40,40,0,0,1-61,5.35,7,7,0,0,1-.53-.56L144.67,164H111.33L72.81,207.73c-.17.19-.35.38-.53.56A40,40,0,0,1,4.62,173.05a1.18,1.18,0,0,1,0-.2L21,88.79A63.88,63.88,0,0,1,83.88,36H172a64.08,64.08,0,0,1,62.93,52.48,1.8,1.8,0,0,1,0,.19l16.36,84.17a1.77,1.77,0,0,1,0,.2A39.74,39.74,0,0,1,244.76,202.94ZM172,140a40,40,0,0,0,0-80H83.89A39.9,39.9,0,0,0,44.62,93.06a1.55,1.55,0,0,0,0,.21l-16.34,84a16,16,0,0,0,13,18.44,16.07,16.07,0,0,0,13.86-4.21L96.9,144.07a12,12,0,0,1,9-4.07Zm55.76,37.31-7-35.95a63.84,63.84,0,0,1-44.27,22.46l24.41,27.72a16,16,0,0,0,26.85-14.23Z"></path></svg> 视角与操作</button>
+</nav></header>
+<section id="views" hidden>
+<div class="world">
+<div>
+<button class="vista" id="heroView" aria-label="放大游玩效果图"></button>
+<div class="row caption"><span>静态游玩稿　·　点图放大，按左右键切换街区</span><button class="expand" id="expand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M220,48V96a12,12,0,0,1-24,0V77l-35.51,35.52a12,12,0,0,1-17-17L179,60H160a12,12,0,0,1,0-24h48A12,12,0,0,1,220,48ZM95.51,143.51,60,179V160a12,12,0,0,0-24,0v48a12,12,0,0,0,12,12H96a12,12,0,0,0,0-24H77l35.52-35.51a12,12,0,0,0-17-17ZM208,148a12,12,0,0,0-12,12v19l-35.51-35.52a12,12,0,0,0-17,17L179,196H160a12,12,0,0,0,0,24h48a12,12,0,0,0,12-12V160A12,12,0,0,0,208,148ZM77,60H96a12,12,0,0,0,0-24H48A12,12,0,0,0,36,48V96a12,12,0,0,0,24,0V77l35.51,35.52a12,12,0,0,0,17-17Z"></path></svg> 看大图</button></div>
+</div>
+<aside class="note" id="guidePlay">
+<div id="about" aria-live="polite"></div>
+<div class="actions"><button class="jump" id="compare"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M231.38,46.54a12,12,0,0,0-10.29-2.18L161.4,59.28l-60-30a12,12,0,0,0-8.28-.91l-64,16A12,12,0,0,0,20,56V200a12,12,0,0,0,14.91,11.64L94.6,196.72l60,30a12,12,0,0,0,8.28.91l64-16A12,12,0,0,0,236,200V56A12,12,0,0,0,231.38,46.54ZM108,59.42l40,20V196.58l-40-20Zm-64,6,40-10V174.63l-40,10ZM212,190.63l-40,10V81.37l40-10Z"></path></svg> 对照全图</button><button id="clear" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M251,123.13c-.37-.81-9.13-20.26-28.48-39.61C196.63,57.67,164,44,128,44S59.37,57.67,33.51,83.52C14.16,102.87,5.4,122.32,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212s68.63-13.66,94.48-39.51c19.36-19.35,28.12-38.79,28.49-39.61A12.08,12.08,0,0,0,251,123.13Zm-46.06,33C183.47,177.27,157.59,188,128,188s-55.47-10.73-76.91-31.88A130.36,130.36,0,0,1,29.52,128,130.45,130.45,0,0,1,51.09,99.89C72.54,78.73,98.41,68,128,68s55.46,10.73,76.91,31.89A130.36,130.36,0,0,1,226.48,128,130.45,130.45,0,0,1,204.91,156.12ZM128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Z"></path></svg> 看地形底图</button></div>
+</aside>
+</div>
+<div id="roll" aria-label="两处跳石与九个街区的游玩画面"></div>
+</section>
+<section id="atlas">
+<div class="world">
+<div>
+<div class="bar">
+<div class="filters" aria-label="地图图层">
+<button data-layer="names" aria-pressed="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,60a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,60Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,124Zm0-112a92.1,92.1,0,0,0-92,92c0,77.36,81.64,135.4,85.12,137.83a12,12,0,0,0,13.76,0,259,259,0,0,0,42.18-39C205.15,170.57,220,136.37,220,104A92.1,92.1,0,0,0,128,12Zm31.3,174.71A249.35,249.35,0,0,1,128,216.89a249.35,249.35,0,0,1-31.3-30.18C80,167.37,60,137.31,60,104a68,68,0,0,1,136,0C196,137.31,176,167.37,159.3,186.71Z"></path></svg> 地名</button>
+<button data-layer="crossings" aria-pressed="false"><i class="pebble"></i>跳跃路线</button>
+<button data-layer="lanes" aria-pressed="false"><i class="ico"></i>道路</button>
+<button data-layer="walls" aria-pressed="false"><i class="ico brick"></i>墙与围栏</button>
+<button data-layer="blocks" aria-pressed="false"><i class="ico obj"></i>障碍物</button>
+</div>
+<div class="tools">
+<button id="reset"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M231.38,46.54a12,12,0,0,0-10.29-2.18L161.4,59.28l-60-30a12,12,0,0,0-8.28-.91l-64,16A12,12,0,0,0,20,56V200a12,12,0,0,0,14.91,11.64L94.6,196.72l60,30a12,12,0,0,0,8.28.91l64-16A12,12,0,0,0,236,200V56A12,12,0,0,0,231.38,46.54ZM108,59.42l40,20V196.58l-40-20Zm-64,6,40-10V174.63l-40,10ZM212,190.63l-40,10V81.37l40-10Z"></path></svg> 全镇</button>
+<button id="minus" aria-label="缩小">−</button>
+<output id="level">100%</output>
+<button id="plus" aria-label="放大">＋</button>
+</div>
+</div>
+<div id="frame" tabindex="0" aria-label="扩建后的全镇地图。点击放大，拖动平移，也可使用加减键和方向键。">
+<div id="paper">
+<img src="river-town-stones.png" draggable="false" alt="瀑布下游有三块平石通向双桥东岸。车站和灯塔之间有五块礁石，两头接着石阶。">
+<svg viewBox="0 0 1536 1024" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<defs>
+<path id="street" d="M264 254 C267 281 304 275 330 277 C368 297 434 312 390 351 S348 410 401 427 Q437 444 439 475 C438 510 380 514 366 536 C343 568 403 603 355 631 Q272 679 228 653 C211 638 180 622 138 612 Q118 601 184 586 C238 563 166 569 211 529 C236 497 161 486 175 449 Q191 427 125 416
+M330 277 C344 242 367 248 405 230 C420 221 407 183 459 165 C435 132 319 158 294 133 Q280 124 319 106 Q338 96 266 94 C207 91 240 76 263 74 C316 61 145 61 245 40 L275 37
+M405 230 Q432 229 433 255 T491 277 M459 165 C492 166 520 197 549 162 C575 138 665 142 645 113
+M549 162 Q565 200 602 216 Q661 226 604 251 Q616 251 623 261
+M645 113 Q654 100 694 98 M593 211 Q621 214 675 183 M703 435 Q676 434 687 392 Q687 371 696 350 Q697 328 656 303
+M439 475 Q450 465 472 464 L514 460 L544 454 M439 475 Q432 459 434 440 Q443 434 450 420 L468 400 M557 387 Q624 367 523 320 L512 302
+M544 454 Q533 441 542 426 Q562 402 557 387 M542 426 C574 388 621 411 625 447 Q622 467 584 471 L544 454 M584 471 L554 505 Q551 536 596 573
+M625 447 Q659 430 694 436 L703 435 Q721 448 729 470 Q791 437 850 474 C884 497 926 496 978 496 Q1036 457 1094 496 C1140 503 1222 502 1186 455 C1162 424 1270 414 1195 371 L1153 357 Q1103 310 1032 349 L965 345 Q937 342 913 376 Q825 363 768 397 C751 429 733 435 703 435
+M965 345 C1001 309 1039 320 1052 286 S1170 279 1147 240 S1179 204 1228 206 C1292 198 1166 185 1234 171 L1291 153
+M1195 371 Q1234 389 1310 376 C1368 358 1295 335 1397 337 S1381 322 1493 299 L1529 275
+M1310 376 Q1314 398 1343 405 Q1396 401 1404 429 L1458 450 M1404 429 Q1361 462 1312 464
+M768 397 L786 369 Q749 330 727 310 C722 286 758 263 808 260 L831 255 Q831 226 800 209 L773 157 M831 255 L908 272 Q924 282 914 309 L864 316 Q856 350 837 374
+M914 309 Q960 264 1010 293 L1031 307 M727 310 L683 301 Q645 292 623 261
+
+M729 470 Q723 497 693 517 Q640 539 677 579 L596 573 C584 585 507 606 539 633 S577 679 517 707 C506 721 521 742 479 750 S406 774 393 805 Q330 809 308 827 C265 855 231 878 283 902 L269 939
+M323 647 Q383 649 427 652 Q392 687 517 707  M85 730 Q8 739 114 810 L132 823
+M677 579 C712 619 789 608 822 625 Q849 638 842 660 L856 664
+M509 733 Q540 744 554 770 T611 797 L626 796 M611 797 C649 768 578 735 663 720 Q752 715 754 771 L741 792 M723 729 Q722 706 803 678 L856 664
+M1183 540 Q1213 554 1183 575 Q1164 585 1187 602 C1194 625 1096 626 1128 660 C1186 700 1073 689 1069 709 Q1070 714 1096 720 C1142 735 1055 749 1120 771 L1193 796 Q1274 782 1284 815 L1343 791 M1284 815 C1280 849 1170 833 1216 859 Q1234 877 1171 886 Q1149 888 1130 900 L1112 927
+M1094 496 L1112 514 Q1139 551 1183 540 M1069 709 Q1003 689 970 706 M1128 660 L1090 668
+M125 416 Q80 402 67 396 C121 382 42 362 117 343  M228 653 Q211 692 224 738 L216 758 M224 738 L244 739   M828 171 C913 196 872 206 826 229"/>
+<path id="barrier" d="M114 208 L217 184 M94 232 L165 211 M357 194 L437 166 M329 242 L406 211 M141 285 L279 311 L344 292 M194 248 L251 266 L304 256 M348 141 L452 148 M469 156 L506 169 M438 274 L480 286 M677 166 Q680 202 771 202 M805 196 L861 187 M679 165 Q730 143 753 157 M793 154 L832 162 M886 145 L928 158 M986 162 L1015 168 M1054 173 L1094 181
+M442 424 L442 385 Q460 354 529 358 M433 423 L384 399 L382 381 M493 472 L493 479 L536 497 L545 484 M566 509 L568 523 L639 539 L646 521 M682 449 L702 457 L689 482 M754 326 Q776 342 830 319 M920 304 Q970 278 997 306 M945 731 L986 733
+M88 732 L83 752 L188 774 M249 779 L300 790 M331 784 L372 769 L366 734 M453 568 L423 584 L420 593 M395 641 L405 645 M471 657 L518 644 M555 911 L618 920 L669 913 L703 921 M764 924 L831 949 L893 928 M806 676 L744 703 M881 658 L973 629 M948 702 L940 727 L1035 704 M1198 585 L1244 609 M1330 802 L1390 795 L1412 779 L1402 757 M1375 374 L1396 353 L1496 334 M1417 405 L1491 416 L1520 397 M1466 511 Q1454 440 1535 451
+M187 450 Q242 409 351 401 M225 509 L421 459 M261 339 L324 366 M696 578 L749 598 M1198 351 L1257 363 L1296 360 M1190 212 L1249 207 M1322 341 L1372 322 L1428 326 M1393 399 L1420 409 M1246 437 L1302 463 M1351 472 L1390 490 L1461 480 M330 880 L382 860 M110 742 L199 748 M237 770 L337 766"/>
+<g id="objects"><ellipse cx="350" cy="330" rx="40" ry="22"/>
+<ellipse cx="481" cy="432" rx="25" ry="23"/>
+<ellipse cx="510" cy="391" rx="34" ry="20"/>
+<ellipse cx="612" cy="378" rx="26" ry="18"/>
+<ellipse cx="649" cy="405" rx="28" ry="22"/>
+<ellipse cx="645" cy="475" rx="33" ry="29"/>
+
+<ellipse cx="226" cy="476" rx="29" ry="20"/>
+<ellipse cx="243" cy="394" rx="42" ry="18"/>
+<ellipse cx="839" cy="843" rx="33" ry="20"/>
+<ellipse cx="788" cy="842" rx="18" ry="13"/>
+<ellipse cx="376" cy="852" rx="23" ry="14"/>
+
+<ellipse cx="291" cy="568" rx="15" ry="14"/>
+<ellipse cx="385" cy="830" rx="18" ry="13"/>
+<ellipse cx="177" cy="543" rx="12" ry="10"/>
+<ellipse cx="1131" cy="735" rx="22" ry="17"/>
+
+<ellipse cx="911" cy="435" rx="23" ry="14"/>
+<ellipse cx="451" cy="812" rx="21" ry="17"/>
+
+<ellipse cx="353" cy="451" rx="21" ry="17"/></g>
+</defs>
+<g id="lanes" hidden><use href="#street" stroke="#fff5c8" stroke-width="9"/><use href="#street" stroke="var(--aqua)" stroke-width="5"/></g>
+<g id="walls" hidden><use href="#barrier" stroke="#fff9e6" stroke-width="11"/><use href="#barrier" stroke="var(--wall)" stroke-width="7"/><use href="#barrier" stroke="#ddbbfd" stroke-width="3" stroke-dasharray="1 10"/></g>
+<g id="blocks" hidden><use href="#objects" stroke="#fff" stroke-width="8"/><use href="#objects" stroke="var(--obj)" stroke-width="4.5"/></g>
+<g id="crossings" hidden>
+  <path d="M1248 200 C1275 203 1261 216 1288 219 M1396 235 Q1436 236 1417 250 C1403 264 1445 257 1445 276 C1445 287 1480 282 1482 300 M741 792 Q805 793 816 823 Q849 831 884 848 L895 887 Q935 903 898 914 L917 946 M1093 925 L1106 922 L1130 900" stroke="#fff5c8" stroke-width="9"/>
+  <path d="M1248 200 C1275 203 1261 216 1288 219 M1396 235 Q1436 236 1417 250 C1403 264 1445 257 1445 276 C1445 287 1480 282 1482 300 M741 792 Q805 793 816 823 Q849 831 884 848 L895 887 Q935 903 898 914 L917 946 M1093 925 L1106 922 L1130 900" stroke="#05616c" stroke-width="4"/>
+  <path d="M1288 217 Q1293 201 1307 213 Q1325 194 1342 220 Q1363 201 1375 226 Q1387 213 1396 233 M922 944 Q927 925 940 936 Q951 913 970 928 Q985 905 1005 925 Q1025 903 1040 922 Q1053 900 1071 919 Q1084 902 1093 923" stroke="#3c2250" stroke-width="5.5" stroke-dasharray="2 6"/>
+  <path d="M1288 217 Q1293 201 1307 213 Q1325 194 1342 220 Q1363 201 1375 226 Q1387 213 1396 233 M922 944 Q927 925 940 936 Q951 913 970 928 Q985 905 1005 925 Q1025 903 1040 922 Q1053 900 1071 919 Q1084 902 1093 923" stroke="#ffdd53" stroke-width="3" stroke-dasharray="2 6"/>
+</g>
+</svg>
+</div>
+<div id="names"></div><div id="passes"><button data-near="0" aria-label="放大磨坊溪石路线">A</button><button data-near="1" aria-label="放大海湾礁石路线">B</button></div>
+</div>
+<div class="key"><span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M156,112a12,12,0,0,1-12,12H124v20a12,12,0,0,1-24,0V124H80a12,12,0,0,1,0-24h20V80a12,12,0,0,1,24,0v20h20A12,12,0,0,1,156,112Zm76.49,120.49a12,12,0,0,1-17,0L168,185a92.12,92.12,0,1,1,17-17l47.54,47.53A12,12,0,0,1,232.49,232.49ZM112,180a68,68,0,1,0-68-68A68.08,68.08,0,0,0,112,180Z"></path></svg> 点「放大路线」看两岸</span><span><i class="ico"></i>步行</span><span><i class="pebble"></i>跳石过水</span><span><i class="ico brick"></i>石墙和木栏</span><span><i class="ico obj"></i>主要障碍</span></div>
+</div>
+<aside class="note" id="guide">
+<div><div id="story" aria-live="polite"></div></div>
+<div><hr><h3><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,60a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,60Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,124Zm0-112a92.1,92.1,0,0,0-92,92c0,77.36,81.64,135.4,85.12,137.83a12,12,0,0,0,13.76,0,259,259,0,0,0,42.18-39C205.15,170.57,220,136.37,220,104A92.1,92.1,0,0,0,128,12Zm31.3,174.71A249.35,249.35,0,0,1,128,216.89a249.35,249.35,0,0,1-31.3-30.18C80,167.37,60,137.31,60,104a68,68,0,0,1,136,0C196,137.31,176,167.37,159.3,186.71Z"></path></svg> 放大看街区</h3><div id="quick"></div>
+<p class="minor">点「全镇」回到整张图。关掉地名也会隐藏 A、B 标记。</p></div>
+</aside>
+</div>
+<div class="scale">拟扩至 19,200 × 12,960，面积约为原来的 16 倍</div>
+<p class="lead">沿用原来的跑速。全图画的是街区和道路的相对位置，坡道、墙厚和路宽还要在你确认后按人物大小校准。打开路线后，青线标出步行路，黄色虚线标出要跳过的水面。跳石键位和落水规则也等你确认。</p>
+</section>
+<section id="camera" hidden>
+<div class="camera-grid">
+<div><button id="cameraView" class="vista" aria-label="放大双桥游玩画面"></button><div class="row caption"><span>默认朝北，红拱桥在上游，木桥在下游。</span><button id="cameraExpand" class="expand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M220,48V96a12,12,0,0,1-24,0V77l-35.51,35.52a12,12,0,0,1-17-17L179,60H160a12,12,0,0,1,0-24h48A12,12,0,0,1,220,48ZM95.51,143.51,60,179V160a12,12,0,0,0-24,0v48a12,12,0,0,0,12,12H96a12,12,0,0,0,0-24H77l35.52-35.51a12,12,0,0,0-17-17ZM208,148a12,12,0,0,0-12,12v19l-35.51-35.52a12,12,0,0,0-17,17L179,196H160a12,12,0,0,0,0,24h48a12,12,0,0,0,12-12V160A12,12,0,0,0,208,148ZM77,60H96a12,12,0,0,0,0-24H48A12,12,0,0,0,36,48V96a12,12,0,0,0,24,0V77l35.51,35.52a12,12,0,0,0,17-17Z"></path></svg> 看大图</button></div><h3 class="hand" style="font-size:23px;margin-bottom:6px">人小一点，岔路看远一点</h3>
+<p class="lead">以姐姐为例，身高从画面高度约 19% 调到 10%，720p 下约 72 像素。保留四人的身高差，脚下加金圈。拉高俯视镜头，角色跑速、受击范围和武器伤害照旧。</p>
+</div>
+<div class="note">
+<div class="kicker">鼠标和手柄都能转满一圈</div>
+<h2>推上，就往屏幕上方跑</h2>
+<p>镜头绕人物水平旋转，保持俯视角度。拖动时看向两旁，松手即停，不自动转回。人物留在画面中央，移动方向按当前画面计算。</p>
+<table><thead><tr><th>动作</th><th><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M144,12H112A68.07,68.07,0,0,0,44,80v96a68.07,68.07,0,0,0,68,68h32a68.07,68.07,0,0,0,68-68V80A68.07,68.07,0,0,0,144,12Zm44,68v20H140V36h4A44.05,44.05,0,0,1,188,80ZM112,36h4v64H68V80A44.05,44.05,0,0,1,112,36Zm32,184H112a44.05,44.05,0,0,1-44-44V124H188v52A44.05,44.05,0,0,1,144,220Z"></path></svg> 键鼠</th><th><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M176,116H152a12,12,0,0,1,0-24h24a12,12,0,0,1,0,24ZM104,92h-4V88a12,12,0,0,0-24,0v4H72a12,12,0,0,0,0,24h4v4a12,12,0,0,0,24,0v-4h4a12,12,0,0,0,0-24ZM244.76,202.94a40,40,0,0,1-61,5.35,7,7,0,0,1-.53-.56L144.67,164H111.33L72.81,207.73c-.17.19-.35.38-.53.56A40,40,0,0,1,4.62,173.05a1.18,1.18,0,0,1,0-.2L21,88.79A63.88,63.88,0,0,1,83.88,36H172a64.08,64.08,0,0,1,62.93,52.48,1.8,1.8,0,0,1,0,.19l16.36,84.17a1.77,1.77,0,0,1,0,.2A39.74,39.74,0,0,1,244.76,202.94ZM172,140a40,40,0,0,0,0-80H83.89A39.9,39.9,0,0,0,44.62,93.06a1.55,1.55,0,0,0,0,.21l-16.34,84a16,16,0,0,0,13,18.44,16.07,16.07,0,0,0,13.86-4.21L96.9,144.07a12,12,0,0,1,9-4.07Zm55.76,37.31-7-35.95a63.84,63.84,0,0,1-44.27,22.46l24.41,27.72a16,16,0,0,0,26.85-14.23Z"></path></svg> 手柄</th></tr></thead>
+<tbody>
+<tr><th>跑动</th><td>WASD 或方向键</td><td>左摇杆</td></tr>
+<tr><th>转视角</th><td>按住右键左右拖</td><td>右摇杆左右推</td></tr>
+<tr><th>跳石</th><td>朝石头按空格</td><td>推方向按 A</td></tr>
+<tr><th>朝北</th><td>按 R</td><td>按下右摇杆</td></tr>
+<tr><th>追打</th><td>按住左键或 J</td><td>按住 RT 或 X</td></tr>
+<tr><th>看全图</th><td>Esc 暂停</td><td>菜单键暂停</td></tr>
+</tbody></table>
+<p>跳石时按一次跳一步，站稳再跳。按住攻击仍能自动追打。暂停或选本领时停转、停表。恢复后保留刚才的角度。</p>
+<hr><h3><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212ZM163.27,77l-56,24a12,12,0,0,0-6.3,6.3l-24,56A12,12,0,0,0,92.73,179l56-24a12,12,0,0,0,6.3-6.3l24-56A12,12,0,0,0,163.27,77Zm-28.41,57.89-24,10.29,10.29-24,24-10.29Z"></path></svg> 转到东边会怎样？</h3>
+<p>假设屏幕上方朝东，推上就往双桥跑。北朝上的小地图里，红点往右移动。迷路时按一下回正，钟楼就回到北边。</p>
+</div></div>
+</section>
+<footer><strong>本轮只核对设计。</strong> 保留每晚 5 分钟、5 条命开局、捡星升级和独立存档。九区和两处跳石图均为静态示意，位置和视野为近似值。小地图暂放右下角，跳石按键和落水处理等你确认后再开发。</footer>
+</main>
+<dialog id="light" aria-label="游玩画面大图"><div><span><button data-step="-1"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z"></path></svg> 上一张</button><button data-step="1">下一张 <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"></path></svg></button></span><strong></strong><button id="close"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"></path></svg> 关闭</button></div><span class="vista" id="big"></span></dialog>
+<script>
+const zones=[
+  ['风车麦田',260,197,268,116,'风车上方的山路连折三次，绕过岩壁才到麦田。两层石垒夹住田埂，干草堆旁有条弯路下到果园。','从风车往东，沿麦田上沿拐进山脚，穿过两截石墙去钟楼。'],
+  ['月亮钟楼',769,163,773,58,'钟楼立在山脊上。石墙顺着山势围了半圈，南面的长台阶通往挤在一起的红屋顶。','上坡走西边的弯道，下坡穿南门，沿台阶进老街。遇到追兵时可以踩金铃。'],
+  ['水车磨坊',1284,186,1335,47,'磨坊靠着瀑布。崖壁和水流夹出一条弯路，木栏在第二个弯挡住直路。','沿河往下游走，到屋群外面分岔。贴水走去红拱桥，绕到西边可以进老街。'],
+  ['萤火果园',252,452,288,539,'果树挤在小湖和山坡之间。两排不平行的木围栏沿坡铺开，南边的岩石把小路挤到水边。','往北沿大路上麦田，往南顺着湖岸绕过岩石，再从林间小道进乐园。'],
+  ['灯火广场',581,452,575,330,'喷泉在旧城西侧。北边的墙拐了两次，南边的墙断开两处，里面是摊棚和花箱。','往西走大弯去果园，往北钻小巷上钟楼。去河对岸，可以从北街上红拱桥，或从南边走木桥。'],
+  ['星河双桥',1084,425,1080,401,'红拱桥在上游，木桥在大河弯。河心有岩石，东岸的石壁和护栏之间只有一条弯路。','从老街上红桥，过桥后沿东岸向南。可以走木桥回广场，也能从桥头村子下到海岸。'],
+  ['星星乐园',228,752,202,847,'摩天轮和木马背靠林坡。矮墙围住半个乐园，墙在入口旁分成几段，山下有铁路隧道。','进门后绕木马走，也可以踩蹦床越过矮墙。离开时沿北边的岔路上坡，到石屋旁再转去车站。'],
+  ['积木车站',675,808,706,931,'火车沿山脚停靠，站台东头堆着大木箱。轨道随海岸弯进隧道，南边是断崖。','从站房左侧出发走石板路，绕上坡能回广场。走东边小路，穿过河岸村再去双桥。'],
+  ['灯塔海湾',1252,793,1366,856,'灯塔在伸进海里的岩岬上。石堤外是礁石，岬角中间收窄，只留一小段路连接陆地。','贴崖走过三道弯，最后一个岔口向东去塔下。退潮时向南下到沙滩，涨潮前沿原路回高处。']
+]
+const $ = selector => document.querySelector(selector)
+function select(key, value) {
+  document.querySelectorAll('button[data-'+key+']').forEach(button => button.setAttribute('aria-pressed', String(button.dataset[key] === String(value))))
+}
+function page(id) {
+  document.querySelectorAll('main > section').forEach(section => section.hidden = section.id !== id)
+  select('page', id)
+  window.scrollTo(0,0)
+}
+const sisterOutline=()=>new Path2D('M0 627 V250 H200 V138 L207 122 L196 96 Q168 -18 318 -16 Q462 -15 434 95 L422 123 L430 144 V250 H627 V627Z')
+const makeTail=()=>new Path2D('M-5 5 C6 -36 54 -41 74 -2 C99 44 67 117 118 149 Q98 154 77 141 L85 154 C25 142 32 77 28 45 Q24 12 -5 14 Z')
+function hairTie(c,path,color,shine){
+ c.strokeStyle='#271f26';c.lineWidth=25;c.stroke(path)
+ c.strokeStyle=color;c.lineWidth=15;c.stroke(path)
+ c.strokeStyle='#ffd9cb';c.lineWidth=4;c.stroke(shine)
+}
+function drawSister(c,swing,art,tie='#f578a7'){
+ const tailShape=makeTail()
+ c.save();c.lineJoin='round';c.lineCap='round'
+ for(const side of [-1,1]){
+  c.save();c.translate(side<0?207:420,side<0?88:85)
+  c.rotate(swing);c.scale(side,1)
+  c.fillStyle='#242225';c.strokeStyle='#1d1b1e';c.lineWidth=10
+  c.fill(tailShape);c.stroke(tailShape)
+  c.clip(tailShape)
+  for(let i=0;i<24;i++){
+   c.strokeStyle=['#141416','#3c393d','#242326','#484446','#19191a'][i%5]
+   c.lineWidth=2+i%4;c.beginPath();c.moveTo(-4,17-i)
+   c.bezierCurveTo(38+i*2,-13-i*3,11+i*2.8,144-i*2,87+i*1.5,156-i*.23);c.stroke()
+  }
+  c.strokeStyle='#ece2d6';c.lineWidth=2.5
+  c.stroke(new Path2D('M17 -10 Q40 -26 56 -8 M62 19 C68 35 64 51 69 77 M48 89 Q51 113 64 126'))
+  c.restore()
+ }
+ c.save();c.clip(sisterOutline());c.drawImage(art,0,0,627,627);c.restore()
+ c.strokeStyle='#211f22';c.lineWidth=12
+ c.stroke(new Path2D('M211 147 Q207 119 207 92 M418 149 Q422 116 420 86'))
+ for(const side of [-1,1]){
+  c.save();c.translate(side<0?204:423,side<0?88:85);c.scale(side,1)
+  hairTie(c,new Path2D('M-4 -12 Q10 -4 11 16'),tie,new Path2D('M-3 -14 L3 -9'))
+  c.restore()
+ }
+ c.restore()
+}
+// 地图红点和每张效果图分别取自全图坐标和局部画面坐标，怪物以脚底定位。
+const stops=[
+ ['mill',[332,277],'借风上田埂','从风车门前往右走，顺着麦浪跑上坡。上方石墙中间有道窄口，右下的草垛会挡住去路。',[ [160,542],[410,613],[651,596],[1056,296],[1220,351],[1475,244],[897,792],[1101,611] ],[[546,591],[1006,399],[824,653]],[750,527,151]],
+ ['clock',[811,219],'把追兵引到金铃旁','踩一下右手边的金铃，趁追兵晕住，从下方长阶钻进老街。左侧坡道绕过石墙，也能上山。',[[95,354],[279,508],[543,542],[745,293],[1240,392],[1418,551],[1096,767],[908,628]],[[414,510],[1207,489],[888,344]],[693,508,152]],
+ ['wheel',[1220,203],'过浅水，甩开追兵','在两截木栏之间踩着石头过水。后面的僵尸蹚水时会变慢。右侧深蓝色的河道走不过去。',[[153,317],[686,280],[726,190],[1064,437],[640,559],[347,682],[853,789],[760,907]],[[486,615],[949,578],[731,338]],[763,423,55]],
+ ['apples',[354,426],'从两扇木门间穿过去','上门偏左，下门偏右，跑到路中间得拐一下。门口被堵住时，往左走湖边的窄路。',[[306,304],[367,525],[588,514],[741,310],[1090,486],[1301,333],[1533,389],[854,715],[232,698]],[[502,507],[968,448],[819,606]],[721,468,-32]],
+ ['plaza',[614,461],'绕开摊棚，从南门出发','姐姐在喷泉的右下方。沿摊位往右能去双桥，穿过下方两段石墙间的缺口，就是通往车站的坡道。',[[132,618],[385,475],[544,579],[845,243],[1071,505],[1334,458],[1492,561],[742,764],[936,641]],[[420,561],[851,329],[1190,516],[687,632]],[968,475,31]],
+ ['bridge',[1190,443],'守住两座桥之间的弯道','姐姐站在河的东岸。上面的红桥通往老街，下面的木桥接着去市集的栈道。绕过右侧石墙，还能往海湾跑。',[[194,218],[464,198],[778,263],[659,564],[1108,385],[1367,364],[1076,689],[544,749],[267,757]],[[809,344],[921,584],[640,686]],[749,498,159]],
+ ['fair',[223,725],'踩蹦床越过矮墙','从木马旁的缺口绕到紫色蹦床，再弹回墙的另一侧。追兵要沿着墙绕，正好留出往山上跑的时间。',[[136,539],[349,430],[433,540],[611,530],[851,326],[966,195],[1096,428],[1205,672],[806,794]],[[703,523],[992,558],[811,680]],[849,365,70]],
+ ['train',[679,803],'从车厢另一头出来','右侧堆满了货箱。站台被堵住时，从一扇车门进去，换另一扇门出来，再从站房左边的弯路上坡。',[[153,451],[334,312],[492,458],[696,415],[1030,366],[1173,450],[1458,361],[1323,638],[495,566]],[[365,431],[1283,411],[955,552]],[751,437,188]],
+ ['beacon',[1276,813],'趁退潮绕下沙滩','沿右边的石堤能跑到灯塔。左下的窄路通向湿沙滩，涨潮前可以从岔口往左上撤回山路。',[[135,196],[300,308],[501,422],[662,521],[1089,441],[1306,454],[1485,450],[450,650],[398,789]],[[321,735],[583,451],[966,443]],[754,488,169]]
+]
+const links=[
+  {key:'ford',name:'磨坊溪石',pair:'磨坊 ↔ 双桥东岸',hint:'磨坊门前沿小径下到水边。跳过三块溪石，向南接上麦田旁的弯路，再沿东岸到红拱桥。',centre:[1342,221],badge:[1439,184],landings:[[428,405],[624,352],[824,465],[1000,591],[1200,591]]},
+  {key:'reef',name:'海湾礁石',pair:'车站 ↔ 灯塔海湾',hint:'从车站东端的货箱旁绕到南岸，沿石阶下滩。跳过五块礁石，踏上对岸的台阶就能回到灯塔岔路。',centre:[1005,926],badge:[1005,868],landings:[[205,583],[385,554],[594,468],[824,420],[1060,481],[1232,369],[1433,428]]}
+]
+const hopHelp='对准下一块石头，按空格或手柄 A 跳过去。每按一次跳一步，站稳后可以停下，也能转身跳回。'
+
+function jumpGuide(i){
+  const line=links[i-9].landings
+  const arcs=line.slice(1).map(([x,y],j)=>{
+    const [a,b]=line[j],dx=x-a,dy=y-b
+    const d='M'+(a+dx*.14)+' '+(b+dy*.14)+' Q'+((a+x)/2)+' '+((b+y)/2-87)+' '+(x-dx*.14)+' '+(y-dy*.14)
+    return '<path d="'+d+'" stroke="#503022" stroke-width="10"/><path d="'+d+'" stroke="#fff8cb" stroke-width="5"/>'
+  }).join('')
+  const [x,y]=line[Math.floor(line.length/2)+1]
+  return '<svg class="jumpDrawing" viewBox="0 0 1672 941" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-dasharray="7 14">'+arcs+'</g><ellipse cx="'+x+'" cy="'+y+'" rx="49" ry="21" fill="#f9de4244" stroke="#664221" stroke-width="10"/><ellipse cx="'+x+'" cy="'+y+'" rx="49" ry="21" fill="none" stroke="#ffe23a" stroke-width="6"/></svg>'
+}
+function linkMenu(){
+  return '<div class="kicker">第四稿　·　两处新近路</div><h2>从石头上跳过去</h2><p>顺着小路找到水边的浅色平石，从两岸都能跳过去。点「跳跃路线」可以看每一步落在哪儿。</p>'+links.map((r,i)=>
+    '<h3 class="routeName"><b>'+('AB'[i])+'</b> '+r.pair+'</h3><p>'+(i===0?'瀑布下方有三块溪石，过河后沿木栏往南走。':'五块礁石连着两侧沙滩，中央宽石可以停脚。')+'</p><div class="routeChoice"><button data-near="'+i+'"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M156,112a12,12,0,0,1-12,12H124v20a12,12,0,0,1-24,0V124H80a12,12,0,0,1,0-24h20V80a12,12,0,0,1,24,0v20h20A12,12,0,0,1,156,112Zm76.49,120.49a12,12,0,0,1-17,0L168,185a92.12,92.12,0,1,1,17-17l47.54,47.53A12,12,0,0,1,232.49,232.49ZM112,180a68,68,0,1,0-68-68A68.08,68.08,0,0,0,112,180Z"></path></svg> 放大路线</button><button data-pic="'+(9+i)+'">看跳石图 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M224.49,136.49l-72,72a12,12,0,0,1-17-17L187,140H40a12,12,0,0,1,0-24H187L135.51,64.48a12,12,0,0,1,17-17l72,72A12,12,0,0,1,224.49,136.49Z"></path></svg></button></div>').join('')
+}
+function openRoute(i){
+  const r=links[i]
+  select('place',-2)
+  zoom=i===0?2.83:2.74
+  panX=frame.clientWidth*(.5-zoom*r.centre[0]/1536)
+  panY=frame.clientHeight*(.5-zoom*r.centre[1]/1024)
+  $('#story').innerHTML='<div class="kicker">'+('AB'[i])+'　·　双向近路</div><h2>'+r.name+'</h2><p>'+r.hint+'</p><button class="detailVisual" data-pic="'+(i+9)+'"><img src="play-'+r.key+'.webp" alt="'+r.name+'俯视游玩图"></button><div class="routeChoice"><button data-near="'+(1-i)+'">看另一处</button><button data-pic="'+(9+i)+'">看跳石图 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M224.49,136.49l-72,72a12,12,0,0,1-17-17L187,140H40a12,12,0,0,1,0-24H187L135.51,64.48a12,12,0,0,1,17-17l72,72A12,12,0,0,1,224.49,136.49Z"></path></svg></button></div><p class="wideTip">'+hopHelp+'</p>'
+  draw()
+  if(frame.getBoundingClientRect().top<0)$('#atlas').scrollIntoView({block:'start'})
+}
+function plotBadges(w,h){
+  const show=!$('#names').hasAttribute('hidden')
+  document.querySelectorAll('#passes button').forEach((b,i)=>{
+    const [a,c]=links[i].badge
+    const x=a*w/1536*zoom+panX,y=c*h/1024*zoom+panY
+    b.style.left=x+'px';b.style.top=y+'px'
+    b.hidden=!show||x<0||y<0||x>w||y>h
+  })
+}
+
+zones.push(...links.map(r=>[r.name,...r.centre]))
+stops.push(
+  ['ford',links[0].centre,'水车磨坊 ↔ 双桥东岸',links[0].hint,[[97,282],[304,413],[1379,634],[1562,523]],[[220,330],[1340,703]],[]],
+  ['reef',links[1].centre,'积木车站 ↔ 灯塔海湾',links[1].hint,[[134,333],[106,513],[1551,331],[1585,512]],[[197,660],[1462,435]],[]]
+)
+const order=[9,10,4,3,0,1,2,5,8,7,6]
+let active=9, bare=false
+const publicPath='../../../public/'
+const portrait=new Image()
+portrait.src=publicPath+'assets/sister-player.webp'
+const pct=(x,y,w=1672,h=941)=>'left:'+x/w*100+'%;top:'+y/h*100+'%'
+function pin(i){
+  const [x,y]=stops[i][1]
+  return '<span class="locator"><img src="river-town-stones.png" alt="第四稿全镇位置"><svg viewBox="0 0 1536 1024">'+$('#crossings').innerHTML+'</svg><i style="'+pct(x,y,1536,1024)+'"></i><b style="'+pct(x,y,1536,1024)+'"></b></span>'
+}
+function paintActor(c){
+  if (!portrait.naturalWidth) return
+  const pen=c.getContext('2d')
+  pen.clearRect(0,0,627,627)
+  drawSister(pen,0,portrait)
+}
+portrait.onload=()=>document.querySelectorAll('.player canvas').forEach(paintActor)
+function renderScene(host,index,onlyTerrain=false){
+  const [key,point,title,text,targets,stars,shot]=stops[index]
+  const kinds=['walker','orange','runner','walker','pot','orange','walker','runner','orange']
+  const actors=targets.map(([x,y],n)=>'<span class="figure '+(x>836?'flip':'')+'" style="'+pct(x,y)+'"><img alt="" src="'+publicPath+'town/'+kinds[(n+index)%kinds.length]+'.webp"></span>').join('')
+  const treasure=stars.map(([x,y])=>'<img alt="" class="object gem" style="'+pct(x,y)+'" src="'+publicPath+'assets/collectible-star.webp">').join('')
+  const [sx,sy,angle]=shot
+  host.classList.toggle('tower',index===1)
+  const picture='<img class="terrain" src="play-'+key+'.webp" alt="'+zones[index][0]+' · '+title+'">'
+  host.innerHTML=picture+(onlyTerrain?'':`<span class="cast">
+    ${actors}${treasure}${index>8?jumpGuide(index):""}
+    <span class="figure player" style="${index>8?pct(...links[index-9].landings[Math.floor(links[index-9].landings.length/2)]):pct(836,520)}"><canvas width="627" height="627" aria-label="姐姐"></canvas></span>
+    ${shot.length?'<img class="object boomer" alt="飞来骨" style="'+pct(sx,sy)+';rotate:'+angle+'deg" src="'+publicPath+'assets/sister-boomerang.webp">':""}
+    <span class="tag status"><img alt="命数" src="${publicPath}assets/life-potion.webp">× 5 <span class="health"><i></i><b>76 / 100</b></span></span>
+    <span class="tag time"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,96a8,8,0,0,1-8,8H216v16a8,8,0,0,1-16,0V104H184a8,8,0,0,1,0-16h16V72a8,8,0,0,1,16,0V88h16A8,8,0,0,1,240,96ZM144,56h8v8a8,8,0,0,0,16,0V56h8a8,8,0,0,0,0-16h-8V32a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16Zm65.14,94.33A88.07,88.07,0,0,1,105.67,46.86a8,8,0,0,0-10.6-9.06A96,96,0,1,0,218.2,160.93a8,8,0,0,0-9.06-10.6Z"></path></svg> 第 1 晚　02:17</span>
+    <span class="tag pause"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"></path></svg></span>
+    <span class="tag stars"><img alt="星星" src="${publicPath}assets/collectible-star.webp">5 / 8</span>
+    ${pin(index)}
+  </span>`)
+  if(!onlyTerrain)paintActor(host.querySelector('canvas'))
+}
+const dialog=$('#light')
+function scene(i){
+  active=i
+  const [key,point,title,description]=stops[i]
+  const counter=String(order.indexOf(i)+1).padStart(2,'0')+' / '+order.length
+  select('scene',i)
+  if(!$('#views').hidden&&!dialog.open && $('#heroView').getBoundingClientRect().top<0)$('#views').scrollIntoView({block:'start'})
+  renderScene($('#heroView'),i,bare)
+  if(dialog.open)showLarge(i)
+  $('#about').innerHTML=`<div><div class="pager"><span class="kicker">游玩效果　${counter}</span><span><button data-step="-1" aria-label="上一区"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z"></path></svg></button><button data-step="1" aria-label="下一区"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"></path></svg></button></span></div>
+   <h2>${zones[i][0]}</h2>
+   <h3><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M200,164a36.07,36.07,0,0,0-33.94,24H72a28,28,0,0,1,0-56h96a44,44,0,0,0,0-88H72a12,12,0,0,0,0,24h96a20,20,0,0,1,0,40H72a52,52,0,0,0,0,104h94.06A36,36,0,1,0,200,164Zm0,48a12,12,0,1,1,12-12A12,12,0,0,1,200,212Z"></path></svg> ${title}</h3><p>${description}</p>${i>8?'<p class="stepHelp">'+hopHelp+'</p>':""}</div>
+   <div>${pin(i)}<p class="ref">${i>8?"虚线连着两岸，金圈标出往右跳的下一块石头。没跳稳就回到上一块石头或岸边。"+(i===10?"涨潮时礁顶仍露在水面上。":""):"北朝上。红点是姐姐，白框示意这张图取景的位置。"}</p></div>`
+}
+let largeIndex=4
+function showLarge(i){
+  largeIndex=i
+  $('#light strong').textContent=zones[i][0]+'　'+(order.indexOf(i)+1)+' / '+order.length
+  renderScene($('#big'),i,!$('#views').hidden&&bare)
+  if(!dialog.open)dialog.showModal()
+}
+order.forEach(i=>{
+  const button=document.createElement('button')
+  button.dataset.scene=i
+  button.innerHTML='<img alt="" src="play-'+stops[i][0]+'.webp"><span>'+zones[i][0]+'</span>'
+  $('#roll').append(button)
+})
+function cycle(step){
+  const i=order[(order.indexOf(dialog.open?largeIndex:active)+step+order.length)%order.length]
+  if(dialog.open&&$('#views').hidden){showLarge(i);return}
+  scene(i)
+  if(document.activeElement.closest('#roll'))document.querySelector('#roll [aria-pressed=true]').focus({preventScroll:true})
+}
+$('#compare').onclick=()=>{page('atlas');if(active>8)openRoute(active-9);else zone(active)}
+$('#clear').onclick=e=>{
+  bare=!bare
+  e.currentTarget.setAttribute('aria-pressed',String(bare))
+  e.currentTarget.innerHTML=bare?'<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M56.88,31.93A12,12,0,1,0,39.12,48.07l16,17.65C20.67,88.66,5.72,121.58,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212a131.34,131.34,0,0,0,51-10l20.09,22.1a12,12,0,0,0,17.76-16.14ZM128,188c-29.59,0-55.47-10.73-76.91-31.88A130.69,130.69,0,0,1,29.52,128c5.27-9.31,18.79-29.9,42-44.29l90.09,99.11A109.33,109.33,0,0,1,128,188Zm123-55.12c-.36.81-9,20-28,39.16a12,12,0,1,1-17-16.9A130.48,130.48,0,0,0,226.48,128a130.36,130.36,0,0,0-21.57-28.12C183.46,78.73,157.59,68,128,68c-3.35,0-6.7.14-10,.42a12,12,0,1,1-2-23.91c3.93-.34,8-.51,12-.51,36,0,68.63,13.67,94.49,39.52,19.35,19.35,28.11,38.8,28.48,39.61A12.08,12.08,0,0,1,251,132.88Z"></path></svg> 看游玩图':'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M251,123.13c-.37-.81-9.13-20.26-28.48-39.61C196.63,57.67,164,44,128,44S59.37,57.67,33.51,83.52C14.16,102.87,5.4,122.32,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212s68.63-13.66,94.48-39.51c19.36-19.35,28.12-38.79,28.49-39.61A12.08,12.08,0,0,0,251,123.13Zm-46.06,33C183.47,177.27,157.59,188,128,188s-55.47-10.73-76.91-31.88A130.36,130.36,0,0,1,29.52,128,130.45,130.45,0,0,1,51.09,99.89C72.54,78.73,98.41,68,128,68s55.46,10.73,76.91,31.89A130.36,130.36,0,0,1,226.48,128,130.45,130.45,0,0,1,204.91,156.12ZM128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Z"></path></svg> 看地形底图'
+  renderScene($('#heroView'),active,bare)
+}
+$('#heroView').onclick=$('#expand').onclick=()=>showLarge(active)
+$('#close').onclick=()=>dialog.close()
+$('#cameraView').onclick=$('#cameraExpand').onclick=()=>showLarge(5)
+renderScene($('#cameraView'),5)
+document.addEventListener('keydown',event=>{
+  if((dialog.open||!$('#views').hidden)&&['ArrowLeft','ArrowRight'].includes(event.key)){
+    event.preventDefault()
+    cycle(event.key==='ArrowRight'?1:-1)
+  }
+})
+const frame=$('#frame'), paper=$('#paper')
+let zoom=1, panX=0, panY=0
+const limit=(x,min,max)=>Math.max(min,Math.min(max,x))
+function draw(){
+  const w=frame.clientWidth,h=frame.clientHeight
+  if(!w) return
+  panX=limit(panX,w*(1-zoom),0)
+  panY=limit(panY,h*(1-zoom),0)
+  plotBadges(w,h)
+  paper.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')'
+  frame.classList.toggle('magnified',zoom>1)
+  $('#level').textContent=Math.round(zoom*100)+'%'
+  $('#names').querySelectorAll('button').forEach((button,i)=>{
+    const x=zones[i][3]*w/1536*zoom+panX, y=zones[i][4]*h/1024*zoom+panY
+    button.style.left=x+'px'
+    button.style.top=y+'px'
+    button.hidden=x<-2 || x>w+2 || y<-2 || y>h+2
+  })
+}
+function scaleTo(value,x=frame.clientWidth/2,y=frame.clientHeight/2){
+  const next=limit(value,1,4)
+  panX=x-(x-panX)*next/zoom
+  panY=y-(y-panY)*next/zoom
+  zoom=next
+  draw()
+}
+function zone(index){
+  select('place',index)
+  if(index===-1){
+    zoom=1
+    $('#story').innerHTML=linkMenu()
+  }else{
+    const [name,x,y,lx,ly,detail,route]=zones[index]
+    zoom=frame.clientWidth<650?2.1:2.35
+    panX=frame.clientWidth*(.5-zoom*x/1536)
+    panY=frame.clientHeight*(.5-zoom*y/1024)
+    $('#story').innerHTML='<div class="kicker"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212ZM163.27,77l-56,24a12,12,0,0,0-6.3,6.3l-24,56A12,12,0,0,0,92.73,179l56-24a12,12,0,0,0,6.3-6.3l24-56A12,12,0,0,0,163.27,77Zm-28.41,57.89-24,10.29,10.29-24,24-10.29Z"></path></svg> 街区近看</div><h2>'+name+'</h2><p>'+detail+'</p><h3><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M200,164a36.07,36.07,0,0,0-33.94,24H72a28,28,0,0,1,0-56h96a44,44,0,0,0,0-88H72a12,12,0,0,0,0,24h96a20,20,0,0,1,0,40H72a52,52,0,0,0,0,104h94.06A36,36,0,1,0,200,164Zm0,48a12,12,0,1,1,12-12A12,12,0,0,1,200,212Z"></path></svg> 可以这样走</h3><p>'+route+'</p>'+'<button class="jump" data-pic="'+index+'">看这里的游玩图 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M224.49,136.49l-72,72a12,12,0,0,1-17-17L187,140H40a12,12,0,0,1,0-24H187L135.51,64.48a12,12,0,0,1,17-17l72,72A12,12,0,0,1,224.49,136.49Z"></path></svg></button>'
+    const shortcut=({2:0,5:0,7:1,8:1})[index]
+    if(shortcut!==undefined)$('#story').innerHTML+='<br><button class="routeOption" data-near="'+shortcut+'">查看'+links[shortcut].name+'近路 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M224.49,136.49l-72,72a12,12,0,0,1-17-17L187,140H40a12,12,0,0,1,0-24H187L135.51,64.48a12,12,0,0,1,17-17l72,72A12,12,0,0,1,224.49,136.49Z"></path></svg></button>'
+  }
+  draw()
+  if(frame.getBoundingClientRect().top<0) $('#atlas').scrollIntoView({block:'start'})
+}
+const art=['mill','clock','wheel','apples','duck','bridge','fair','train','beacon']
+zones.slice(0,9).forEach(([name],i)=>{
+  const button=document.createElement('button')
+  button.dataset.place=i
+  button.textContent=name
+  $('#names').append(button)
+  const shortcut=button.cloneNode(true)
+  shortcut.innerHTML='<img alt="" src="../../../public/town/'+art[i]+'.webp">'+name
+  $('#quick').append(shortcut)
+})
+function layer(button){
+  const el=$('#'+button.dataset.layer)
+  const show=el.hasAttribute('hidden')
+  el.toggleAttribute('hidden',!show)
+  button.setAttribute('aria-pressed', String(show))
+}
+$('#reset').onclick=()=>zone(-1)
+$('#plus').onclick=()=>scaleTo(zoom*1.35)
+$('#minus').onclick=()=>{if(zoom<=1.36) zone(-1);else scaleTo(zoom/1.35)}
+frame.addEventListener('wheel',e=>{
+  if(!e.ctrlKey && !e.metaKey && zoom===1) return
+  e.preventDefault()
+  const rect=frame.getBoundingClientRect()
+  scaleTo(zoom*Math.exp(-e.deltaY*.003),e.clientX-rect.left,e.clientY-rect.top)
+},{passive:false})
+const points=new Map()
+let moved=false
+frame.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button')||e.button!==0) return
+  if(!points.size) moved=false
+  frame.setPointerCapture(e.pointerId)
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  frame.classList.add('dragging')
+})
+frame.addEventListener('pointermove',e=>{
+  const p=points.get(e.pointerId)
+  if(!p) return
+  const dx=e.clientX-p.x,dy=e.clientY-p.y
+  if(!moved&&Math.hypot(dx,dy)<4) return
+  moved=true
+  if(points.size===2){
+    const other=[...points.values()].find(q=>q!==p)
+    const d=Math.hypot(other.x-p.x,other.y-p.y)
+    const r=frame.getBoundingClientRect()
+    if(d>5) scaleTo(zoom*Math.hypot(other.x-e.clientX,other.y-e.clientY)/d,other.x-r.left,other.y-r.top)
+  }else{
+    panX+=dx;panY+=dy;draw()
+  }
+  p.x=e.clientX;p.y=e.clientY
+})
+for(const event of ['pointerup','pointercancel','lostpointercapture'])frame.addEventListener(event,e=>{
+  if(!points.delete(e.pointerId))return
+  if(!points.size)frame.classList.remove('dragging')
+  if(!moved&&event==='pointerup'){
+    const r=frame.getBoundingClientRect()
+    if(zoom===1)scaleTo(2,e.clientX-r.left,e.clientY-r.top)
+    else if(zoom>=3.99) zone(-1)
+    else scaleTo(zoom*1.35,e.clientX-r.left,e.clientY-r.top)
+  }
+})
+frame.addEventListener('keydown',e=>{
+  if(['+','=','-','Escape','ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault()
+  if(e.key==='+'||e.key==='=') $('#plus').click()
+  if(e.key==='-') $('#minus').click()
+  if(e.key==='Escape')zone(-1)
+  if(e.key==='ArrowRight')panX-=70
+  if(e.key==='ArrowLeft')panX+=70
+  if(e.key==='ArrowUp')panY+=70
+  if(e.key==='ArrowDown')panY-=70
+  draw()
+})
+new ResizeObserver(draw).observe(frame)
+scene(9)
+zone(-1)
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button')
+  if(!button)return
+  const data=button.dataset
+  if(data.page)page(data.page)
+  if(data.scene)scene(+data.scene)
+  if(data.step)cycle(+data.step)
+  if(data.place)zone(+data.place)
+  if(data.layer){layer(button);draw()}
+  if(data.near)openRoute(+data.near)
+  if(data.pic){if(bare)$('#clear').click();scene(+data.pic);page('views')}
+})
+</script>
+</body>
+</html>
+
