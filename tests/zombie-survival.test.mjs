@@ -5,13 +5,16 @@ import {
   move,
   toward,
   spring,
-  bell,
+  at,
+  triggers,
+  start,
+  reachable,
+  stones,
   districts,
   district,
   solid,
   inWind,
   inWater,
-  shore,
   distance,
 } from '../src/zombie/town.js';
 import { readTown, saveTown, townKey } from '../src/zombie/save.js';
@@ -50,6 +53,45 @@ test('四位家人都能按方向移动，攻击只在按住时发招', () => {
   }
 });
 
+test('开局广场首波从右侧亮灯三只慢僵尸，存档恢复不重复刷首波', t => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const state = newGame();
+  const startX = state.player.x;
+  step(state, {}, 1 / 60);
+  assert.equal(state.warnings.length, 3, 'opening wave should contain three enemies');
+  assert.ok(state.warnings.every(warning => warning.kind === 'walker'));
+  assert.ok(state.warnings.every(warning => warning.x > startX));
+  const rows = state.warnings.map(warning => warning.y).sort((a, b) => a - b);
+  assert.ok(rows[1] - rows[0] > 100 && rows[2] - rows[1] > 100);
+  withStorage(() => {
+    assert.equal(saveTown(state), true);
+    const resumed = readTown();
+    assert.deepEqual(resumed.warnings, state.warnings);
+    tick(resumed, {}, 50);
+    assert.equal(resumed.enemies.length, 0);
+    tick(resumed, {}, 2);
+    assert.equal(resumed.warnings.length, 0, 'warning lights clear after 0.85 seconds');
+    assert.equal(resumed.enemies.length, 3, 'saved first wave arrives once');
+    assert.equal(resumed.serial, 3);
+  });
+});
+
+test('开局前十五秒每批两只且场上最多六只，之后按常规节奏刷怪', t => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const state = newGame();
+  tick(state, {}, 1);
+  assert.equal(state.warnings.length, 3, 'opening batch is the only three-enemy exception');
+  tick(state, {}, 60 * 5);
+  assert.equal(state.enemies.length + state.warnings.length, 5, 'the second batch adds two');
+  tick(state, {}, 60 * 10);
+  assert.equal(state.enemies.length + state.warnings.length, 6);
+  const afterOpening = newGame();
+  afterOpening.elapsed = 15;
+  afterOpening.spawnTime = 0;
+  step(afterOpening, {}, 1 / 60);
+  assert.equal(afterOpening.warnings.length, 1, 'after fifteen seconds the normal single-enemy batch resumes');
+});
+
 test('拾够星星进入升级暂停，选择并确认只学会所选本领', () => {
   const state = newGame();
   state.stars = 7;
@@ -86,7 +128,7 @@ test('倒地暂停时间，有命时原地复活并推开周围僵尸', () => {
   assert.equal(state.phase, 'playing');
   assert.equal(state.hp, 100);
   assert.equal(state.lives, 4);
-  assert.equal(state.player.x, 2400);
+  assert.equal(state.player.x, start.x);
   assert.ok(Math.hypot(state.enemies[0].x - state.player.x, state.enemies[0].y - state.player.y) > 200);
 });
 
@@ -177,18 +219,22 @@ test('最后一分钟出现大僵尸，并在落圈前给出预警时间', t => 
 
 test('小镇九区各有固定编号，桥、水、风道、海岸和障碍按地形坐标判定', () => {
   assert.equal(districts.length, 9);
-  for (let row = 0; row < 3; row++)
-    for (let col = 0; col < 3; col++)
-      assert.equal(district({ x: col * 1600 + 100, y: row * 1080 + 100 }), row * 3 + col);
-  assert.equal(solid(4000, 700), true);
-  assert.equal(solid(4000, 1350), false);
-  assert.equal(inWind({ x: 800, y: 600 }), true);
-  assert.equal(inWater({ x: 3500, y: 575 + 45 * Math.cos(3500 / 110) }), true);
-  assert.ok(shore(3000, 2) < shore(3000, 0));
+  triggers.forEach((p, i) => {
+    assert.equal(district(p), i);
+    assert.ok(reachable(p, start), districts[i][0]);
+  });
+  for (const line of stones) for (const p of [line[0], line.at(-1)]) assert.ok(reachable(p, start));
+  const water = at(5, 170, 135),
+    bridge = at(5, 172, 66);
+  assert.equal(solid(water.x, water.y), true);
+  assert.equal(solid(bridge.x, bridge.y), false);
+  assert.ok(inWind(at(0, 270, 157)));
+  assert.ok(inWater(at(2, 237, 130)));
 });
 
 test('敌人接近会造成伤害，心形掉落恢复血量，攻击会追踪并命中近处敌人', () => {
   const state = newGame('sister');
+  state.spawnTime = 10;
   state.hp = 60;
   state.enemies.push({
     x: state.player.x + 60,
@@ -257,8 +303,10 @@ test('整晚主动移动攻击，处理升级，僵尸追近且大僵尸跺脚�
     } else if (state.phase === 'fallen') {
       command(state, 'revive');
     } else {
-      if (state.enemies.some(enemy => enemy.kind !== 'boss' && distance(enemy, state.player) < 170)) closeCalls++;
-      if (state.enemies.some(enemy => enemy.kind === 'boss' && enemy.warningUntil > state.elapsed)) bossWarnings++;
+      if (state.enemies.some(enemy => enemy.kind !== 'boss' && distance(enemy, state.player) < 170))
+        closeCalls++;
+      if (state.enemies.some(enemy => enemy.kind === 'boss' && enemy.warningUntil > state.elapsed))
+        bossWarnings++;
       step(state, { x: Math.sin(frame / 80), y: Math.cos(frame / 95), attack: true }, 1 / 60);
     }
   }
@@ -322,15 +370,13 @@ test('存档写入失败会返回 false，既有其他存档保持不变', () =>
 });
 
 test('追兵绕开河岸和果树的拐角，经过两座桥也能追到人', () => {
-  for (const [x, y, a, b] of [
-    [4420, 1350, 3900, 2790],
-    [810, 2730, 3610, 1900],
-    [3869, 1500, 810, 2730],
-    [3650, 1320, 4500, 1320],
-    [4500, 1900, 3650, 1900],
+  for (const [from, dest] of [
+    [at(5, 62, 70), at(5, 278, 83)],
+    [at(5, 65, 190), at(5, 246, 164)],
+    [at(5, 285, 94), at(5, 42, 218)],
+    [at(3, 54, 117), at(3, 244, 92)],
+    [at(4, 247, 78), at(4, 249, 161)],
   ]) {
-    const from = { x, y },
-      dest = { x: a, y: b };
     for (let i = 0; i < 3000 && distance(from, dest) > 8; i++) {
       const target = toward(from, dest),
         d = distance(from, target) || 1;
@@ -341,40 +387,43 @@ test('追兵绕开河岸和果树的拐角，经过两座桥也能追到人', ()
   }
 });
 
-test('踩铃只震晕附近小僵尸，蹦床越过追兵，涨潮不伤人', t => {
-  t.mock.method(Math, 'random', () => 0);
+test('金铃外围眩晕，蹦床需要按跳跃才能越过矮墙，涨潮不伤人', () => {
   const s = newGame();
   tick(s, {}, 60);
   const z = s.enemies[0];
-  Object.assign(s.player, bell);
-  Object.assign(z, { x: bell.x + 160, y: bell.y });
-  tick(s, {}, 1);
-  assert.ok(z.stun > 2);
-  assert.ok(s.bellTime > 11);
+  Object.assign(s.player, triggers[1]);
+  Object.assign(z, at(1, 118, 145));
+  tick(s, {}, 53);
+  assert.ok(z.stun > 1);
+  assert.equal(s.traps[1].phase, 'active');
   Object.assign(s.player, spring);
   tick(s, { x: 1 }, 1);
+  assert.equal(s.player.leap, 0);
+  tick(s, { jump: true }, 1);
   assert.ok(s.player.leap > 0);
   tick(s, {}, 35);
   assert.equal(s.player.leap, 0);
-  assert.ok(s.player.x > spring.x + 350);
-  const x = shore(2970, 0) - 2;
-  Object.assign(s.player, { x, y: 2970 });
-  s.elapsed = 5.5;
-  tick(s, {}, 20);
-  assert.ok(s.player.x < x - 80);
+  assert.ok(s.player.y < spring.y - 300);
+  Object.assign(s.player, at(8, 224, 242));
+  s.elapsed = 8;
+  tick(s, {}, 200);
+  assert.ok(s.player.y < at(8, 224, 242).y);
   assert.equal(s.hp, 100);
 });
 
-test('同一段麦田顺风加速，水槽放水时减速', () => {
-  function travel(x, y, elapsed) {
+test('同一段麦田顺风加速，水槽水退后跑得快', () => {
+  function travel(i, p, elapsed, dry) {
     const s = newGame();
-    Object.assign(s.player, { x, y });
+    Object.assign(s.player, p);
+    s.open[i] = dry;
     s.elapsed = elapsed;
-    tick(s, { x: 1 }, 24);
-    return s.player.x - x;
+    tick(s, { x: 1 }, 10);
+    return s.player.x - p.x;
   }
-  assert.ok(travel(700, 600, 1) > travel(700, 600, 7));
-  assert.ok(travel(3350, 612, 1) < travel(3350, 612, 8));
+  const wind = at(0, 265, 154),
+    water = at(2, 216, 111);
+  assert.ok(travel(0, wind, 1, false) > travel(0, wind, 7, false));
+  assert.ok(travel(2, water, 1, false) < travel(2, water, 1, true));
 });
 
 test('大僵尸的预警圈固定在原地，留在圈内才会扣血', t => {

@@ -1,174 +1,568 @@
-// 坐标取脚底，单位为画纸上的像素。场景、寻路和碰撞都读这里的地形。
-export const width = 4800,
-  height = 3240;
+// 全图按 1536 × 1024 定位。街区坐标按分镜的 500 × 282 画纸记录，物理坐标取脚底。
+export const width = 19200,
+  height = 12960;
 export const districts = [
-  ['风车麦田', '顺着落叶往右跑，风会推你一把'],
-  ['月亮钟楼', '踩响金铃，小僵尸会晕一会儿'],
-  ['水车磨坊', '绕开浅水，让追兵蹚水'],
-  ['萤火果园', '绕着苹果树跑，把僵尸引成一排'],
-  ['灯火广场', '按住攻击，边跑边捡星星'],
-  ['星河双桥', '这座桥堵了，就换另一座'],
-  ['星星乐园', '踩蹦床，越过小僵尸'],
-  ['积木车站', '从两节玩具车厢中间穿过去'],
-  ['灯塔海湾', '退潮后，沿着湿沙抄近路'],
+  ['风车麦田', '沿斜坡推木楔，草捆会往下滚'],
+  ['月亮钟楼', '引到长阶上，踩右边的金铃'],
+  ['水车磨坊', '碰水闸放水，朝溪石按跳跃'],
+  ['萤火果园', '把追兵引成一排，撞苹果树'],
+  ['灯火广场', '踩蓝踏板，把追兵冲向花墙'],
+  ['星河双桥', '先过木桥，再踩东岸的绞盘'],
+  ['星星乐园', '踩亮木马星星，蹦床上按跳跃'],
+  ['积木车站', '离开铁轨，踩汽笛叫火车'],
+  ['灯塔海湾', '看灯塔闪两下，跳上高礁'],
 ];
-export const district = p => Math.floor(p.y / 1080) * 3 + Math.floor(p.x / 1600);
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-export const bridges = [1350, 1900];
-export const bell = { x: 2410, y: 630 };
-export const spring = { x: 800, y: 2730 };
-export const streamY = x => 575 + 45 * Math.cos(x / 110);
-export const tide = t => (1 - Math.cos(t * 0.53)) / 2;
-export const shore = (y, t) => 4620 - Math.max(0, y - 2350) * 0.65 - 205 * tide(t) + 32 * Math.sin(y / 78);
-export const isWindy = t => t % 8 < 6;
-export const isFlowing = t => t % 10 < 7;
-export const inWind = (p, t = 0) => isWindy(t) && p.x > 420 && p.x < 1480 && Math.abs(p.y - 600) < 102;
-export const inWater = (p, t = 0) => isFlowing(t) && p.x > 3240 && p.x < 4040 && Math.abs(p.y - streamY(p.x)) < 54;
-export const scenery = [];
-function place(name, x, y, size, rx, ry) {
-  scenery.push({ name, x, y, size, rx, ry });
+const map = (x, y) => ({ x: (x * width) / 1536, y: (y * height) / 1024 });
+export const centers = [
+  [268, 275],
+  [762, 202],
+  [1264, 215],
+  [300, 461],
+  [553, 495],
+  [994, 527],
+  [217, 761],
+  [750, 889],
+  [1260, 822],
+  [999, 933],
+].map(a => map(...a));
+export const at = (i, x, y) => ({ x: centers[i].x + 4 * (x - 250), y: centers[i].y + 4 * (y - 141) });
+export const local = (i, p) => ({ x: 250 + (p.x - centers[i].x) / 4, y: 141 + (p.y - centers[i].y) / 4 });
+export function district(p) {
+  let zone = 0;
+  for (let i = 1; i < 9; i++) if (distance(p, centers[i]) < distance(p, centers[zone])) zone = i;
+  return zone;
 }
-// 麦垛之间留一条东西风道，钟楼下两座花坛夹着金铃。
-place('mill', 480, 380, 415, 164, 86);
-for (const [x, y] of [
-  [1050, 325],
-  [1360, 825],
-  [650, 905],
-  [220, 775],
-])
-  place('hay', x, y, 202, 83, 58);
-place('clock', 2170, 410, 385, 154, 89);
-place('cottage', 2840, 310, 258, 111, 65);
-for (const [x, y] of [
-  [1980, 695],
-  [2810, 670],
-  [2580, 955],
-  [1800, 250],
-  [3010, 918],
-])
-  place('flowers', x, y, 204, 91, 53);
-place('wheel', 4030, 489, 422, 185, 108);
-place('pink', 3390, 330, 257, 108, 65);
-place('cottage', 4510, 355, 288, 125, 76);
-place('flowers', 3630, 890, 215, 92, 58);
-// 中街，两边都有回路。
-for (const [x, y] of [
-  [390, 1350],
-  [1020, 1590],
-  [430, 1940],
-  [1240, 2050],
-  [1340, 1200],
-])
-  place('apples', x, y, 327, 142, 85);
-place('duck', 2140, 1660, 323, 136, 89);
-for (const [x, y] of [
-  [1820, 1320],
-  [2850, 1320],
-  [1850, 2090],
-  [2920, 2070],
-])
-  place('cottage', x, y, 265, 108, 70);
-for (const [x, y] of [
-  [1980, 1330],
-  [2760, 1960],
-  [2610, 1310],
-  [3370, 1460],
-  [3530, 2020],
-  [4390, 1460],
-  [4390, 2050],
-  [1510, 1800],
-  [703, 1480],
-  [1670, 722],
-  [2130, 885],
-  [2940, 450],
-  [1080, 2480],
-  [2950, 2870],
-])
-  place('lamp', x, y, 86, 24, 19);
-place('flowers', 2460, 1280, 177, 80, 46);
-place('flowers', 2420, 2060, 195, 87, 49);
-for (const [x, y] of [
-  [3600, 1170],
-  [3500, 1690],
-  [4470, 1730],
-  [4600, 1140],
-  [3190, 2130],
-  [4540, 2190],
-])
-  place('pink', x, y, 263, 108, 64);
-// 南街，玩具列车的两个开口正对广场和乐园。
-place('fair', 380, 2540, 411, 178, 100);
-place('carousel', 1270, 2940, 322, 131, 76);
-place('flowers', 980, 3110, 226, 94, 55);
-place('cottage', 1250, 2360, 250, 107, 65);
-place('train', 1870, 2630, 445, 198, 62);
-place('coach', 2210, 2630, 212, 98, 56);
-place('coach', 2640, 2630, 227, 104, 59);
-place('coach', 2870, 2630, 227, 104, 59);
-place('cottage', 1990, 3080, 270, 117, 67);
-place('flowers', 2720, 3000, 212, 88, 53);
-place('beacon', 4000, 2570, 265, 111, 66);
-place('pink', 3340, 3050, 263, 106, 61);
-place('flowers', 3540, 2450, 188, 77, 45);
+export const triggers = [
+  [349, 118],
+  [380, 121],
+  [166, 99],
+  [200, 119],
+  [255, 187],
+  [248, 164],
+  [298, 132],
+  [305, 170],
+  [123, 209],
+].map(([x, y], i) => at(i, x, y));
+export const spring = at(6, 252, 226);
+export const start = at(4, 249, 154);
+export const stones = [
+  [
+    [211, 139],
+    [236, 139],
+    [252, 139],
+    [269, 139],
+    [292, 142],
+  ].map(a => at(2, ...a)),
+  [
+    [52, 171],
+    [115, 172],
+    [175, 144],
+    [247, 133],
+    [316, 148],
+    [366, 114],
+    [431, 111],
+  ].map(a => at(9, ...a)),
+];
+export const inWind = (p, t = 0, windy = false) => {
+  const { x, y } = local(0, p);
+  return (windy || t % 8 < 6) && x > 150 && x < 390 && Math.abs(y - (290 - 0.49 * x)) < 26;
+};
+export const inWater = p => {
+  const { x, y } = local(2, p);
+  return y > 102 && y < 205 && (Math.abs(x - y - 104) < 22 || (y > 146 && x > 218 && x < 272));
+};
+export const onRail = p => {
+  const { x, y } = local(7, p);
+  return Math.abs(y - 213) < 17 && x > 159 && x < 500;
+};
+export const onDeck = p => {
+  const { x, y } = local(5, p);
+  return x >= 137 && x <= 213 && Math.abs(y - 186) <= 21;
+};
+export const beach = p => {
+  const { x, y } = local(8, p);
+  return x > 135 && x < 398 && y > 216 && y < 267;
+};
+export const nearRock = p => distance(p, triggers[8]) < 75;
 
-export function solid(x, y, margin = 0) {
-  if (x < 55 || y < 55 || x > width - 55 || y > height - 55) return true;
-  if (
-    x > 3870 - margin &&
-    x < 4160 + margin &&
-    y > 440 - margin &&
-    y < 2220 + margin &&
-    !bridges.some(b => Math.abs(y - b) < 84 - margin)
-  )
-    return true;
-  if (y >= 2220 && x > shore(y, 0)) return true;
-  return scenery.some(o => Math.abs(x - o.x) < o.rx + 25 + margin && Math.abs(y - o.y) < o.ry + 25 + margin);
+// 道路是连续的折线带，端点接到街区图上的实际路口。所有分叉共用一份宽度。
+export const roads = [],
+  signs = [];
+function road(a, b, r, ...via) {
+  const path = [at(...a), ...via.map(pair => map(...pair)), at(...b)];
+  // 把山路的折角圆顺，同一组采样点用于画面、碰撞和全图。
+  const points = [path[0]];
+  for (let i = 1; i < path.length - 1; i++) {
+    const from = path[i - 1],
+      corner = path[i],
+      to = path[i + 1];
+    const f = Math.min(0.32, 220 / distance(from, corner)),
+      g = Math.min(0.32, 220 / distance(to, corner));
+    for (let j = 0; j <= 8; j++) {
+      const u = j / 8,
+        l = f * (1 - u) ** 2,
+        h = g * u * u;
+      points.push({
+        x: corner.x + (from.x - corner.x) * l + (to.x - corner.x) * h,
+        y: corner.y + (from.y - corner.y) * l + (to.y - corner.y) * h,
+      });
+    }
+  }
+  points.push(path.at(-1));
+  roads.push({ r, points });
+  for (const [p, q, zone] of [
+    [path[0], path[1], b[0]],
+    [path.at(-1), path.at(-2), a[0]],
+  ]) {
+    const angle = Math.atan2(q.y - p.y, q.x - p.x);
+    const x = p.x + Math.cos(angle) * 195 - Math.sin(angle) * (r + 15);
+    const y = p.y + Math.sin(angle) * 195 + Math.cos(angle) * (r + 15);
+    if (!signs.some(o => distance(o, { x, y }) < 300)) signs.push({ x, y, angle, zone });
+  }
 }
-export function move(p, dx, dy) {
-  if (!solid(p.x + dx, p.y)) p.x += dx;
-  if (!solid(p.x, p.y + dy)) p.y += dy;
-}
+road([4, 10, 162], [3, 499, 100], 170, [446, 503], [419, 480], [395, 471]);
+road([3, 435, 8], [0, 499, 156], 154, [386, 404], [403, 360], [358, 321]);
+road([0, 150, 272], [3, 259, 12], 132, [231, 354], [253, 383], [304, 393]);
+road([0, 485, 34], [1, 8, 135], 185, [375, 224], [420, 183], [483, 177], [529, 194], [566, 224], [635, 242]);
+road([1, 249, 274], [4, 249, 7], 178, [765, 277], [729, 314], [666, 355], [603, 359], [553, 390]);
+road([1, 499, 178], [4, 465, 6], 132, [867, 229], [845, 265], [802, 312], [745, 353], [662, 382], [647, 428]);
+road([1, 455, 37], [2, 6, 96], 165, [914, 129], [1014, 117], [1084, 139], [1106, 190], [1150, 214]);
+road([2, 8, 269], [5, 4, 50], 152, [1127, 298], [1070, 321], [1029, 371], [940, 384], [890, 445], [886, 491]);
+road(
+  [2, 481, 96],
+  [5, 490, 111],
+  173,
+  [1412, 204],
+  [1458, 259],
+  [1418, 327],
+  [1355, 343],
+  [1321, 391],
+  [1222, 389],
+  [1162, 365],
+  [1118, 414],
+  [1137, 467],
+);
+road([4, 493, 127], [5, 5, 50], 177, [688, 468], [760, 448], [821, 478], [862, 500]);
+road(
+  [4, 248, 279],
+  [7, 358, 6],
+  189,
+  [526, 573],
+  [553, 602],
+  [544, 658],
+  [573, 712],
+  [516, 766],
+  [548, 817],
+  [617, 804],
+  [693, 762],
+  [783, 785],
+);
+road([3, 12, 267], [6, 4, 111], 162, [177, 543], [142, 588], [167, 639], [96, 686], [72, 724]);
+road([3, 97, 279], [6, 248, 7], 142, [219, 535], [197, 580], [237, 623], [212, 665]);
+road([4, 12, 267], [6, 450, 4], 122, [417, 559], [365, 584], [382, 632], [352, 667], [285, 681]);
+road([6, 496, 155], [7, 9, 153], 176, [343, 804], [432, 781], [516, 766], [544, 821], [614, 808], [653, 865]);
+road(
+  [5, 97, 274],
+  [7, 499, 96],
+  147,
+  [873, 594],
+  [853, 637],
+  [893, 685],
+  [836, 731],
+  [793, 771],
+  [866, 819],
+  [853, 866],
+);
+road(
+  [5, 324, 273],
+  [8, 470, 12],
+  170,
+  [1086, 592],
+  [1168, 599],
+  [1201, 660],
+  [1101, 718],
+  [1064, 779],
+  [1147, 780],
+  [1194, 746],
+  [1278, 755],
+  [1332, 762],
+);
+road([7, 406, 279], [9, 2, 154], 140, [807, 946], [857, 948], [898, 959]);
+road([9, 470, 97], [8, 6, 165], 135, [1112, 946], [1148, 901], [1155, 856], [1165, 832]);
+road([7, 499, 96], [9, 27, 63], 138, [857, 864], [891, 900]);
 
-// 每当玩家跨过一格才重建距离表，全镇追兵共用。能直达时直接追脚底。
-const cell = 40,
+// 每串 [半路宽, x, y, ...] 沿着底图上的路心绘制。路中岛、墙角、花圃和水面留空。
+const streets = [
+  [
+    [
+      18, 0, 142, 98, 161, 157, 146, 231, 148, 341, 118, 380, 87, 427, 100, 466, 128, 442, 157, 395, 158, 305,
+      185, 288, 191, 233, 190, 180, 232, 147, 282,
+    ],
+    [15, 0, 23, 93, 19, 144, 42, 165, 70, 111, 150, 95, 197, 117, 219, 171, 232],
+    [14, 155, 70, 234, 90, 262, 73, 331, 76, 381, 87, 466, 54, 500, 8],
+    [14, 156, 68, 187, 38, 248, 40, 240, 0],
+    [15, 333, 78, 333, 33, 263, 31, 244, 40],
+    [19, 154, 229, 202, 182, 263, 150, 354, 111, 390, 91],
+    [13, 447, 154, 500, 157],
+  ],
+  [
+    [
+      23, 0, 142, 36, 122, 104, 151, 173, 165, 248, 154, 319, 144, 379, 120, 414, 132, 458, 154, 473, 189,
+      402, 231, 404, 204,
+    ],
+    [24, 245, 282, 245, 172, 251, 87, 250, 76],
+    [13, 0, 9, 45, 31, 51, 67, 102, 41, 150, 61, 201, 116, 247, 129, 319, 88, 370, 41, 458, 35, 500, 19],
+    [18, 41, 209, 47, 148, 94, 140],
+    [17, 319, 147, 297, 170, 354, 190, 423, 152],
+    [15, 471, 182, 501, 176],
+    [44, 244, 140, 250, 142],
+  ],
+  [
+    [
+      16, 0, 94, 64, 102, 131, 111, 168, 101, 205, 131, 211, 146, 170, 165, 118, 166, 72, 135, 35, 158, 0,
+      169,
+    ],
+    [15, 9, 282, 21, 229, 76, 194, 166, 167, 192, 200, 237, 206, 238, 251],
+    [
+      14, 264, 0, 284, 41, 261, 72, 283, 104, 291, 144, 330, 166, 386, 155, 421, 119, 391, 77, 339, 106, 291,
+      144,
+    ],
+    [15, 289, 47, 368, 49, 393, 79, 458, 65, 500, 106],
+    [14, 331, 168, 314, 191, 363, 208, 420, 184, 400, 153],
+
+    [12, 205, 113, 222, 107, 236, 119],
+  ],
+  [
+    [
+      15, 0, 272, 84, 237, 150, 214, 224, 204, 252, 180, 202, 144, 212, 114, 244, 92, 282, 69, 261, 40, 259,
+      0,
+    ],
+    [12, 47, 0, 59, 29, 48, 96, 60, 113, 69, 146, 63, 195, 44, 240],
+    [
+      15, 68, 174, 97, 146, 155, 143, 200, 119, 216, 138, 256, 165, 298, 186, 335, 207, 413, 212, 480, 179,
+      489, 89, 491, 39, 500, 9,
+    ],
+    [14, 262, 84, 334, 68, 425, 29, 435, 7],
+    [13, 423, 30, 485, 52],
+    [14, 149, 216, 109, 242, 95, 282],
+    [15, 149, 212, 191, 182, 124, 165, 88, 147],
+    [17, 403, 208, 453, 255, 500, 276],
+  ],
+  [
+    [17, 0, 162, 57, 161, 108, 171, 174, 158, 237, 163, 286, 145, 369, 143, 400, 125, 500, 126],
+    [
+      22, 246, 282, 247, 190, 249, 161, 277, 137, 275, 103, 247, 78, 211, 78, 171, 94, 164, 120, 181, 149,
+      226, 170,
+    ],
+    [17, 249, 78, 249, 0],
+    [19, 0, 279, 55, 229, 106, 190, 147, 164, 180, 133],
+    [15, 332, 144, 398, 204, 464, 186, 459, 106, 450, 75, 400, 52],
+    [13, 372, 143, 365, 91, 400, 52, 454, 26, 466, 5],
+    [14, 0, 53, 46, 83, 60, 125, 58, 163],
+    [32, 210, 166, 271, 174],
+    [16, 149, 161, 122, 195, 98, 214],
+  ],
+  [
+    [16, 0, 50, 47, 71, 132, 69, 185, 65, 271, 68, 288, 91, 249, 143, 215, 185, 223, 190],
+    [19, 247, 155, 287, 124, 345, 89, 432, 91, 500, 112],
+    [17, 271, 138, 329, 162, 354, 217, 323, 282],
+    [17, 0, 126, 20, 133, 36, 92, 55, 71],
+    [17, 103, 282, 65, 246, 42, 219, 66, 191, 113, 185, 130, 185],
+    [12, 20, 129, 50, 152, 91, 155, 139, 122, 157, 110, 114, 82],
+    [13, 94, 155, 55, 175, 50, 206],
+    [13, 332, 164, 371, 165, 394, 195, 461, 203, 500, 184],
+  ],
+  [
+    [17, 251, 282, 252, 225],
+    [29, 251, 184, 249, 128, 249, 76, 249, 0],
+    [14, 0, 112, 65, 119, 142, 100, 181, 72, 165, 14, 222, 9, 248, 20],
+    [
+      19, 67, 118, 45, 178, 134, 202, 175, 196, 237, 179, 296, 135, 322, 65, 381, 36, 451, 36, 475, 70, 451,
+      120, 499, 155,
+    ],
+    [18, 45, 178, 8, 187],
+    [13, 450, 36, 450, 0],
+    [18, 176, 200, 210, 233, 251, 245, 309, 217, 327, 187, 285, 168],
+    [19, 299, 129, 331, 95, 380, 66, 440, 92, 460, 138, 425, 160, 378, 155, 344, 148, 320, 133, 295, 156],
+    [16, 335, 182, 404, 216, 462, 185, 491, 155],
+    [48, 221, 148, 268, 155],
+  ],
+  [
+    [14, 0, 155, 51, 180, 141, 176, 180, 161, 223, 138, 262, 156, 305, 166, 310, 200, 394, 211, 406, 282],
+    [
+      14, 141, 178, 150, 143, 130, 113, 151, 88, 315, 88, 384, 84, 428, 103, 475, 99, 475, 109, 448, 135, 388,
+      144, 321, 123, 313, 82,
+    ],
+    [14, 360, 0, 326, 30, 329, 66, 309, 83, 216, 86, 215, 148],
+    [15, 238, 82, 241, 133, 291, 154, 378, 142],
+    [18, 12, 212, 478, 212, 500, 189],
+    [14, 141, 179, 98, 210],
+    [14, 309, 168, 311, 128],
+    [14, 475, 99, 500, 96],
+  ],
+  [
+    [16, 0, 166, 83, 148, 156, 109, 193, 69, 263, 46, 316, 81, 319, 132, 275, 166, 216, 156, 155, 108],
+    [17, 85, 146, 57, 95, 112, 48, 180, 47, 276, 42, 426, 46, 500, 4],
+    [14, 28, 165, 85, 222, 146, 201, 190, 217, 236, 194, 280, 166],
+    [15, 315, 136, 365, 170, 409, 147, 447, 96, 415, 49],
+    [14, 119, 210, 162, 235, 224, 242, 306, 231, 370, 219, 367, 173],
+  ],
+  [
+    [21, 0, 54, 34, 93, 26, 144, 52, 171, 30, 221, 0, 255],
+    [15, 431, 111, 473, 103, 500, 129],
+    [14, 0, 154, 32, 148],
+  ],
+];
+export const gates = [
+  [157, 240, 35, 10],
+  [405, 213, 24, 9],
+  [294, 202, 9, 14],
+  [261, 34, 25, 9],
+  [142, 186, 47, 11],
+  [102, 257, 29, 10],
+  [249, 76, 38, 10],
+  [400, 239, 28, 8],
+].map(([x, y, w, h], i) => ({ ...at(i, x, y), w: w * 4, h: h * 4 }));
+export const cell = 16,
   cols = width / cell,
-  count = (cols * height) / cell;
-const cx = i => ((i % cols) + 0.5) * cell,
-  cy = i => (Math.floor(i / cols) + 0.5) * cell;
-const index = p => Math.floor(p.x / cell) + Math.floor(p.y / cell) * cols;
-const open = Uint8Array.from({ length: count }, (_, i) => !solid(cx(i), cy(i), 5));
-const costs = new Int16Array(count),
-  queue = new Int16Array(count);
+  rows = height / cell;
+const count = cols * rows,
+  grid = new Uint8Array(count);
+const index = (x, y) => Math.floor(y / cell) * cols + Math.floor(x / cell);
+const cx = k => ((k % cols) + 0.5) * cell,
+  cy = k => (Math.floor(k / cols) + 0.5) * cell;
+function mark(x, y, w, h, code, round = false) {
+  for (let b = Math.floor((y - h) / cell); b <= (y + h) / cell; b++)
+    for (let a = Math.floor((x - w) / cell); a <= (x + w) / cell; a++) {
+      const k = b * cols + a;
+      if (
+        a > 0 &&
+        a < cols - 1 &&
+        b > 0 &&
+        b < rows - 1 &&
+        Math.abs(cx(k) - x) <= w &&
+        Math.abs(cy(k) - y) <= h &&
+        (!round || Math.hypot(cx(k) - x, cy(k) - y) <= w)
+      )
+        grid[k] = code;
+    }
+}
+function trail(points, r, code = 1) {
+  points.forEach((p, i) => {
+    const q = points[i - 1] || p,
+      n = Math.max(1, Math.ceil(distance(p, q) / 14));
+    for (let j = 1; j <= n; j++)
+      mark(q.x + ((p.x - q.x) * j) / n, q.y + ((p.y - q.y) * j) / n, r, r, code, true);
+  });
+}
+for (const { points, r } of roads) trail(points, r);
+streets.forEach((paths, i) => {
+  const c = centers[i];
+  mark(c.x, c.y, 982, 546, 0);
+  for (const [r, ...args] of paths) {
+    const line = [];
+    for (let j = 0; j < args.length; j += 2) line.push(at(i, args[j], args[j + 1]));
+    trail(line, r * 4);
+  }
+});
+function rect(i, x, y, w, h, code) {
+  const p = at(i, x, y);
+  mark(p.x, p.y, w * 4, h * 4, code);
+}
+// 车棚封住西端旧停车位，旅客从站台绕到棚口外的轨道。
+rect(7, 78, 212, 82, 21, 0);
+// 站房和货棚之间是北口。站前的货箱和花坛留出绕行通道。
+rect(7, 221, 39, 90, 35, 0);
+rect(7, 420, 52, 54, 24, 0);
+rect(7, 278, 107, 17, 11, 0);
+rect(7, 299, 145, 14, 8, 0);
+rect(7, 344, 179, 20, 9, 0);
+rect(7, 239, 178, 34, 9, 0);
+rect(7, 185, 137, 14, 9, 0);
+trail([at(7, 139, 174), at(7, 182, 172), at(7, 189, 213)], 54);
+// 路宽在转角处会叠加，最后扣掉屋基、摊位和成排的围栏。
+rect(0, 416, 42, 41, 26, 0);
+rect(1, 250, 25, 48, 26, 0);
+rect(1, 301, 211, 26, 22, 0);
+rect(1, 188, 228, 21, 24, 0);
+rect(1, 28, 186, 19, 18, 0);
+rect(3, 134, 82, 54, 34, 0);
+rect(3, 365, 136, 62, 32, 0);
+rect(5, 96, 111, 29, 22, 0);
+rect(5, 115, 43, 22, 18, 0);
+rect(5, 428, 163, 21, 23, 0);
+rect(5, 274, 218, 27, 23, 0);
+rect(6, 144, 67, 13, 12, 0);
+rect(6, 393, 100, 31, 23, 0);
+rect(8, 252, 101, 39, 24, 0);
+rect(4, 226, 115, 32, 22, 0);
+rect(4, 287, 85, 20, 14, 0);
+rect(4, 422, 164, 21, 16, 0);
+rect(4, 151, 181, 39, 12, 0);
+rect(4, 328, 119, 23, 20, 0);
+rect(4, 325, 177, 20, 16, 0);
+rect(4, 141, 137, 16, 15, 0);
+rect(4, 178, 92, 22, 15, 0);
+rect(6, 252, 201, 61, 7, 0);
+rect(6, 251, 201, 8, 10, 0);
+rect(5, 175, 186, 39, 20, 11);
+rect(5, 175, 66, 36, 13, 1);
+trail(
+  [
+    [335, 117],
+    [345, 119],
+    [368, 151],
+  ].map(a => at(6, ...a)),
+  65,
+);
+trail(
+  [
+    [207, 159],
+    [235, 183],
+    [273, 201],
+    [302, 201],
+    [326, 192],
+  ].map(a => at(2, ...a)),
+  43,
+  12,
+);
+// 水涨只封住南边的河床。浅槽优先，避免临时河床的边缘盖住两岸的入口。
+export const shallows = [
+  [201, 141],
+  [220, 156],
+  [245, 163],
+  [268, 160],
+  [291, 155],
+  [315, 171],
+];
+trail(
+  shallows.map(a => at(2, ...a)),
+  48,
+);
+rect(2, 252, 139, 30, 8, 0);
+rect(8, 252, 260, 86, 4, 0);
+trail(
+  [
+    [145, 202],
+    [189, 213],
+    [226, 199],
+    [277, 170],
+    [312, 138],
+  ].map(a => at(8, ...a)),
+  49,
+);
+for (const [i, g] of gates.entries()) mark(g.x, g.y, g.w, g.h, 2 + i);
+for (const path of stones) for (const p of [path[0], path.at(-1)]) mark(p.x, p.y, 48, 48, 1, true);
+// 闸门开合时，图层和寻路共用这些格子。
+export function ford(p) {
+  return grid[index(p.x, p.y)] === 12 || grid[index(p.x, p.y)] === 4;
+}
+export function deck(p) {
+  return grid[index(p.x, p.y)] === 11;
+}
+export function tile(x, y) {
+  return grid[index(x, y)];
+}
 const edges = [1, -1, cols, -cols];
-let origin = -1;
-function updatePath(p) {
-  if (origin === index(p)) return;
-  origin = index(p);
-  costs.fill(32000);
-  costs[origin] = 0;
+export function passage(s) {
+  let mask = 2;
+  if (s)
+    for (let i = 0; i < 8; i++)
+      if (s.open[i] || ((i === 0 || i === 3) && (s.open[0] || s.open[3]))) mask |= 1 << (i + 2);
+  if (s?.traps[5].phase !== 'active') mask |= 1 << 11;
+  if (s?.open[2]) mask |= 1 << 12;
+  return mask;
+}
+export function solid(x, y, margin = 0, s) {
+  const flags = passage(s);
+  const blocked = (a, b) => !(flags & (1 << grid[index(a, b)]));
+  return (
+    x < cell ||
+    x >= width - cell ||
+    y < cell ||
+    y >= height - cell ||
+    blocked(x, y) ||
+    (margin > 0 &&
+      (blocked(x - margin, y) || blocked(x + margin, y) || blocked(x, y - margin) || blocked(x, y + margin)))
+  );
+}
+export function move(p, dx, dy, s) {
+  // 一帧同时跨过横纵两条格线时，先走可行的一侧，避免卡在拐角。
+  if (dx && dy && solid(p.x + dx, p.y, 0, s) && !solid(p.x, p.y + dy, 0, s)) {
+    p.y += dy;
+    if (!solid(p.x + dx, p.y, 0, s)) p.x += dx;
+    return;
+  }
+  if (!solid(p.x + dx, p.y, 0, s)) p.x += dx;
+  if (!solid(p.x, p.y + dy, 0, s)) p.y += dy;
+}
+export function visible(a, b, s) {
+  // 逐格检查连线。等距采样会漏掉擦过的墙角，让追兵一直朝墙里走。
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.abs(dx) > width || Math.abs(dy) > height)
+    return false;
+  const sx = Math.sign(dx),
+    sy = Math.sign(dy);
+  let x = Math.floor(a.x / cell),
+    y = Math.floor(a.y / cell);
+  const endX = Math.floor(b.x / cell),
+    endY = Math.floor(b.y / cell);
+  const flags = passage(s);
+  while (x !== endX || y !== endY) {
+    const tx = x === endX ? Infinity : ((x + Number(sx > 0)) * cell - a.x) / dx;
+    const ty = y === endY ? Infinity : ((y + Number(sy > 0)) * cell - a.y) / dy;
+    if (tx === ty && !(flags & (1 << grid[(y + sy) * cols + x]))) return false;
+    if (tx <= ty) x += sx;
+    else y += sy;
+    if (!(flags & (1 << grid[y * cols + x]))) return false;
+  }
+  return true;
+}
+// 追兵共用一张距离表，玩家跨格或机关改变通路才重建。队列下标必须能容纳全镇。
+const costs = new Int32Array(count),
+  queue = new Uint32Array(count);
+let origin = -1,
+  flags = 0,
+  head = 0,
+  end = 0;
+function updatePath(p, s) {
+  const next = index(p.x, p.y),
+    mask = passage(s);
+  if (origin === next && flags === mask) return;
+  origin = next;
+  flags = mask;
+  for (let j = 0; j < end; j++) costs[queue[j]] = 0;
+  costs[origin] = 1;
   queue[0] = origin;
-  let end = 1;
-  for (let head = 0; head < end; head++) {
-    const a = queue[head];
+  head = 0;
+  end = 1;
+}
+function expand(k) {
+  while (head < end && !costs[k]) {
+    const a = queue[head++];
     for (const d of edges) {
       const b = a + d;
-      if (open[b] && costs[b] === 32000) {
+      if (!costs[b] && flags & (1 << grid[b])) {
         costs[b] = costs[a] + 1;
         queue[end++] = b;
       }
     }
   }
 }
-export function toward(enemy, p) {
-  const steps = Math.ceil(distance(enemy, p) / 17);
-  for (let i = 1; i < steps; i++) {
-    const k = i / steps;
-    if (!solid(enemy.x + (p.x - enemy.x) * k, enemy.y + (p.y - enemy.y) * k, 4)) continue;
-    updatePath(p);
-    const at = index(enemy);
-    let best = at;
-    for (const d of edges) if (costs[at + d] < costs[best]) best = at + d;
-    return { x: cx(best), y: cy(best) };
-  }
-  return p;
+export function toward(enemy, p, s) {
+  if (visible(enemy, p, s)) return p;
+  updatePath(p, s);
+  const k = index(enemy.x, enemy.y);
+  expand(k);
+  let best = k;
+  for (const d of edges) if (costs[k + d] && costs[k + d] < costs[best]) best = k + d;
+  return { x: cx(best), y: cy(best) };
+}
+export function reachable(a, b, s) {
+  updatePath(b, s);
+  const k = index(a.x, a.y);
+  expand(k);
+  return !!costs[k];
 }

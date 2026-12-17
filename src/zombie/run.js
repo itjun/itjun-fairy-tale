@@ -1,12 +1,15 @@
 import { CombatAudio } from '../game/combat-audio.js';
 import { COURSE_ATTACKS } from '../game/characters.js';
 import { step, command, nightSeconds } from './simulation.js';
-import { district } from './town.js';
+import { district, stones, distance } from './town.js';
 import { saveTown } from './save.js';
 import { loadTown, townView } from './view.js';
 
 const sounds = {
   jump: 'jump',
+  ready: 'skill',
+  crate: 'block',
+  rock: 'block',
   bell: 'tower-chime',
   confetti: 'defeat',
   warning: 'boss-warning',
@@ -17,6 +20,14 @@ const sounds = {
 const dt = 1 / 60;
 export function hud(s) {
   const zone = district(s.player);
+  let message = s.messageTime > 0 ? s.message : '';
+  if (!message && !s.player.leap) {
+    for (const line of stones) {
+      if (line.some(a => distance(a, s.player) < 85)) {
+        message = '朝下一块石头跳，一次跳一块！';
+      }
+    }
+  }
   return {
     zone,
     seconds: Math.ceil(nightSeconds - s.elapsed - 1e-8),
@@ -26,7 +37,7 @@ export function hud(s) {
     armor: s.armor,
     stars: s.stars,
     phase: s.phase,
-    message: s.messageTime > 0 ? s.message : '',
+    message,
   };
 }
 
@@ -90,10 +101,11 @@ export function run(canvas, state, controls, isSound, update, setError) {
     if (state.phase === 'playing') {
       carry += Math.min(0.15, (now - (last ?? now)) / 1000);
       last = now;
-      const input = controls.read();
+      const input = carry >= dt ? controls.read() : null;
       while (carry >= dt) {
         const old = state.volleys;
         step(state, input, dt);
+        input.drag = 0;
         if (state.volleys > old) audio?.play(weapon + ':fire');
         if (audio)
           for (const e of state.effects) {
@@ -126,7 +138,7 @@ export function run(canvas, state, controls, isSound, update, setError) {
     .then(images => {
       if (abort.signal.aborted) return;
       view = townView(canvas, images, state.character);
-      stopListening = controls.listen(state, act, unlock);
+      stopListening = controls.listen(state, act, unlock, canvas);
       if (document.hidden) pause();
       if (state.phase === 'playing') canvas.focus({ preventScroll: true });
       tick(performance.now());

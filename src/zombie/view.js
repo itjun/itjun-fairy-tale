@@ -3,12 +3,23 @@ import { CHARACTERS, COURSE_ATTACKS } from '../game/characters.js';
 import { portraitSource } from '../game/family-art.js';
 import { townActor } from '../game/family-throw-view.js';
 import { weaponSource } from '../game/family-fire.js';
-import { width, height, scenery } from './town.js';
-import { terrain, paintTextures, particles } from './paint.js';
+import { width, height, centers, distance } from './town.js';
+import { streetView } from './scenery.js';
+import { miniMap } from './radar.js';
+import { terrain, paintTextures, particles, signposts } from './paint.js';
 
 export async function loadTown(character) {
   const names = new Set([
-    ...scenery.map(o => o.name),
+    'pink',
+    'cottage',
+    'clock',
+    'flowers',
+    'apples',
+    'hay',
+    'lamp',
+    'coach',
+    'wheel',
+    'train',
     'paving',
     'bridge',
     'bounce',
@@ -21,6 +32,9 @@ export async function loadTown(character) {
     'stomp',
   ]);
   const sources = Object.fromEntries([...names].map(name => [name, './town/' + name + '.webp']));
+  for (let i = 0; i < 10; i++) sources['area' + i] = './town/valley/' + i + '.webp';
+  for (let i = 0; i < 9; i++) sources['prop' + i] = './town/valley/prop' + i + '.webp';
+  for (const name of ['frog', 'drummer', 'door', 'cat']) sources[name] = './town/valley/' + name + '.webp';
   Object.assign(sources, {
     actor: './assets/' + portraitSource(character) + '.webp',
     weapon: weaponSource(COURSE_ATTACKS[character]),
@@ -139,27 +153,39 @@ function paperRenderer(canvas, images) {
   };
 }
 
+// 先旋转地面坐标，再沿屏幕方向抬高，保证人物、头顶箭头与脚下阴影在同一条线上。
+export function townLayer(engine, frame, rotation) {
+  const midX = frame.x + frame.w / 2,
+    midY = frame.y + frame.h / 2;
+  const c = Math.cos(rotation),
+    sine = Math.sin(rotation);
+  function draw(id, x, y, w, h, angle = 0, opacity = 1, offsetX = 0, offsetY = 0) {
+    const dx = x - midX,
+      dy = y - midY;
+    const u = dx * c + dy * sine + offsetX,
+      v = dy * c - dx * sine + offsetY;
+    const margin = (Math.abs(w) + h) * 0.55;
+    if (!h || Math.abs(u) > frame.w / 2 + margin || Math.abs(v) > frame.h / 2 + margin) return;
+    engine.draw(id, midX + u, midY + v, w, h, angle, opacity);
+  }
+  function ground(id, x, y, w, h, angle = 0, opacity = 1) {
+    draw(id, x, y, w, h, angle - rotation, opacity);
+  }
+  function sprite(id, point, dx, dy, w, h, angle, opacity) {
+    draw(id, point.x, point.y, w, h, angle, opacity, dx, dy);
+  }
+  return { ground, sprite, depth: (a, b) => (a.y - b.y) * c - (a.x - b.x) * sine };
+}
+
 export function townView(canvas, images, character) {
   paintTextures(images);
+  const verges = streetView(images);
   const actor = townActor(character, images.actor, images.weapon);
   const engine = sceneRenderer(canvas, images);
   const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const size = CHARACTERS[character].height * 74;
+  const size = CHARACTERS[character].height * 53;
   const frame = { x: 0, y: 0, w: 1, h: 1 };
-  function draw(id, x, y, w, h, angle = 0, opacity = 1) {
-    if (
-      !h ||
-      x + Math.abs(w) < frame.x ||
-      x - Math.abs(w) > frame.x + frame.w ||
-      y + h < frame.y ||
-      y - h > frame.y + frame.h
-    )
-      return;
-    engine.draw(id, x, y, w, h, angle, opacity);
-  }
-  const border = [];
-  for (let x = 0; x <= width; x += 180) for (const y of [-146, 4, height + 156]) border.push({ x, y });
-  for (let y = 150; y < height + 215; y += 155) for (const x of [-85, width + 85]) border.push({ x, y });
+  const radar = miniMap(canvas.parentElement.querySelector('.town-radar'));
   function render(s) {
     const p = s.player,
       t = isReduced ? 0 : s.elapsed;
@@ -171,99 +197,107 @@ export function townView(canvas, images, character) {
     if (w !== canvas.width || h !== canvas.height) {
       engine.resize(w, h);
     }
-    frame.w = Math.min(width, Math.max(890, ratio * 840));
+    frame.w = Math.min(width, Math.max(1130, ratio * 1090));
     frame.h = Math.min(height, frame.w / ratio);
-    frame.x = Math.max(-95, Math.min(width + 95 - frame.w, p.x - frame.w / 2));
-    frame.y = Math.max(-265, Math.min(height + 98 - frame.h, p.y - size * 0.46 - frame.h / 2));
+    const center = centers.find(o => distance(o, p) < 1150);
+    const bias = center?.x ? Math.max(0, 0.85 - distance(center, p) / 1150) : 0;
+    frame.x = p.x - frame.w / 2 + (center ? bias * (center.x - p.x) : 0);
+    frame.y = p.y - size * 0.25 - frame.h / 2 + (center ? bias * (center.y - p.y) : 0);
+    const { ground, sprite, depth } = townLayer(engine, frame, s.angle);
     const hero = actor(p, s.elapsed, isReduced);
     images.hero = hero.image;
     engine.begin(frame.x, frame.y, frame.w, frame.h);
-    terrain(draw, s, t);
-    for (const o of border) draw('pink', o.x, o.y - 72, 223, 192);
+    terrain(ground, sprite, s, t, () => {
+      verges(sprite, p, Math.hypot(frame.w, frame.h) / 2 + 550, depth);
+    });
+    signposts(sprite, s);
+    radar(s);
     for (const drop of s.drops) {
       const wave = Math.cos(t * 4 + drop.x),
-        y = drop.y - 27 + wave * 4;
+        y = -27 + wave * 4;
       const r = drop.kind === 'heart' ? 69 : 55;
-      draw('pulse', drop.x, y, r + 8, r + 8, 0, 0.5);
-      draw(drop.kind, drop.x, y, r, r);
-      draw('glint', drop.x + 22, y - 24, 17 + wave * 7, 17 + wave * 7, t);
+      sprite('pulse', drop, 0, y, r + 8, r + 8, 0, 0.5);
+      sprite(drop.kind, drop, 0, y, r, r);
+      sprite('glint', drop, 22, y - 24, 17 + wave * 7, 17 + wave * 7, t);
     }
-    const entries = [...scenery, ...s.enemies].sort((a, b) => a.y - b.y);
+    const entries = [...s.enemies].sort(depth);
     // 即使被围住，也要看得见孩子操纵的人物和脚下的预警圈。
     entries.push(p);
     for (const o of entries) {
-      const { x, y } = o;
-      if (o.name) {
-        const image = images[o.name],
-          height = (o.size * image.height) / image.width;
-        const isHidden = p.y < y && p.y > y - height - 50 && Math.abs(p.x - x) < o.size * 0.56;
-        draw('shadow', x, y + 12, o.size, Math.min(o.size / 3, 99));
-        draw(o.name, x, y + o.ry * 0.72 - height / 2, o.size, height, 0, isHidden ? 0.46 : 1);
-      } else if (o === p) {
+      if (o === p) {
         const lift = 100 * Math.sin((Math.PI * p.leap) / 0.55);
-        draw('shadow', x, y, 111, 29);
+        const centerY = -size * 0.48 - lift;
+        sprite('marker', p, 0, 0, 95, 52);
+        sprite('arrow', p, 0, -size - 19 - lift, 59, 38);
         const isDim = !isReduced && p.protection > 0 && Math.cos(t * 22) > 0;
-        draw(
-          'hero',
-          x,
-          y - size * 0.48 - lift,
-          hero.direction * size * hero.scale,
-          size * hero.scale,
-          0,
-          isDim ? 0.65 : 1,
-        );
+        sprite('hero', p, 0, centerY, hero.direction * size * hero.scale, size * hero.scale, 0, isDim ? 0.65 : 1);
         if (s.armor || p.protection > 0)
-          draw('bubble', x, y - size * 0.48 - lift, size * 1.35, size * 1.35, 0, 0.9);
+          sprite('bubble', p, 0, centerY, size * 1.35, size * 1.35, 0, 0.9);
       } else {
         const isBoss = o.kind === 'boss';
         const id = isBoss
           ? o.warningUntil
             ? 'stomp'
             : 'boss'
-          : o.hasHat
-            ? 'pot'
-            : o.kind === 'runner'
-              ? 'runner'
-              : o.id % 2
-                ? 'orange'
-                : 'walker';
-        const h = isBoss ? 286 : o.kind === 'runner' ? 110 : 133;
+          : ['door', 'frog', 'drummer'].includes(o.kind)
+            ? o.kind
+            : o.hasHat
+              ? 'pot'
+              : o.kind === 'runner'
+                ? 'runner'
+                : o.id % 2
+                  ? 'orange'
+                  : 'walker';
+        const h = isBoss ? 243 : o.kind === 'runner' ? 92 : 108;
         const crouch = o.kind === 'runner' && o.warningUntil ? 0.7 : 1;
         const stride = isReduced || o.stun || o.warningUntil ? 0 : Math.sin(o.walk * 0.076);
-        draw('shadow', x, y, h * 0.69, h * 0.19);
-        draw(
+        sprite('shadow', o, 0, 0, h * 0.69, h * 0.19);
+        sprite(
           id,
-          x,
-          y - (h * crouch) / 2 - Math.abs(stride) * 9,
+          o,
+          0,
+          -(h * crouch) / 2 - Math.abs(stride) * 9,
           (o.facing * h * images[id].width) / images[id].height,
           h * crouch,
           stride * 0.09,
           o.flash ? 0.53 : 1,
         );
+        if (o.kind === 'drummer' && !o.stun) {
+          const pulse = (t % 1) * 390 + 62;
+          sprite('pulse', o, 0, 0, pulse, pulse * 0.74, 0, 1 - (t % 1));
+        }
         if (o.stun)
           for (let i = 0; i < 3; i++)
-            draw('star', x + 43 * Math.cos(t * 5 + i * 2), y - h - 8 + 14 * Math.sin(t * 5 + i * 2), 24, 24);
-        if (o.flash) draw('glint', x, y - h / 2, 78, 78);
+            sprite(
+              'star',
+              o,
+              43 * Math.cos(t * 5 + i * 2),
+              -h - 8 + 14 * Math.sin(t * 5 + i * 2),
+              24,
+              24,
+            );
+        if (o.flash) sprite('glint', o, 0, -h / 2, 78, 78);
       }
     }
     for (const q of s.shots) {
       const w = character === 'sister' ? 134 : character === 'little' ? 90 : 78;
       const angle = character === 'mom' ? 0 : isReduced ? 0 : t * 13;
-      const y = q.y - 72;
+      const heading = q.angle - s.angle;
       if (!isReduced)
         for (let i = 1; i <= 3; i++)
-          draw(
+          sprite(
             'glint',
-            q.x - 23 * i * Math.cos(q.angle),
-            y - 23 * i * Math.sin(q.angle),
+            q,
+            -23 * i * Math.cos(heading),
+            -58 - 23 * i * Math.sin(heading),
             25 - i * 5,
             25 - i * 5,
             angle,
             0.78,
           );
-      draw('weapon', q.x, y, w, (w * images.weapon.height) / images.weapon.width, angle);
+      sprite('weapon', q, 0, -58, w, (w * images.weapon.height) / images.weapon.width, angle);
     }
-    if (!isReduced) particles(draw, s);
+    if (!isReduced) particles(sprite, s);
     engine.end();
   }
   return { render, dispose: engine.dispose };

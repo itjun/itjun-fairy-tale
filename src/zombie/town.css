@@ -4,7 +4,7 @@
   touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .town-run > canvas { width: 100%; height: 100%; display: block; outline: none; }
-.town-entry-page, .town-dawn { background: #f5dca5 url('/town/map.webp') center/cover; }
+.town-entry-page, .town-dawn { background: #f5dca5 url('/town/valley/map.webp') center/cover; }
 .town-dawn canvas { opacity: 0; }
 .town-loading { position: absolute; inset: 0; display: grid; place-items: center; background: #fff8e7; }
 .town-hud { position: absolute; inset: 0; pointer-events: none; --gap: clamp(9px, 2vmin, 28px); }
@@ -23,7 +23,7 @@
 .town-clock svg { color: #6f56af; width: 1.44em; height: 1.44em; }
 #root .town-pause { pointer-events: auto; right: var(--gap); padding: 0; font: inherit; justify-content: center; height: max(2.3em,44px); aspect-ratio: 1; }
 .town-stars, .town-keys, .town-place { bottom: var(--gap); }
-.town-hud .town-keys { right: var(--gap); font-size: .75em; }
+.town-hud .town-keys { right: var(--gap); font-size: .56em; }
 .town-hud .town-place { display: grid; justify-items: center; padding: .35em .9em; animation: town-hint 4.3s both; }
 .town-place small { font-size: .74em; }
 @keyframes town-hint { 0%,82% { opacity: 1; } 100% { opacity: 0; } }
@@ -52,7 +52,7 @@
 .town-skills small { display: block; margin-top: .5em; font-size: .77em; }
 #root .town-skills button[aria-pressed=true] { background: #ffdf70; border-color: #86520d; }
 .town-skills svg { position: absolute; right: .25em; top: .25em; color: #205d49; font-size: 1.3em; }
-.town-chart { position: relative; width: min(70vw,66vh,23em); margin: .5em auto; }
+.town-chart { position: relative; width: min(85vw,76vh,30em); margin: .5em auto; }
 .town-chart img { width: 100%; display: block; border-radius: .6em; }
 .town-chart span, .town-chart i { position: absolute; transform: translate(-50%,-50%); }
 .town-chart span { white-space: nowrap; font-size: .7em; background: #fffaeb; border: 1px solid; border-radius: .55em; padding: .1em .4em; }
@@ -77,4 +77,20 @@ body:has(.town-run) .gamepad-guide { display: none; }
 }
 @media (any-pointer: coarse) and (max-aspect-ratio: 6/5) {
   .town-hud .town-stars { top: calc(var(--gap) + 5.9em); }
+}
+.town-run > canvas.town-radar {
+  width: clamp(100px,20vmin,210px); height:auto; aspect-ratio:1; position:absolute;
+  top:2vmin; right:calc(max(2.3em,44px) + 3.5vmin); border:3px solid #fff8e1;
+  border-radius:50%; box-shadow:0 0 0 2px #462f2b,0 4px 10px #1f0c2980; pointer-events:none;
+}
+.town-run > canvas.town-radar[hidden] { display:none; }
+.town-chart svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:#fff6ad; stroke-width:60; stroke-linejoin:round; filter:drop-shadow(0 1px 1px #503115); }
+body:has(.town-hud) .gamepad-notice { top: calc(4vmin + max(2.6em, 54px)); font-size: clamp(13px, 1.7vmin, 18px); }
+.town-touch button:nth-child(2) { margin-left:auto; margin-right:2vmin; }
+@media (max-aspect-ratio:6/5) {
+  .town-run > canvas.town-radar { top:calc(max(2.3em,44px) + 4vmin); right:2vmin; width:22vmin; }
+  .town-hud .town-clock { top:calc(max(2.3em,44px) + 4vmin); left:2vmin; transform:none; font-size:.85em; }
+  body:has(.town-hud) .gamepad-notice { top:24vh; }
+  .town-hud .town-place { max-width:92vw; font-size:.9em; }
+
 }

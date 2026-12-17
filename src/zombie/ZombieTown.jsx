@@ -10,6 +10,8 @@ import { newGame, command, starGoal } from './simulation.js';
 import { readTown, saveTown } from './save.js';
 import { controls } from './controls.js';
 import { run, hud } from './run.js';
+import { events } from './mechanisms.js';
+import { chartPaths, chartPins } from './radar.js';
 import { width, height, districts } from './town.js';
 import './town.css';
 
@@ -120,12 +122,17 @@ function Dialog({ state, h, act, exit, again }) {
       return (
         <Panel title="休息一下">
           <div className="town-chart">
-            <img src="./town/map.webp" alt="僵尸小镇全图" />
+            <img src="./town/valley/map.webp" alt="僵尸小镇全图" />
+            <svg viewBox={'0 0 ' + width + ' ' + height} preserveAspectRatio="none" aria-hidden="true">
+              {chartPaths.map((line, i) => (
+                <polyline key={i} points={line} />
+              ))}
+            </svg>
             {districts.map(([name], i) => (
               <span
                 key={name}
                 className={h.zone === i ? 'here' : ''}
-                style={{ left: (((i % 3) + 0.5) * 100) / 3 + '%', top: Math.floor(i / 3) * 32 + 27 + '%' }}
+                style={{ ...chartPins[i], transform: 'translate(-50%,-145%)' }}
               >
                 {name}
               </span>
@@ -138,7 +145,7 @@ function Dialog({ state, h, act, exit, again }) {
             {districts[h.zone][0]} · {districts[h.zone][1]}
           </p>
           <p>
-            第 {h.night} 晚　还剩 {time(h.seconds)}　最好纪录 {state.best} 晚
+            {events[(h.night - 1) % 7]} · 第 {h.night} 晚　还剩 {time(h.seconds)}　最好纪录 {state.best} 晚
           </p>
           <footer>
             <button onClick={exit}>保存并回地图</button>
@@ -207,6 +214,17 @@ function TouchPad({ touch, unlock }) {
       <button
         onPointerDown={e => {
           capture(e);
+          touch.jump = true;
+        }}
+        onLostPointerCapture={() => {
+          touch.jump = false;
+        }}
+      >
+        跳跃
+      </button>
+      <button
+        onPointerDown={e => {
+          capture(e);
           touch.attack = true;
         }}
         onLostPointerCapture={() => {
@@ -253,7 +271,7 @@ function Hud({ h, maxHp, act }) {
         {!h.message && <small>{hint}</small>}
       </div>
       <div className="town-keys">
-        {mode === 'gamepad' ? '左摇杆跑　按住 X 追打' : 'WASD 或方向键跑　按住 J 追打'}
+        {mode === 'gamepad' ? '左摇杆跑　A 跳　RT 追打　右摇杆转向' : 'WASD 跑　空格跳　按住 J 追打　右键转向'}
       </div>
     </div>
   );
@@ -279,6 +297,13 @@ function Session({ state, exit, again, isSound }) {
   return (
     <div className={'town-run ' + (h.phase === 'dawn' ? 'town-dawn' : '')}>
       <canvas ref={canvas} tabIndex={-1} aria-label="僵尸小镇，方向键移动，按住 J 追打" />
+      <canvas
+        width="320"
+        height="320"
+        aria-label="附近街道，蓝箭头是你，红点是追兵，金星是机关"
+        className="town-radar"
+        hidden={!!error || h.phase !== 'playing'}
+      />
       {error === 'loading' ? (
         <div className="town-loading">正在点亮小镇…</div>
       ) : error ? (
