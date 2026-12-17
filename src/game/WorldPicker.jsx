@@ -16,7 +16,7 @@ function resumeLabel(saved) {
   return '接着玩';
 }
 
-export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, onChoose, onBack }) {
+export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, onChoose, onTown, onBack }) {
   const [saves] = useState(() => isSwitching ? readWorldAdventures() : []);
   const [marked, setMarked] = useState(() => {
     const candidate = initialLandmark || PLAYABLE_WORLDS[levelIndex]?.themeId;
@@ -24,7 +24,8 @@ export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, onCh
   });
   const [error, setError] = useState('');
   const page = useRef(null);
-  const landmark = findLandmark(marked);
+  const isTown = marked === 'town';
+  const landmark = findLandmark(isTown ? markers[0].id : marked);
   const course = courseForLandmark(landmark.id);
   const saveFor = theme => saves.find(item => saveMatchesLandmark(findStage(item.run.levelId), theme));
   const selectedSave = saveFor(landmark.id);
@@ -44,7 +45,7 @@ export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, onCh
 
   return <DeparturePage pageRef={page} className="atlas-page" title="选地图" isPadKeyAlwaysVisible
     backLabel={isSwitching ? '回到暂停' : '返回'} onBack={onBack}>
-    <div className="atlas-viewport"><div className="atlas-sheet" aria-label="世界地图">
+    <div className={onTown ? "atlas-viewport with-town" : "atlas-viewport"}><div className="atlas-sheet" aria-label="世界地图">
       <img className="atlas-art" src="./assets/course-atlas.webp" alt="从树屋出发，穿过洞穴和蘑菇林，翻过雪山，飞到天空岛和水晶城堡。" />
       {markers.map(item => {
         const selected = marked === item.id;
@@ -59,12 +60,20 @@ export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, onCh
           </span>
         </button>;
       })}
-    </div></div>
-    <footer className="departure-footer"><div className="atlas-location" aria-live="polite">
-      <strong>{course ? course.name : landmark.region}</strong>
-      <span>{course ? course.blurb : landmark.description}</span>
     </div>
-    <ConfirmAction isPadKeyAlwaysVisible onClick={() => choose(landmark)}>{confirmText}</ConfirmAction></footer>
+    {onTown && <button className="town-entry" aria-label="僵尸小镇" aria-pressed={isTown}
+      onFocus={() => focusLandmark('town')}
+      onPointerEnter={event => { if (event.pointerType === 'mouse') event.currentTarget.focus({ preventScroll: true }); }}
+      onClick={onTown}>
+      <img src="./town/entry.webp" alt="" />
+      <strong>僵尸小镇</strong><span>生存挑战 · 撑到天亮</span>
+    </button>}
+    </div>
+    <footer className="departure-footer"><div className="atlas-location" aria-live="polite">
+      <strong>{isTown ? '僵尸小镇' : course ? course.name : landmark.region}</strong>
+      <span>{isTown ? '自由跑遍九个地方，捡星星学本领。' : course ? course.blurb : landmark.description}</span>
+    </div>
+    <ConfirmAction isPadKeyAlwaysVisible onClick={isTown ? onTown : () => choose(landmark)}>{isTown ? '进小镇' : confirmText}</ConfirmAction></footer>
     {error && <p className="departure-error" role="alert">{error}</p>}
   </DeparturePage>;
 }

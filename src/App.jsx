@@ -11,6 +11,7 @@ import { findStage } from '../shared/levels.js';
 import { rememberResume, readHomeResume } from './home-resume.js';
 import { flushScores } from './scores/client.js';
 const ScoreHistory = lazy(() => import('./scores/ScoreHistory.jsx').then(module => ({ default: module.ScoreHistory })));
+const ZombieTown = lazy(() => import('./zombie/ZombieTown.jsx'));
 const PlatformGame = lazy(() => import('./game/PlatformGame.jsx').then(module => ({ default: module.PlatformGame })));
 import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowLeft } from '@phosphor-icons/react';
@@ -64,10 +65,13 @@ export function App() {
     return true;
   }
   if (isScores) return <Suspense fallback={<div className="loading-adventure">正在翻开成绩本…</div>}><ScoreHistory onClose={() => setIsScores(false)} /></Suspense>;
+  if (mode === 'town') return <Suspense fallback={<div className="loading-adventure">正在点亮小镇…</div>}>
+    <ZombieTown isSound={isSound} onExit={() => setMode('worlds')} />
+  </Suspense>;
   if (mode === 'worlds') return <div className="atlas-standalone">
     <DesktopRestState />
     <WorldPicker initialLandmark={landmark}
-      onChoose={choosePlatformFromWorlds}
+      onChoose={choosePlatformFromWorlds} onTown={() => setMode('town')}
       onBack={() => { setMode(null); }} />
   </div>;
   if (adventureEntry) return <Suspense fallback={<div className="loading-adventure">正在打开彩笔世界…</div>}><PlatformGame entry={adventureEntry} initialSound={isSound}
