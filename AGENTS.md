@@ -2,6 +2,10 @@
 
 Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
 
+## 跳台地图进度（2026-12-16）
+
+- 六张跳台地图游玩时常驻显示当前地图的路程进度，和画片收集数分开。保留中央的动作提醒和下方落脚点的视野。
+
 ## 六张地图的专属玩法复查（2026-12-16）
 
 - 五张地图的失手重试也要等玩家重新操作。回流、回风和雪窝只送回起跳侧，蘑菇停在伞心。保持掉落前的按键不能自动过机关。暗河落水后再按右钻沙，正常入沙仍能连续冲坡。雪山孤松和天空中转云要先站稳才能从那里重试。

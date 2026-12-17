@@ -31,16 +31,22 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
   const flightSeconds = Math.ceil(stats.timedEffects?.hotAirBalloon || 0);
   return <div className="room-hud" data-course={course} inert={!isPlaying}>
     <div key={rooms.areaId || rooms.roomId} className="room-fade" aria-hidden="true" />
-    <aside className="room-hud-life" aria-label="玩家血量与命数">
+    <aside className="room-hud-life" aria-label={course ? '玩家血量、命数与地图进度' : '玩家血量与命数'}>
       {course ? <span className="room-hud-lives" aria-label={`还有 ${survival.lives} 条命`}>
         <img src="./assets/life-potion.webp" alt="" /><b>×{survival.lives}</b>
       </span> : <img src={`./assets/${person.image}.webp`} alt={person.name} />}
-      <div>
+      <div className="room-hud-health">
         {!course && <span className="room-hud-lives" aria-label={`还有 ${survival.lives} 条命`}>{Array.from({ length: Math.min(survival.lives, 6) }, (_, index) => <img key={index} src="./assets/life-potion.webp" alt="" />)}{survival.lives > 6 && <b>×{survival.lives}</b>}</span>}
         <progress style={course ? {width: `${100 * survival.maxHp / COURSE_MAX_HP}%`} : undefined} aria-label="玩家血量" value={survival.hp} max={survival.maxHp} />
         <small style={course ? {width: `${100 * survival.maxHp / COURSE_MAX_HP}%`} : undefined}>{!course && '血量 '}{survival.hp} / {survival.maxHp}</small>
         {stats.rainbowSeconds > 0 && <span className="balloon-timer" role="timer"><img src="./assets/collectible-rainbow.webp" alt="" />彩虹 <b>{stats.rainbowSeconds} 秒</b></span>}
       </div>
+      {course && <div className="course-progress">
+        <span>{stats.courseName}</span>
+        <progress aria-label={`${stats.courseName}地图进度`} value={stats.coursePercent} max={100} />
+        <img src="./assets/checkpoint-flag.webp" alt="" />
+        <b>{stats.coursePercent}%</b>
+      </div>}
     </aside>
     {notice && <aside className="room-hud-path" aria-label="提醒" role="status">
       <p>

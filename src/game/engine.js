@@ -1499,6 +1499,11 @@ export class GardenEngine {
     if (this.world.course) return {
       ...common,
       adventure: { difficulty: this.adventure.difficulty },
+      courseName: this.world.course.name,
+      // 回头和从红旗续玩时跟随当前位置，打赢首领并踩到终点才算走完。
+      coursePercent: this.isCompleted ? 100 : Math.max(0, Math.min(99, Math.floor(
+        100 * (this.players[0].x - this.world.start.x) / (this.world.finish.x - this.world.start.x)
+      ))),
       rooms: { roomId: 0, courseHint: motionHint(this.world.course, this.players[0], this.elapsed) },
       rainbowSeconds: Math.ceil(this.adventure.rainbowRemaining || 0),
       pieceCount: this.claimedSupplies.filter(id => id.startsWith('piece:')).length,
