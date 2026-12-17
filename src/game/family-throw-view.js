@@ -130,6 +130,26 @@ function drawActor(t,id,art,body,ctx,prop,reachUp,catchReach,gait,isSwinging,isH
  }
 }
 
+// 俯视小镇也用同一套原画、关节和步态，以地面行程驱动双腿。
+export function townActor(id, art, weapon) {
+ const body=layer(),arm=layer()
+ let last
+ return (p,elapsed,isReduced)=>{
+   const age=elapsed-(p.thrown??-1)
+   const isThrowing=age>=0&&age<.24
+   const frame=p.leap?'up':p.isMoving?Math.floor(p.walk/16)%8:null
+   const direction=isThrowing?p.aim:p.facing
+   const t=isThrowing?release+Math.round((1000-release)*age/.24):0
+   const key=[t,frame,direction,p.facing].join('/')
+   if(key!==last){
+     const gait=frame===null?null:gaitPose({frame:isReduced?1:frame,direction:p.facing,slope:0},direction)
+     drawActor(t,id,art,body,arm,isThrowing?null:weapon,false,0,gait,!!gait&&!isThrowing,false)
+     last=key
+   }
+   return {image:body.canvas,direction,scale:extent/627}
+ }
+}
+
 // 一张可复用的 Three.js 贴图。关节、手持武器、发梢用同一时钟，在暂停时停在原帧。
 export function familyThrowView(game){
  const body=layer(),arm=layer()
