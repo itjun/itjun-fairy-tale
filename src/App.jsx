@@ -11,7 +11,7 @@ import { findStage } from '../shared/levels.js';
 import { rememberResume, readHomeResume } from './home-resume.js';
 import { flushScores } from './scores/client.js';
 const ScoreHistory = lazy(() => import('./scores/ScoreHistory.jsx').then(module => ({ default: module.ScoreHistory })));
-const ZombieTown = lazy(() => import('./zombie/ZombieTown.jsx'));
+const ZombieTown = lazy(() => import('./zombie/campaign/ZombieCampaign.jsx'));
 const PlatformGame = lazy(() => import('./game/PlatformGame.jsx').then(module => ({ default: module.PlatformGame })));
 import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowLeft } from '@phosphor-icons/react';

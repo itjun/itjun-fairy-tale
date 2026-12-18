@@ -66,12 +66,12 @@ export function WorldPicker({ levelIndex = 0, initialLandmark, isSwitching, onCh
       onPointerEnter={event => { if (event.pointerType === 'mouse') event.currentTarget.focus({ preventScroll: true }); }}
       onClick={onTown}>
       <img src="./town/entry.webp" alt="" />
-      <strong>僵尸小镇</strong><span>生存挑战 · 撑到天亮</span>
+      <strong>僵尸小镇</strong><span>守晶推塔　连闯九关</span>
     </button>}
     </div>
     <footer className="departure-footer"><div className="atlas-location" aria-live="polite">
       <strong>{isTown ? '僵尸小镇' : course ? course.name : landmark.region}</strong>
-      <span>{isTown ? '自由跑遍九个地方，捡星星学本领。' : course ? course.blurb : landmark.description}</span>
+      <span>{isTown ? '每关 3 分钟，守水晶、拆敌塔、打败首领，再跑过关口。' : course ? course.blurb : landmark.description}</span>
     </div>
     <ConfirmAction isPadKeyAlwaysVisible onClick={isTown ? onTown : () => choose(landmark)}>{isTown ? '进小镇' : confirmText}</ConfirmAction></footer>
     {error && <p className="departure-error" role="alert">{error}</p>}
