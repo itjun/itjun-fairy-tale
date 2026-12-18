@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>僵尸小镇 连闯九关</title>
+<link rel="icon" href="v10/t0.webp">
+<style>
+@font-face{font-family:wen;src:url('../../../public/fonts/LXGWWenKai-Regular.woff2');font-display:swap}
+:root{--navy:#16364f;--paper:#fffaf0;--edge:#674127;--gold:#ffdb70;--teal:#125560}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+body{font:700 clamp(16px,1.35vw,22px)/1.35 wen,KaiTi,serif;color:var(--navy);margin:0;background:#ebedc9;overflow:hidden}
+main{height:100dvh;display:flex;flex-direction:column}
+header,.row,.right,.buttons,footer,.chips,button,.progress{display:flex;align-items:center}
+button{cursor:pointer;justify-content:center;gap:.35em;min-height:2.3em;font:inherit;color:inherit;background:var(--paper);border:2px solid var(--edge);border-radius:13px;box-shadow:0 3px 0 #47281655;padding:.32em .72em;touch-action:manipulation}
+button:hover{border-color:#bd591f;filter:brightness(1.035)}
+button:active{transform:translateY(1px);box-shadow:none}
+button:focus-visible{outline:3px solid #087eda;outline-offset:2px}
+button:disabled{cursor:default;opacity:.68}
+[hidden]{display:none!important}
+header,#sheet{background:var(--paper) url('../../../public/assets/paper-texture.webp') center/490px;background-blend-mode:soft-light}
+header{padding:.47em .85em;justify-content:space-between;gap:.7em;border-bottom:2px solid var(--edge);z-index:2;min-height:70px}
+.row,.right,.buttons{gap:.55em}
+#face{height:2.94em;width:2.94em;object-fit:contain}
+h1,h2,p{margin:0}
+h1{font-size:1.17em;white-space:nowrap}
+small{font-size:.78em}
+#hp{width:7.8em;background:#e9d7c5;border:1.8px solid var(--edge);border-radius:20px;height:.68em;overflow:hidden}
+#hp div{height:100%;background:#ef6869;border-top:2px solid #ffa797}
+#clock{display:flex;align-items:center;gap:.25em;font:800 1.25em ui-rounded,"Avenir Next",system-ui;font-variant-numeric:tabular-nums;color:#694126}
+#clock.urgent{color:#b12c21}
+#orders{display:flex;align-items:center;gap:.6em}
+#orders img{width:2.35em;height:2.45em;object-fit:contain}
+#mission{font-size:1.1em}
+#sub{color:#74543b;font-size:.85em}
+i{display:inline-block;width:1.15em;height:1.15em;background:center/contain no-repeat}
+.square{width:2.35em;padding:0}
+#playfield{min-height:0;position:relative;flex:1;isolation:isolate;container-type:size}
+#canvas{position:absolute;width:100%;height:100%;inset:0;display:block;cursor:crosshair;touch-action:none}
+#radar{position:absolute;left:1em;bottom:1em;border:2px solid var(--edge);background:#fff7df;border-radius:14px;overflow:hidden;box-shadow:0 3px 0 #482b2344;padding:3px;width:clamp(126px,13vw,212px)}
+#radar canvas{width:100%;border-radius:10px;display:block}
+footer{position:absolute;bottom:1.1em;right:1em;gap:.6em}
+#attack img{width:1.7em}
+#attack{background:var(--gold);min-height:2.75em}
+#attack.active,#attack[aria-pressed=true],.major{background:var(--teal);color:white}
+#way{min-height:2.75em}
+#notice,#hint,#bossbar{position:absolute;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;border-radius:14px;padding:.45em .93em;max-width:90%;font-size:.97em;white-space:nowrap}
+#hint{bottom:1.5em;background:#fffbefee;border:1.6px solid #69412b}
+#notice{top:1em;background:#17344eef;color:#fffbe6;z-index:2;border:1.5px solid #fff0c2}
+#bossbar{top:.7em;background:#fff7e8ee;border:2px solid #603525;min-width:15em}
+#bossbar div{margin-top:.23em;background:#bea897;border-radius:7px;overflow:hidden}
+#bossbar b{display:block;background:#c73446;height:8px}
+#buffs{position:absolute;left:.85em;top:.75em;display:flex;gap:.4em;pointer-events:none}
+#buffs span{display:flex;align-items:center;gap:.3em;font-size:.82em;background:#fffbecf5;border:1px solid #674127;border-radius:9px;padding:.18em .42em}
+#buffs img{height:1.4em}
+#cover{position:fixed;z-index:6;inset:0;background:#10263988;display:grid;place-items:center;padding:14px}
+#sheet{width:min(460px,96vw);max-height:95dvh;overflow:auto;padding:1.35em;border:3px solid var(--edge);border-radius:24px;text-align:center;box-shadow:0 7px 0 #432e1d55}
+#sheet.wide{width:min(96vw,960px,calc((100dvh - 180px)*1.5));min-width:min(92vw,470px);padding:.8em}
+#sheet h2{font-size:1.4em;margin-bottom:.4em}
+#sheet p{line-height:1.7;font-size:1em;white-space:pre-line}
+#sheet .buttons{justify-content:center;margin-top:1em;flex-wrap:wrap}
+#atlas{display:block;width:100%;border-radius:14px;border:1px solid var(--edge);margin:.3em 0}
+#sheet.wide p{font-size:.85em}
+#avatar{height:5em;object-fit:contain;margin:.1em auto .65em}
+#mobile{display:none}
+@media(max-height:550px),(max-width:930px){
+ body{font-size:15px}header{padding:.32em .5em;min-height:0;gap:.35em}#face{height:2.5em;width:2em}#orders img{display:none}.row,.right{gap:.4em}
+ #hint{bottom:5em;max-width:98%;font-size:.9em}#radar{left:.5em;bottom:.6em;width:114px}footer{bottom:.7em;right:.55em}
+ #buffs{left:.4em;top:.5em;flex-direction:column}#sheet{padding:.8em}#notice{top:3.7em}
+}
+@media(max-width:690px){
+ header{flex-wrap:wrap;gap:5px}#orders{order:3;width:100%;justify-content:center;line-height:1.15;background:#f8ebd0;padding:.45em .1em;border-radius:7px}
+ #mission{font-size:1em}#sub{font-size:.82em}#face{width:2.35em}#clock{font-size:1.1em}#clock i,#map span{display:none}#map{padding:.3em .5em}
+ #hp{width:6.9em}h1{font-size:1.05em}#hint,#notice{white-space:normal;width:max-content;max-width:95%}
+ #radar{width:95px}footer{gap:.35em;font-size:.92em}footer button{padding:.34em .45em}#buffs{display:none}
+ #sheet.wide{width:95vw}#bossbar{font-size:.92em}
+}
+@media(max-width:379px){#face,#attack img{display:none}#radar{width:78px}#orders{flex-direction:column;gap:3px}}
+@media(max-height:480px) and (min-width:691px){#radar{width:88px}#hint{font-size:.86em;bottom:1em;max-width:44%;white-space:normal}footer{font-size:.88em}#bossbar{font-size:.8em}}
+@media(min-width:691px){.embedded footer{right:110px}}
+@media(max-width:690px){.embedded footer{bottom:72px}.embedded #hint{bottom:137px}}
+@media(min-width:691px) and (max-width:1130px){.embedded #hint{bottom:5em}}
+kbd{font:800 .87em system-ui;border-radius:6px;display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;color:var(--navy);background:#fffcf0;border:1.5px solid #443329;box-shadow:0 1px 0 #443329}
+#family{display:grid;grid-template-columns:repeat(2,1fr);gap:.82em;margin:.85em 0 .5em}
+#sheet.pick{width:min(940px,96vw);padding:1.2em 1.6em}
+#sheet.pick h2{font-size:1.7em;letter-spacing:.06em;margin-bottom:0}
+#sheet.pick .buttons:empty{display:none}
+#sheet.pick p{font-size:.92em}
+.choice{position:relative;display:grid;grid-template-columns:28% 1fr;gap:.6em;text-align:left;justify-content:stretch;background:#fffdf4;padding:.8em .7em .8em .2em;border-color:var(--ink);border-radius:18px}
+.choice:hover,.choice:focus-visible{background:#fff4cc;box-shadow:0 3px 0 var(--ink)}
+.choice .picture{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:50%;background:var(--tint)}
+.picture canvas{position:absolute;left:-24%;width:153%;height:auto;pointer-events:none}
+.choice b,.choice .line{display:flex;align-items:center;gap:.36em}
+.choice b{font-size:1.32em;color:var(--ink);justify-content:space-between}
+.choice b small{color:var(--navy);font-size:.62em}
+.choice .line{margin-top:.47em;white-space:nowrap;font-size:.98em}
+.choice .line img{width:1.65em;height:1.4em;object-fit:contain}
+.choice .detail{display:block;font-size:.82em;color:#60442e;line-height:1.45;margin-top:.18em}
+.choice strong{color:var(--ink)}
+#way.danger{background:#a62e28;color:white}
+#skill{min-height:2.75em;position:relative;overflow:hidden;background:var(--ink);color:white;min-width:8em}
+#skill:disabled{opacity:1;background:#35475a}
+#skill i{position:absolute;bottom:0;left:0;height:4px;background:#ffe888}
+#attack img{max-height:1.65em;object-fit:contain}
+#hint{bottom:5.2em}
+@media(max-width:860px){
+ #sheet.pick{padding:.85em}#family{font-size:14px;gap:.55em}
+}
+@media(max-width:710px){
+ #family{grid-template-columns:1fr;font-size:15px}#sheet.pick{width:min(440px,96vw)}.choice{padding:.55em .6em .55em .2em}
+ #attack img{display:none}#skill{min-width:7em}
+}
+@media(max-width:520px){
+ #radar{bottom:5em;width:80px}#hint{bottom:9.5em}
+ .embedded #radar{bottom:9.2em}.embedded #hint{bottom:15.5em}
+ footer{left:0;right:0;justify-content:center;font-size:clamp(12px,3.7vw,15px)}
+ #sheet.pick{padding:.68em}#family{font-size:clamp(12px,3.6vw,15px)}
+ #sheet.pick h2{font-size:1.42em}
+}
+#sheet.gait{width:min(800px,96vw);padding:.85em}
+#species{display:flex;flex-wrap:wrap;justify-content:center;gap:.38em;margin-bottom:.7em}
+#species button{padding:.3em .59em;font-size:.91em;min-height:2.3em}
+#species button[aria-pressed=true]{color:white;background:var(--teal)}
+#tracks{display:block;width:100%;max-width:calc((100dvh - 219px)*1.74);min-width:min(100%,480px);margin:auto;background:#f7eacc url('../../../public/assets/paper-texture.webp') center/450px;background-blend-mode:soft-light;border:1.5px solid #9f8159;border-radius:16px}
+#sheet.gait .buttons{margin-top:.6em}
+#sheet.pick .buttons{margin-top:.48em}
+#sheet.pick .buttons button{font-size:.9em}
+@media(max-width:560px){
+ #sheet.gait{padding:.6em}
+ #species{display:grid;grid-template-columns:repeat(4,1fr);gap:.5em}
+ #species button{padding:.3em}
+ #sheet.gait .buttons{font-size:.89em}
+}
+#sheet.study{width:min(930px,96vw);padding:.72em}
+#sheet.study .buttons{display:none}
+#filters,#actors,#poseModes,#playControls{display:flex;align-items:center;justify-content:center;gap:.45em;flex-wrap:wrap}
+#filters{gap:1.6em .8em;margin:.5em 0 .65em}
+#study button{font-size:.94em;min-height:2.3em}
+#filters button{box-shadow:none;border-width:1.6px;padding:.3em .94em}
+#actors button[aria-pressed=true]{background:var(--gold)}
+#poseModes button[aria-pressed=true]{color:white;background:var(--teal)}
+#directions{display:block;width:100%;max-width:calc((100dvh - 208px)*1.7073);min-width:min(100%,510px);margin:auto;background:#f7eacc url('../../../public/assets/paper-texture.webp') center/450px;background-blend-mode:soft-light;border:1.5px solid #9f8159;border-radius:16px}
+#playControls{margin-top:.72em;gap:.55em}
+#scrub{accent-color:var(--teal);width:35%;cursor:ew-resize;min-height:28px;touch-action:none}
+#sheet.pick .buttons button:first-child{background:#ffdf84}
+@media(max-width:780px){
+ #filters{gap:.52em}#study button{font-size:.9em}
+ #scrub{width:98%;order:-1}#playControls{gap:.32em}
+}
+@media(max-width:530px){
+ #filters button{padding:.23em .7em}
+ #sheet.study{padding:.65em}#playControls button{padding:.35em .55em}
+ #directions{min-width:100%}
+}
+</style></head>
+<body><script>if(self!==top)document.body.classList.add("embedded")</script>
+<main>
+<header>
+<div class="row"><canvas id="face" width="256" height="256" role="img" aria-label="家人"></canvas><div><h1 id="name">灯火广场</h1><div class="row"><div id="hp"><div></div></div><small id="health">100</small></div></div></div>
+<div id="orders"><img id="mark" src="v10/c0.webp" alt=""><div><div id="mission">守住水晶</div><div id="sub">消灭所有来袭的僵尸</div></div></div>
+<div class="right"><div id="clock"><span id="time">03:00</span></div><button id="map" aria-label="全镇地图"><span>全镇</span></button><button id="pause" class="square" aria-label="暂停"></button></div>
+</header>
+<section id="playfield">
+<canvas id="canvas" aria-label="连通的九区地图，点地面移动，按住 Z 普攻，按 K 放技能"></canvas>
+<button id="radar" aria-label="查看九关路线"><canvas width="384" height="256"></canvas></button>
+<div id="buffs"></div><div id="notice" hidden></div><div id="bossbar" hidden><span></span><div><b></b></div></div>
+<div id="hint">方向键或点地面移动，跑出红圈！</div>
+<footer><button id="way">去水晶旁</button><button id="attack" aria-pressed="false"><img src="../../../public/assets/sister-boomerang.webp" alt=""><kbd>Z</kbd><span>普攻</span></button><button id="skill"><kbd>K</kbd><span>技能</span><i></i></button></footer>
+</section>
+</main>
+<div id="cover"><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="title"><img id="avatar" src="v10/t0.webp" alt=""><h2 id="title">正在铺开小镇</h2><canvas id="atlas" width="1536" height="1024" hidden></canvas><div id="family" hidden></div><section id="motions" hidden><div id="species"></div><canvas id="tracks" width="1440" height="828" aria-label="同一只僵尸朝八个方向走路的姿势对照"></canvas></section><section id="study" hidden>
+<div id="filters"><div id="actors" role="group" aria-label="选择家人"></div><div id="poseModes" role="group" aria-label="选择动作"></div></div>
+<canvas id="directions" width="1680" height="984" aria-label="四位家人八向走路和出招对照"></canvas>
+<div id="playControls"><button id="holdStudy">暂停动作</button><button id="slowStudy">半速看</button><input id="scrub" aria-label="动作进度" type="range" min="0" max="1000"></div>
+</section><p id="detail"></p><div class="buttons"></div></section></div>
+<script src="v10/icons.js"></script><script src="v11/actor.js"></script>
+<script src="v12/town.js"></script><script src="v12/family.js"></script><script src="v12/gait.js"></script><script src="v12/hero.js"></script><script src="v12/family-preview.js"></script><script src="v12/battle.js"></script><script src="v12/gait-preview.js"></script><script src="v12/view.js"></script>
+</body></html>

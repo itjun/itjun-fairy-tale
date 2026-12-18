@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>僵尸小镇 推塔地图</title>
+<link rel="icon" href="v10/t0.webp">
+<style>
+@font-face{font-family:wen;src:url('../../../public/fonts/LXGWWenKai-Regular.woff2');font-display:swap}
+:root{--ink:#173753;--hand:wen,KaiTi,"Kaiti SC",serif;--paper:#fff9e9;--red:#a43722;--rim:#d6c6a7;--sea:#135863;--gold:#ffdb77}
+*{box-sizing:border-box}body{background:var(--paper) url('../../../public/assets/paper-texture.webp') center/560px;background-blend-mode:soft-light;font:16px/1.6 system-ui,"PingFang SC",sans-serif;color:var(--ink);margin:0}
+button,h1,h2,h3,.pen,strong,summary{font:700 1em/1.3 var(--hand);color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:.4em;padding:0;cursor:pointer;background:none;border:0;touch-action:manipulation}
+button:hover,summary:hover{color:var(--red)}button:focus-visible,summary:focus-visible{outline:3px solid #1271c8;outline-offset:2px}
+img{display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
+button:disabled{opacity:.4;cursor:default}
+h1,h2,h3,p,figure{margin:0}
+i{display:block;flex:none;width:1.1em;height:1.1em;background:var(--ic) center/contain no-repeat}
+main{width:min(95%,1680px);margin:auto;padding:0 0 24px}
+header,.flex,.tools,.legend,.group,.headline,.headings,.tray,.strip,.shelf,.key,.foot,.tabline{display:flex;align-items:center}
+header,.tools,.headline,.foot,.tabline{justify-content:space-between;gap:8px}
+header{border-bottom:1px solid var(--rim);padding:9px 0}
+h1{font-size:clamp(28px,2.48vw,44px);display:flex;align-items:center;gap:.28em;white-space:nowrap}
+h1 img{width:1.55em;height:1.48em}
+h1 small{color:var(--red);font-size:15px;letter-spacing:.08em;border:2px solid;border-radius:5px;padding:2px 5px;transform:rotate(-7deg);margin-left:5px}
+nav{display:flex;gap:clamp(16px,2.4vw,44px)}
+nav button{font-size:clamp(18px,1.45vw,24px);padding:9px 0 6px;border-bottom:5px solid transparent}
+nav [aria-current]{color:var(--red);border-color:#f2b331}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,25vw,416px);gap:clamp(20px,2.12vw,38px);align-items:start}
+.tools{margin:13px 0 15px;flex-wrap:wrap}
+.group,.legend,.flex{gap:7px;flex-wrap:wrap}
+.chip,.zoom button,.tabline button,.action{border:1.4px solid #baa781;border-radius:10px;padding:7px 11px;min-height:38px;font-size:clamp(16px,1.25vw,20px);background:#fffdf4}
+.chip img{width:1.36em;height:1.36em}
+.chip:hover,.zoom button:hover,.tabline button:hover,.action:hover{border-color:#9a551d}
+.chip[aria-pressed=true]{border-color:#c18c36;background:#ffe6a1;color:#533918}
+.zoom{display:flex;align-items:center;gap:5px}
+.zoom button{padding:6px 8px}.zoom button:first-child{min-width:71px}
+#scale{min-width:3em;text-align:center;font-weight:600;font-size:15px}
+#stage{position:relative;overflow:hidden;isolation:isolate;border-radius:16px;box-shadow:0 0 0 2px #5c402b,0 5px #59391924;background:#c6d89a;aspect-ratio:3/2;touch-action:none;user-select:none;container-type:inline-size}
+#stage.zoomed{cursor:grab}#stage:active{cursor:grabbing}
+#land{position:absolute;transform-origin:0 0;inset:0;pointer-events:none}#land>img:first-child{width:100%;height:100%}
+.bridge{position:absolute;width:6.2%;height:6%;left:74.1%;top:6.3%;transform:rotate(-14deg)}
+canvas,#marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#marks button{pointer-events:auto;white-space:nowrap}
+.place,.pin{position:absolute;transform:translate(-50%,-50%)}
+.place{border:1.75px solid #4b3829;border-radius:1em;background:#fff9e9fa;box-shadow:0 2px #492e2580;padding:.13em .56em .19em;font-size:clamp(13px,1.95cqw,27px);z-index:4}
+.place:hover{background:var(--gold);border-color:#90492a}
+.pin{flex-direction:column;gap:0;z-index:2}
+.pin img{width:100%;height:100%;filter:drop-shadow(1px 0 white) drop-shadow(-1px 0 white) drop-shadow(0 -1px white) drop-shadow(0 1px white) drop-shadow(0 .22cqw .08cqw #482513ab);transition:scale .18s}
+.pin:hover,.pin:focus-visible,.pin.selected{z-index:6}
+.pin:hover img,.pin:focus-visible img{scale:1.15}
+.pin.selected img{filter:drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 -2px #fff) drop-shadow(0 2px #fff) drop-shadow(0 0 .5cqw #ffde27) drop-shadow(0 3px #73391477)}
+.pin span{font-size:clamp(12px,1.67cqw,21px);color:#123959;border:1.25px solid #65442c;background:#fffdf0fa;position:absolute;top:98%;padding:.08em .35em .14em;border-radius:7px;box-shadow:0 1px 1px #4e291f88}
+.pin.tower span{background:#792f2a;color:white;border-color:#ffeabc}
+.pin.selected span{background:#ffda63;color:#492619;border-color:#70431a}
+.pin.high span{bottom:100%;top:auto}
+.pin .number{font:700 clamp(10px,1.18cqw,15px) system-ui;left:71%;top:55%;border-radius:50%;background:#fff9e5;padding:0 .25em}
+.pin .gold{background:#ffdc6a;color:#6a3313}
+#hint{font-size:14px;color:#645540}
+.foot{margin-top:13px;flex-wrap:wrap}.key{gap:6px;font-size:15px}.key img{width:24px;height:24px}.legend{gap:17px}
+.red{color:#a62920}.indigo{color:#63279a}.blue{color:#00569c}
+aside{margin-top:13px;min-width:0}
+h2{font-size:clamp(25px,2vw,34px)}h3{font-size:clamp(19px,1.55vw,25px)}
+.muted{color:#6d604b;font-size:14px}.back{text-decoration:underline;text-underline-offset:4px;color:#8c3e22;font-size:17px}
+.headline{min-height:38px}aside>p{font-size:clamp(14px,1.06vw,18px);line-height:1.55;margin:9px 0 12px}
+.area{display:grid;grid-template-columns:17% 1fr 19px;gap:10px;width:100%;text-align:left;border-top:1px solid var(--rim);padding:6px 1px;align-items:center;justify-items:start}
+.area img{width:100%;height:clamp(39px,3.45vw,61px)}
+.area strong{font-size:clamp(18px,1.4vw,23px);display:block}
+.area small{font:400 clamp(13px,1vw,16px)/1.5 system-ui;color:#585849}
+.area:hover,.row:hover,.catalog button:hover{background:#ffedbd}
+.pager{display:flex;gap:4px}.pager button{font-size:18px;width:32px;height:32px;border:1px solid var(--rim);border-radius:10px}
+.row{display:grid;grid-template-columns:50px 34px minmax(0,1fr) 18px;text-align:left;width:100%;font-size:clamp(16px,1.25vw,21px);padding:5px 6px;border-top:1px solid var(--rim);gap:7px}
+.row img{height:clamp(30px,2.54vw,46px);width:100%}
+.row small{font-size:.83em;color:#67553e;text-align:center}
+.row.tower small{color:var(--red)}
+.row[aria-pressed=true]{border-radius:10px;background:#ffdf88;box-shadow:inset 0 0 0 1.5px #ac7425;border-color:transparent}
+.row[aria-pressed=true]+.row{border-color:transparent}
+.card{margin:14px 0 0;padding:0 0 0 13px;border-left:4px solid #e49c2c}
+.card strong{font-size:1.14em}.card p{font-size:clamp(14px,1.08vw,18px);margin-top:5px;line-height:1.53}
+.card .flex img{width:32px;height:32px}.card .flex{flex-wrap:nowrap;gap:7px}
+.action{background:var(--sea);border-color:#15444c;color:white;box-shadow:0 2px #173c47;font-size:clamp(16px,1.28vw,22px);padding:9px 15px}
+.action:hover{background:#22687b;color:white}
+.action i{filter:brightness(0) invert(1)}
+.tray{margin-top:14px;gap:10px;flex-wrap:wrap}
+.tray .action{flex:auto}.tray .chip{padding:8px}
+#map.big{position:fixed;inset:0;z-index:15;background:#173d3b;display:grid;place-items:center}
+#map.big .grid{display:block;width:min(98vw,calc((100dvh - 70px)*1.5))}
+.big .tools{margin:7px 0 11px}.big #scale{color:white}
+.big aside,.big .foot{display:none}
+#floating{display:none}.big #floating:not(:empty){display:block;position:absolute;left:1%;bottom:1%;max-width:62%;background:#fff9edfa;padding:7px 13px;border-radius:12px;z-index:8}
+.tabline{margin:20px 0;flex-wrap:wrap}.tabline button[aria-pressed=true]{background:var(--gold)}
+.catalog{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.catalog section{border-top:2px solid #bf9a62;padding:15px 0}
+.catalog h3{margin-bottom:10px}.catalog button{display:grid;grid-template-columns:56px 1fr;text-align:left;gap:14px;border-top:1px solid var(--rim);width:100%;padding:9px 0}
+.catalog img{width:54px;height:53px}.catalog strong{display:block;font-size:20px;margin-bottom:3px}
+.catalog small{font:400 15px/1.55 system-ui}
+#rules{max-width:1024px;margin:auto;padding-top:20px}
+#rules article{display:grid;grid-template-columns:120px 1fr;gap:28px;padding:22px 0;border-bottom:1px solid var(--rim)}
+#rules p{line-height:1.75;margin-top:7px}#rules img{width:115px;height:100px}
+[hidden]{display:none!important}
+@media(max-width:1150px){.grid{grid-template-columns:minmax(0,1fr) 286px;gap:18px}.chip,.zoom button{padding:6px;font-size:15px;min-height:34px}.group{gap:4px}.area{gap:7px;padding:4px 0}.area img{height:35px}.row{padding:4px}.catalog{grid-template-columns:1fr 1fr}.legend{gap:9px}.key{font-size:14px}.key img{width:19px}.tools{margin:11px 0}.zoom{gap:3px}}
+@media(max-width:938px){.grid{display:block}.areaList{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.area{grid-template-columns:18% 1fr}.area i{display:none}.area small{font-size:12px}.rows{display:grid;grid-template-columns:repeat(2,1fr)}.row{grid-template-columns:50px 34px 1fr 18px}.rows .row:last-child{grid-column:1/-1}.card p{font-size:16px}.foot{margin:12px 0}.tools{flex-wrap:nowrap}.place{font-size:2.25cqw}.pin span{font-size:2cqw}.pin .number{font-size:1.7cqw}}
+@media(max-width:700px){main{width:94%}header{flex-direction:column;gap:7px}nav{width:100%;justify-content:space-around;gap:9px}nav button{font-size:17px;padding:2px 0 5px}.tools{flex-wrap:wrap;gap:7px}.tools button{font-size:15px}.chip{padding:6px 8px}.group{gap:6px}.zoom{gap:6px}.zoom button{min-width:32px}.legend{gap:10px}#hint{font-size:13px}.areaList{grid-template-columns:repeat(3,1fr)}.area{display:flex;flex-direction:column;gap:2px}.area img{width:44px}.area small{display:none}.area strong{font-size:16px}.place{font-size:2.84cqw;border-width:1px}.pin span{font-size:2.7cqw}.pin .number{font-size:2.25cqw}.card{margin:10px 0}.row{grid-template-columns:32px 25px 1fr;gap:4px;font-size:15px}.row i{display:none}.row img{height:29px}.catalog{display:block}#rules article{grid-template-columns:58px 1fr;gap:12px}#rules img{width:54px;height:58px}#stage{border-radius:11px}.big #floating:not(:empty){font-size:12px;max-width:83%}.big .tools{justify-content:center}#map.big .grid{width:min(97vw,calc((100dvh - 128px)*1.5))}}
+.pin span{transform:translateX(var(--offset))}
+#hint{display:flex;gap:6px;align-items:center}#hint button{min-height:34px;padding:6px 10px;font-size:16px}
+body:has(.big){overscroll-behavior:none}
+.big .foot{display:flex;margin:7px 0 0;color:white}
+.big .legend span,.big #hint{color:white}
+.big #hint .chip{color:var(--ink)}
+#map.big .grid{width:min(98vw,calc((100dvh - 116px)*1.5))}
+@media(max-width:938px){aside{display:flex;flex-direction:column}.rows{order:2}.tray{order:3}.card{margin:0 0 10px}.headline~.muted{order:4}.foot{gap:5px}.areaList{order:2}.areaList .area{justify-items:center}}
+@media(max-width:700px){#map.big .grid{width:min(97vw,calc((100dvh - 205px)*1.5))}#hint button{font-size:14px}.legend{gap:5px}.foot:has(.action) #hint{margin-left:auto}.pin span{font-size:2.6cqw}.key{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><img src="v10/t0.webp" alt="">僵尸小镇推塔图<small>第十稿</small></h1>
+<nav aria-label="地图设计"></nav>
+</header>
+<div id="map">
+<div class="grid">
+<section id="board">
+<div class="tools"><div class="group" id="layers"></div><div class="zoom"></div></div>
+<figure id="stage" aria-label="小镇九区全图，可滚轮缩放或拖动地图">
+<div id="land"><img src="v10/valley.webp" alt="北面是麦田、钟楼和磨坊，双桥通往对岸，南面是乐园、车站和海湾"><img class="bridge" src="../../../public/town/bridge.webp" alt="磨坊上游通行桥"></div>
+<canvas aria-hidden="true"></canvas><div id="marks"></div><div id="floating"></div>
+</figure>
+<div class="foot"><div id="legend" class="legend"></div><span id="hint"></span></div>
+</section>
+<aside></aside>
+</div>
+</div>
+<div id="book" hidden><div class="tabline"><h2>九区图鉴</h2><div class="group"></div></div><div class="catalog"></div></div>
+<section id="rules" hidden></section>
+</main>
+<script src="v10/icons.js"></script><script src="v10/routes.js"></script>
+<script>
+
+const $=s=>document.querySelector(s)
+const img=(src,alt='')=>'<img src="'+src+'" alt="'+alt+'">'
+const town=id=>'../../../public/town/'+id+'.webp'
+const icon=k=>'<i aria-hidden="true" style="--ic:url(&quot;'+icons[k]+'&quot;)"></i>'
+const stages='abocdgt'
+const types=['先选','先选','外塔','再选','再选','挑战','终塔']
+const longTypes=['第一处岔路','第一处岔路','外塔','第二处岔路','第二处岔路','可选挑战','终塔']
+const waveSize=[18,18,0,26,26,32,0]
+const isTower=k=>k==='o'||k==='t'
+const getArt=(i,k)=>'v10/'+(isTower(k)?k:'c')+i+'.webp'
+const card=(i,k)=>districts[i].cards[stages.indexOf(k)]
+const names={pot:'铁锅兵',runner:'飞毛腿',walker:'慢步兵','valley/drummer':'鼓手','valley/door':'门板兵','valley/frog':'青蛙兵',boss:'大脚'}
+const button=(label,op,cls='',title='',active=null)=>'<button class="'+cls+'" data-op="'+op+'" '+(title?'aria-label="'+title+'" title="'+title+'"':'')+(active===null?'':' aria-pressed="'+active+'"')+'>'+label+'</button>'
+const pinTitle=(i,k)=>districts[i].name+' '+longTypes[stages.indexOf(k)]+' '+card(i,k)[0]
+const world=$('#stage'),canvas=$('canvas'),ctx=canvas.getContext('2d'),marks=$('#marks')
+const land=$('#land')
+const artCache={}
+function picture(src){
+ if(!artCache[src]){
+  const image=new Image()
+  image.onload=paint
+  artCache[src]=image
+  image.src=src
+ }
+ return artCache[src]
+}
+const ui={area:-1,key:'a',showGems:true,showTowers:true,showRoutes:false,approach:false,clean:false,full:false,tab:0,category:0,playing:false}
+let zoom=1,x0=0,y0=0,w=0,h=0,s=1,progress=0,anim=0,focusMode=true
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const unit=(x,y)=>[(x-x0)*s,(y-y0)*s]
+function resize(){
+ if(!world.clientWidth)return
+ w=world.clientWidth
+ h=world.clientHeight
+ const d=Math.min(2,window.devicePixelRatio||1)
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+ ctx.setTransform(d,0,0,d,0,0)
+ layout()
+}
+function setArea(i,k='a'){
+ ui.area=i;ui.key=k
+ ui.clean=false;ui.showRoutes=i>=0;ui.approach=false
+ ui.showGems=ui.showTowers=true
+ pause(true)
+ focusMode=true
+ if(i===-1){zoom=1;x0=y0=0}
+ else{
+  const [x,y,span]=districts[i].view
+  zoom=1536/span;x0=x-span/2;y0=y-span/3
+ }
+ refresh()
+}
+function tools(){
+ $('#layers').innerHTML=button(img('v10/c0.webp')+'水晶','gems','chip','显示水晶',ui.showGems&&!ui.clean)+
+ button(img('v10/o0.webp')+'敌塔','towers','chip','显示敌塔',ui.showTowers&&!ui.clean)+
+ button(img(town('walker'))+'来袭路线','routes','chip','显示来袭路线',ui.showRoutes&&!ui.clean)+
+ button(icon(ui.clean?'Eye':'EyeSlash')+(ui.clean?'标记':'底图'),'clean','chip','切换纯地形',ui.clean)
+ $('.zoom').innerHTML=button(icon('MapTrifold')+'全镇','home')+button(icon('Minus'),'minus','','缩小')+'<span id="scale"></span>'+button(icon('Plus'),'plus','','放大')+button(icon('Crosshair'),'center','','回到当前区域')+button(icon(ui.full?'ArrowsIn':'ArrowsOut'),'full','',ui.full?'退出大图':'展开大图')
+ let key=ui.key
+ $('#legend').innerHTML=ui.approach&&!ui.clean?'<span class="key blue">'+icon('Path')+'两条进攻路</span>':ui.clean?'仅看地形，点「标记」恢复图层':ui.showRoutes?'<span class="key red">'+img(town('walker'))+'红线先到</span><span class="key indigo">'+img(town('runner'))+'紫线后到</span>'+(ui.area<0?'<span class="muted">各区第一颗示例</span>':''):'<span class="key">'+img('v10/c0.webp')+'守水晶</span><span class="key">'+img('v10/o0.webp')+'推外塔</span><span class="key">'+img('v10/t0.webp')+'拆终塔</span>'
+ $('#hint').innerHTML=ui.area<0?'点地名放大，点水晶看奖励':(isTower(key)?button(icon('Path')+(ui.approach?'守塔援军':'绕塔路线'),'approach','chip','',ui.approach):'')+button('', 'run','action')
+ playText()
+}
+function overview(){
+ $('aside').innerHTML='<div class="headline"><h2>九区全图</h2><span class="muted">45 颗水晶　18 座敌塔</span></div><p>每关两个路口，各选一颗水晶。清完一波、守住水晶，本领就能用到本关结束。拆掉终塔才过关。</p><div class="areaList">'+districts.map((a,i)=>button(img(town(a.land))+'<span><strong>'+a.name+'</strong><small>'+a.cards[2][0]+'　'+a.cards[6][0]+'</small></span>'+icon('CaretRight'),'zone-'+i,'area')).join('')+'</div>'
+ $('#floating').textContent=''
+}
+function kinds(i,k){
+ const z=districts[i]
+ if(k==='t')return [z.guard[1],'boss']
+ if(k==='o')return [z.guard[0],z.guard[0]===z.flank?'runner':z.flank]
+ if(k==='g')return ['valley/drummer',z.guard[0]==='valley/drummer'?'pot':z.guard[0]]
+ if(k==='c'||k==='d'){const a=k==='c'?'pot':z.guard[1];return [a,a===z.flank?'runner':z.flank]}
+ return [k==='a'?'walker':z.guard[0],k==='b'&&z.guard[0]===z.flank?'runner':z.flank]
+}
+function sidebar(){
+ if(ui.area<0)return overview()
+ const i=ui.area,a=districts[i],key=ui.key
+ const j=stages.indexOf(key),[title,detail,solution]=card(i,key)
+ const [v1,v2]=kinds(i,key)
+ const list=[...stages].map((k,n)=>button('<small>'+types[n]+'</small>'+img(getArt(i,k))+'<span>'+a.cards[n][0]+'</span>'+icon('CaretRight'),'point-'+i+'-'+k,'row '+(isTower(k)?'tower':''),pinTitle(i,k),key===k)).join('')
+ const text=isTower(key)?'守塔队':waveSize[j]+' 只'
+ $('aside').innerHTML='<div class="headline"><h2>'+a.name+'</h2><div class="pager">'+button(icon('CaretLeft'),'prev','','上一区')+button(icon('CaretRight'),'next','','下一区')+'</div></div><p>'+a.story+'</p><div class="rows">'+list+'</div>'+
+ '<div class="card" aria-live="polite"><div class="flex pen">'+img(town(v1))+'<span class="red">'+names[v1]+'</span>'+img(town(v2))+'<span class="indigo">'+names[v2]+'</span><span class="muted">'+text+'</span></div><p><strong>'+title+'</strong>　'+detail+'</p><p>'+solution+'</p></div><div class="tray">'+button(icon('ListBullets')+'本区图鉴','catalog','chip')+'</div><p class="muted">两次岔路各选一颗，挑战可跳过。所有增幅保留到本关结束。</p>'
+ $('#floating').innerHTML='<strong>'+title+'</strong>　'+detail
+ playText()
+}
+function playText(){
+ const el=$('[data-op="run"]')
+ if(el)el.innerHTML=icon(ui.playing?'Pause':'Play')+(ui.playing?'暂停演示':progress?'继续演示':'演示来袭')
+}
+function refresh(){
+ tools();sidebar();layout()
+}
+function layout(){
+ if(!w)return
+ s=w*zoom/1536
+ x0=clamp(x0,0,1536-1536/zoom)
+ y0=clamp(y0,0,1024-1024/zoom)
+ world.classList.toggle('zoomed',zoom>1)
+ land.style.transform='translate('+(-x0*s)+'px,'+(-y0*s)+'px) scale('+zoom+')'
+ $('#scale').textContent=Math.round(100*zoom)+'%'
+ $('[data-op="minus"]').disabled=zoom<=1
+ $('[data-op="plus"]').disabled=zoom>=6
+ drawPins()
+ paint()
+}
+function drawPins(){
+ if(ui.clean){marks.innerHTML='';return}
+ let html=''
+ const isClose=ui.area>=0&&zoom>1.45
+ districts.forEach((a,i)=>{
+  if(isClose&&focusMode&&ui.area!==i)return
+  const pos=xy=>{
+   const [x,y]=unit(...xy)
+   return 'left:'+x+'px;top:'+y+'px;'
+  }
+  for(const k of stages){
+   const tower=isTower(k)
+   if(tower?!ui.showTowers:!ui.showGems)continue
+   const point=a.points[k],isCurrent=ui.area===i&&k===ui.key
+   const [x,y]=unit(...point)
+   if(x< -40||x>w+40||y< -40||y>h+40)continue
+   const r=w*Math.min(1.66,Math.sqrt(zoom))*(tower?(k==='t' ? .052 : .042):.029)*(isCurrent?1.21:1)
+   const lab=pinTitle(i,k)
+   const tagShift=clamp(x,Math.min(w*.13,70),w-Math.min(w*.13,70))-x
+   let tag=''
+   if(isClose&&ui.area===i){
+    tag='<span>'+card(i,k)[0]+'</span>'
+    if(k==='g')tag='<span class="gold">挑战 '+card(i,k)[0]+'</span>'
+   }else if(isCurrent)tag='<span>'+card(i,k)[0]+'</span>'
+   const above=y+r*.5+30>h
+   html+='<button class="pin '+(tower?'tower ':'')+(isCurrent?'selected ':'')+(above?'high':'')+'" aria-label="'+lab+'" title="'+lab+'" data-op="point-'+i+'-'+k+'" style="'+pos(point)+'--offset:'+tagShift+'px;width:'+r+'px;height:'+r+'px">'+img(getArt(i,k))+tag+'</button>'
+  }
+  if(!isClose||!focusMode&&ui.area!==i){
+   html+='<button class="place" data-op="zone-'+i+'" style="'+pos(a.tag)+'">'+a.name+'</button>'
+  }
+ })
+ marks.innerHTML=html
+}
+function zoomAt(next,px=w/2,py=h/2){
+ const z=clamp(next,1,6)
+ x0+=px/s*(1-zoom/z);y0+=py/s*(1-zoom/z)
+ zoom=z
+ if(zoom<=1.45)focusMode=false
+ layout()
+}
+
+// 来袭和绕塔路线使用地图上的实际拐点。按路径长度分配移动距离，队伍转弯不跳点。
+function pathData(i,key,route){
+ const a=districts[i],coords=[...route+key].map(k=>unit(...a.points[k]))
+ const lengths=coords.slice(1).map(([x,y],n)=>Math.hypot(x-coords[n][0],y-coords[n][1]))
+ const length=lengths.reduce((sum,v)=>sum+v,0)
+ function locate(t){
+  let d=length*clamp(t,0,1)
+  for(let q=0;q<lengths.length;q++){
+   const [x,y]=coords[q],[u,v]=coords[q+1]
+   if(d<=lengths[q]||q===lengths.length-1){
+    const k=d/(lengths[q]||1)
+    return [x+(u-x)*k,y+(v-y)*k,Math.atan2(v-y,u-x)]
+   }
+   d-=lengths[q]
+  }
+ }
+ return {coords,locate,length}
+}
+function sprite(src,pt,size,dir=1){
+ const image=picture(src)
+ if(!image.naturalWidth)return
+ const k=size/Math.max(image.naturalWidth,image.naturalHeight)
+ const iw=image.naturalWidth*k,ih=image.naturalHeight*k
+ ctx.save();ctx.translate(pt[0],pt[1]);ctx.scale(dir,1)
+ ctx.shadowColor='#30220c99';ctx.shadowBlur=2;ctx.shadowOffsetY=2
+ ctx.drawImage(image,-iw/2,-ih/2,iw,ih)
+ ctx.restore()
+}
+const colors=['#cb301f','#7425a6','#0056b3','#0056b3']
+function paint(){
+ if(!w)return
+ ctx.clearRect(0,0,w,h)
+ if((!ui.showRoutes&&!ui.approach)||ui.clean||ui.tab!==0)return
+ const isAll=ui.area<0
+ const size=clamp(w*(isAll ? .0035 : .006),1.9,8)
+ const mobs=[]
+ districts.forEach((a,i)=>{
+  if(!isAll&&ui.area!==i)return
+  const key=isAll?'a':ui.key
+  if(isTower(key)?!ui.showTowers:!ui.showGems)return
+  const guards=kinds(i,key)
+  a.paths[key].forEach((route,line)=>{
+   const isEnemy=line<2
+   if(isEnemy===ui.approach)return
+   const {coords,length,locate}=pathData(i,key,route)
+   ctx.lineCap='round';ctx.lineJoin='round'
+   ctx.beginPath()
+   coords.forEach(([x,y])=>ctx.lineTo(x,y))
+   ctx.strokeStyle='#fffbea';ctx.lineWidth=size+3;ctx.stroke()
+   ctx.strokeStyle=colors[line];ctx.lineWidth=size
+   if(!isEnemy)ctx.setLineDash([size*2.4,size*1.55])
+   ctx.stroke();ctx.setLineDash([])
+   const count=Math.max(1,Math.round(length/(size*19)))
+   for(let n=0;n<count;n++){
+    const [x,y,angle]=locate((n+.56)/count)
+    const im=picture(icons.CaretRight)
+    if(!im.naturalWidth)continue
+    const d=size*4.4
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle)
+    ctx.filter='brightness(0) invert(1) drop-shadow(0px 0px 1px #33282a)'
+    ctx.drawImage(im,-d/2,-d/2,d,d);ctx.restore()
+   }
+   if(!isEnemy)return
+   const scale=clamp(w*(isAll ? .03 : .05),17,76)
+   if(isAll||!ui.playing&&!progress){
+    mobs.push([town(guards[line]),locate(clamp(scale*.95/length,.12,.41)),scale])
+   }else{
+    const time=(progress-line*.21)/.68
+    for(let m=0;m<4;m++){
+     const t=time-m*.098
+     if(t<0||t>=.99)continue
+     mobs.push([town(m===0?guards[line]:m===2?'runner':'walker'),locate(t),scale*(m===0?1:.76)])
+    }
+   }
+  })
+ })
+ for(const [src,pt,d] of mobs)sprite(src,pt,d,Math.cos(pt[2])<0?-1:1)
+}
+let lastFrame=0
+function tick(t){
+ if(!ui.playing)return
+ if(lastFrame)progress+=(t-lastFrame)/8500
+ lastFrame=t
+ if(progress>=1.1){pause(true);paint();return}
+ paint();anim=requestAnimationFrame(tick)
+}
+function pause(reset=false){
+ ui.playing=false
+ cancelAnimationFrame(anim);lastFrame=0
+ if(reset)progress=0
+ playText()
+}
+function run(){
+ if(ui.playing){pause();return}
+ ui.showRoutes=true;ui.clean=false;ui.approach=false
+ if(isTower(ui.key))ui.showTowers=true
+ else ui.showGems=true
+ if(zoom<1.45||!focusMode)setArea(ui.area,ui.key)
+ ui.playing=true;tools();layout();playText()
+ anim=requestAnimationFrame(tick)
+}
+function catalog(){
+ $('#book .group').innerHTML=['全部','只看水晶','只看敌塔'].map((text,i)=>button(text,'filter-'+i,'','',i===ui.category)).join('')
+ $('.catalog').innerHTML=districts.map((a,i)=>'<section><h3>'+a.name+'</h3>'+[...stages].map((k,j)=>{
+  if(ui.category===1&&isTower(k)||ui.category===2&&!isTower(k))return ''
+  const [name,effect,guide]=a.cards[j]
+  return button(img(getArt(i,k))+'<span><strong>'+name+'　<small>'+longTypes[j]+'</small></strong><small>'+effect+(isTower(k)?' '+guide:'')+'</small></span>','locate-'+i+'-'+k,'','在地图上看'+name)
+ }).join('')+'</section>').join('')
+}
+const introduction=[
+ ['v10/c0.webp','看清两条路，再选一颗','从灯火广场学起。进关后只守所在街区的水晶。每个岔路口先看两种本领和来敌方向，走到喜欢的水晶旁确认。另一颗合上，路照常能走。'],
+ [town('walker'),'清完一整波，水晶还亮着才领奖','水晶有 5 格光。小僵尸先举手 1.5 秒再敲，击退它就能保住这一格。第一处守 18 只，第二处守 26 只。每波分批来，红线先到，紫线绕后。已经守住的水晶不用回头再守。'],
+ ['v10/o0.webp','第一颗守住，向前拆外塔','黑雾散开，敌塔就能打了。点地图上的塔，红线和紫线是守塔援兵，切换到「绕塔路线」看家人可以走的两条蓝色进攻路。朝向塔按住攻击就能打，转身清追兵。外塔倒下，出兵口关闭，第二处岔路亮起来。'],
+ ['v10/c6.webp','再守一颗，两个本领一起用','例如先选喷泉推手，再选撞墙响铃。把怪推到墙上，就能震晕旁边一排。每项本领都留到这关结束，冷却好了能再用。星星只记分，捡到 8 颗也不会停下来选卡。'],
+ ['v10/c1.webp','想多拿一个本领，再去挑战','第二处守住后可以直接推终塔。金色标签的挑战水晶有 32 只僵尸，守住能多拿一项增幅。每关最多带三项，不能来回刷同一颗。'],
+ ['v10/t0.webp','拆掉终塔，点亮地标','先看炮口的预告，绕到侧面拆塔。大脚的红圈也能引到护板上。终塔倒下就过关，画册留下地标印章，新关重新选本领。守晶失手扣一条命，从这波开头再来，已经到手的本领保留。'],
+ [town('mill'),'重玩同一关，也可以走另一条路','这是一次开局的摆法。准备让重开时的水晶配对、支路、精英队伍和进攻先后发生变化。每区保留自己的塔和机关。暂停续玩不重抽。']
+]
+$('#rules').innerHTML='<h2>沿路守水晶，向前推敌塔</h2>'+introduction.map(([src,heading,body])=>'<article>'+img(src)+'<div><h3>'+heading+'</h3><p>'+body+'</p></div></article>').join('')+'<p class="muted">本页是 2.5D 地图设计稿，俯视地形配合 2D 人物。演示只显示各路的代表队伍，波次、时长和碰撞范围还要试玩。</p>'
+function setTab(i){
+ ui.tab=i
+ pause(true)
+ ;['map','book','rules'].forEach((id,j)=>$('#'+id).hidden=j!==i)
+ document.querySelectorAll('nav button').forEach((el,j)=>{
+  if(i===j)el.setAttribute('aria-current','page')
+  else el.removeAttribute('aria-current')
+ })
+ if(i===0)resize()
+ if(i===1)catalog()
+ window.scrollTo(0,0)
+}
+function toggleFull(){
+ ui.full=!ui.full
+ $('#map').classList.toggle('big',ui.full)
+ document.body.style.overflow=ui.full?'hidden':''
+ tools();resize()
+}
+function command(op){
+ const [action,arg,k]=op.split('-')
+ switch(action){
+  case 'tab':setTab(+arg);break
+  case 'home':setArea(-1);break
+  case 'center':setArea(ui.area,ui.key);break
+  case 'zone':setArea(+arg);break
+  case 'point':case 'locate':
+   if(ui.tab!==0)setTab(0)
+   setArea(+arg,k)
+   break
+  case 'prev':case 'next':setArea((ui.area+(action==='prev'?8:1))%9);break
+  case 'plus':case 'minus':zoomAt(zoom*(action==='plus'?1.32:1/1.32));break
+  case 'approach':
+   ui.approach=!ui.approach;ui.clean=false;ui.showTowers=true;ui.showRoutes=!ui.approach
+   pause(true);refresh();break
+  case 'clean':ui.clean=!ui.clean;pause(true);refresh();break
+  case 'gems':case 'towers':case 'routes':{
+   ui.approach=false
+   const property={gems:'showGems',towers:'showTowers',routes:'showRoutes'}[action]
+   ui[property]=ui.clean||!ui[property]
+   ui.clean=false
+   if(action==='routes'&&ui.showRoutes){
+    if(isTower(ui.key))ui.showTowers=true
+    else ui.showGems=true
+   }
+   if(!(isTower(ui.key)?ui.showTowers:ui.showGems))ui.showRoutes=false
+   pause(true);refresh();break
+  }
+  case 'full':toggleFull();break
+  case 'run':run();break
+  case 'filter':ui.category=+arg;catalog();break
+  case 'catalog':setTab(1);document.querySelectorAll('.catalog section')[ui.area].scrollIntoView({block:'start'});break
+ }
+}
+$('nav').innerHTML=['全镇地图','九区图鉴','玩法规则'].map((t,i)=>button(icon(['MapTrifold','BookOpen','Flag'][i])+t,'tab-'+i)).join('')
+let drag=null,points=new Map(),moved=false
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-op]')
+ if(!el||e.detail&&moved&&world.contains(el))return
+ command(el.dataset.op)
+})
+function localPoint(e){
+ const r=world.getBoundingClientRect()
+ return [e.clientX-r.left,e.clientY-r.top]
+}
+world.addEventListener('wheel',e=>{
+ e.preventDefault()
+ zoomAt(zoom*Math.exp(-clamp(e.deltaY,-140,140)*.0026),...localPoint(e))
+},{passive:false})
+function pinch(){
+ const [[a,b],[c,d]]=points.values()
+ return [Math.hypot(c-a,d-b),(a+c)/2,(b+d)/2]
+}
+world.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return
+ const pos=localPoint(e)
+ points.set(e.pointerId,pos)
+ if(points.size===1){drag=pos;moved=false}
+ else moved=true
+})
+world.addEventListener('pointermove',e=>{
+ if(!points.has(e.pointerId))return
+ const next=localPoint(e)
+ if(points.size===2){
+  const [dist]=pinch();points.set(e.pointerId,next)
+  const [len,x,y]=pinch()
+  if(dist>1)zoomAt(zoom*len/dist,x,y)
+  return
+ }
+ points.set(e.pointerId,next)
+ if(!drag||points.size>1)return
+ const dx=next[0]-drag[0],dy=next[1]-drag[1]
+ if(!moved&&Math.hypot(dx,dy)<5)return
+ moved=true;drag=next
+ if(!world.hasPointerCapture(e.pointerId))world.setPointerCapture(e.pointerId)
+ if(zoom===1)return
+ x0-=dx/s;y0-=dy/s;focusMode=false;layout()
+})
+for(const event of ['pointercancel','pointerup'])document.addEventListener(event,e=>{
+ points.delete(e.pointerId);drag=points.size===1?[...points.values()][0]:null
+})
+document.addEventListener('keydown',e=>{
+ if(ui.tab||e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.key==='Escape')ui.full?toggleFull():setArea(-1)
+ if(e.key==='+'||e.key==='=')zoomAt(zoom*1.25)
+ if(e.key==='-')zoomAt(zoom/1.25)
+})
+new ResizeObserver(resize).observe(world)
+setArea(-1);setTab(0)
+</script>
+</body>
+</html>

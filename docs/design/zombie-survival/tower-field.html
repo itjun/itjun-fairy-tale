@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>僵尸小镇 九区走位</title>
+<link rel="icon" href="v10/c0.webp">
+<style>
+@font-face{font-family:wen;src:url('../../../public/fonts/LXGWWenKai-Regular.woff2');font-display:swap}
+*{box-sizing:border-box}body{margin:0;color:#173753;background:#fffaed url('../../../public/assets/paper-texture.webp') center/560px;background-blend-mode:soft-light;font:700 clamp(16px,1.25vw,21px)/1.42 wen,KaiTi,serif}
+button,select{color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+button{background:none;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0}
+button:focus-visible,select:focus-visible{outline:3px solid #0274b1;outline-offset:2px}
+button:disabled{cursor:default;opacity:.45}
+button:hover:not(:disabled){color:#9a391c}
+[hidden]{display:none!important}
+main{width:min(96%,1640px,calc((100dvh - 178px)*1.778));min-width:min(96%,870px);margin:auto}
+header,.group,.bar,footer,nav,.caption,.switch,.pair{display:flex;align-items:center}
+header,footer,.bar,.caption{justify-content:space-between;gap:8px}
+header{min-height:62px;border-bottom:1px solid #cdbc97;padding:7px 0}
+h1,h2,p{margin:0}
+h1{font-size:1.45em;display:flex;gap:9px;align-items:center}
+h1 img{height:1.8em}
+small{font:600 .8em/1.4 system-ui,sans-serif}
+h1 small{font:700 .56em/1.5 wen;color:#9d3921;transform:rotate(-6deg);padding:0 5px;border:2px solid;border-radius:5px}
+nav{gap:20px}
+nav button{padding:6px 2px;border-bottom:4px solid transparent;font-size:1.06em}
+nav button[aria-pressed=true]{border-color:#efb547;color:#993c21}
+i{width:1.12em;height:1.12em;background:center/contain no-repeat;display:inline-block;flex:none}
+.bar{padding:9px 0}
+.group{gap:7px}
+.ctrl,.pair button,select{border:1.4px solid #af9976;background:#fffef6;border-radius:10px;min-height:36px;padding:5px 10px}
+.ctrl[aria-pressed=true]{background:#ffe5a0;border-color:#c17c2d;color:#723807}
+.ctrl:hover:not(:disabled),.tiles button:hover{border-color:#9c4322}
+.square,.pair button{width:36px;padding:4px}
+.pair{gap:4px}
+select{font-size:1.07em;border-color:transparent;background:none;padding:3px}
+#play{background:#185461;color:#fffdef;border-color:#134153;min-width:6.1em}
+#play i{filter:brightness(0) invert(1)}
+#play:hover:not(:disabled){background:#223e59;color:white}
+#population{font-size:1em;border-color:#af9976;padding-inline:6px}
+#scene{position:relative;border:2px solid #64472c;border-radius:16px;overflow:hidden;background:#c9db91;aspect-ratio:16/9;box-shadow:0 3px 0 #805c3624}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:#fff7dc}
+footer{flex-wrap:wrap;padding:10px 0 6px;font-size:.96em}
+#guide{display:flex;align-items:center;gap:8px}
+#guide img,.caption img{width:1.8em;height:1.8em;object-fit:contain}
+#guide b{color:#914123}
+.caption{padding:8px 0 18px;font-size:.91em;color:#385569;border-top:1px dashed #cdbc97}
+.caption .group{gap:6px}
+#status{color:#715239;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 14px;margin:16px 0}
+.tiles button{display:block;position:relative;overflow:hidden;border-radius:12px;border:2px solid #795a39;aspect-ratio:16/9;width:100%;background:#f1e2bc}
+.tiles span{position:absolute;left:8px;bottom:8px;border:1px solid #694f2c;background:#fffae7;padding:3px 10px;border-radius:10px}
+.tiles canvas{cursor:pointer}
+#contact{padding-bottom:20px}
+body.big{overflow:hidden}
+.big main{position:fixed;inset:0;background:#1e2c30;max-width:none;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff}
+.big #viewer{width:min(100vw,calc((100dvh - 56px)*1.778))}
+.big header,.big footer,.big .caption{display:none}
+.big .bar{background:#fffaeb;color:#173753;padding:6px}
+.big #scene{border:none;border-radius:0}
+@media(max-width:940px){body{font-size:16px}.caption{flex-wrap:wrap}.tiles{grid-template-columns:repeat(2,1fr)}.group{gap:5px}.ctrl{padding:5px 8px}.square{padding:4px}.bar{gap:5px}header{min-height:55px}nav{gap:12px}}
+@media(max-width:690px){header{flex-wrap:wrap;gap:1px}h1{font-size:1.13em;gap:5px}nav{gap:9px}nav button{font-size:.95em;gap:2px}.bar{flex-wrap:wrap;justify-content:center}.pair{flex:1;justify-content:space-between}.bar>.group{flex:1;justify-content:space-between}.ctrl{padding:4px 6px;gap:3px;white-space:nowrap}.square{padding:3px}#play{min-width:auto}#guide{flex-wrap:wrap;gap:3px}.caption .group{flex-wrap:wrap}#scene{border-radius:9px}.tiles{grid-template-columns:1fr}.big #viewer{width:min(100vw,calc((100dvh - 100px)*1.778))}}
+@media(max-width:510px){header{justify-content:center;gap:3px 20px}.bar>.group{flex-basis:100%}.caption{font-size:.86em}.ctrl{font-size:15px}.bar{padding:6px 0}.pair{justify-content:center}.tiles{margin:10px 0}}
+@media(min-width:941px) and (max-height:795px){
+ main{width:min(96%,calc((100dvh - 181px)*1.778))}
+ header{min-height:47px;padding:3px 0}h1{font-size:1.26em}.bar{padding:5px 0}footer{padding:5px 0}.caption{padding:4px 0;font-size:.88em}}
+@media(min-width:941px) and (min-height:796px){main{width:min(96%,1640px,calc((100dvh - 231px)*1.778))}}
+@media(max-width:379px){.ctrl{font-size:14px}.ctrl i{width:14px}.square{width:31px}#population{font-size:14px;padding-inline:1px}}
+</style></head>
+<body><main>
+<header>
+<h1><img src="../../../public/assets/sister-player.webp" alt="">僵尸小镇走位图 <small>第十一稿</small></h1>
+<nav><button id="single" aria-pressed="true">游玩视角</button><button id="compare" aria-pressed="false">九区对照</button></nav>
+</header>
+<section id="viewer">
+<div class="bar">
+<div class="pair"><button id="prev" aria-label="上一区"></button><select aria-label="选择街区" id="area"></select><button id="next" aria-label="下一区"></button></div>
+<div class="group">
+<select aria-label="场上僵尸" id="population"><option value="0">空场</option><option value="10" selected>10 只僵尸</option><option value="16">16 只僵尸</option></select>
+<button class="ctrl" id="widths" aria-pressed="false">看路宽</button>
+<button class="ctrl" id="play">僵尸来袭</button>
+<button class="ctrl square" id="reset" aria-label="回到起点" title="回到起点"></button>
+<button class="ctrl square" id="expand" aria-label="展开大图" title="展开大图"></button>
+</div></div>
+<div id="scene"><canvas width="1920" height="1080" id="view" aria-label="用方向键或点地面移动姐姐"></canvas><div id="load">正在铺开地图…</div></div>
+<footer><div id="guide"></div><button class="ctrl" id="throw" title="按 J 也能出手"><img width="25" src="../../../public/assets/sister-boomerang.webp" alt="">扔飞来骨</button></footer>
+<div class="caption"><div id="status">点地面或按方向键走，按 J 出手。碰到僵尸脚下变红，不扣血。</div><div id="info" class="group"></div></div>
+</section>
+<section id="contact" hidden><div class="tiles"></div><p>九区使用同一人物比例，每张图都放了 10 只僵尸。点图进入街区试走。</p></section>
+</main>
+<script src="v10/icons.js"></script><script src="v10/routes.js"></script>
+<script src="v11/actor.js"></script><script src="v11/fields.js"></script><script src="v11/walk.js"></script>
+</body></html>
