@@ -108,6 +108,7 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = [], h
     if (wave.isCourseShot && enemy.arenaKind && enemy.attackStage !== 'weak') continue;
     if (wave.kind === 'snowflake' && wave.targetId !== enemy.id) continue;
     if (enemy.isDefeated || enemy.isHidden || enemy.isDormant || wave.hitIds.has(enemy.id)) continue;
+    if (wave.isCourseShot && Math.abs((wave.z || 0) - (enemy.z || 0)) > (wave.depth || 0.9) / 2 + (enemy.depth || 0.72) / 2) continue;
     if (enemy.x + enemy.width / 2 < minX || enemy.x - enemy.width / 2 > maxX || enemy.y + enemy.height < minY || enemy.y > maxY) continue;
     const time = contactTime(wave.x, wave.y, dx, dy, enemy.x, enemy.y, enemy.width, enemy.height, radius);
     if (time !== null) contactScratch.push({ enemy, time });
@@ -144,7 +145,7 @@ export function stepWave(wave, enemies, _platforms, dt, elapsed, icicles = [], h
     wave.burst = { x: wave.x, y: wave.y, radius: wave.burstRadius ?? 3.8 };
     // 大型首领边缘已被直接击中，即使中心在爆圈之外也保留这次命中。
     const directIds = new Set(targets.map(e=>e.id));
-    targets = enemies.filter(e => !e.isDefeated && !e.isHidden && !e.isDormant && (directIds.has(e.id) || Math.hypot(e.x - wave.x, e.y + e.height / 2 - wave.y) <= (wave.burstRadius ?? 3.8)));
+    targets = enemies.filter(e => !e.isDefeated && !e.isHidden && !e.isDormant && (!wave.isCourseShot || Math.abs((wave.z || 0) - (e.z || 0)) <= (wave.depth || 0.9) / 2 + (e.depth || 0.72) / 2) && (directIds.has(e.id) || Math.hypot(e.x - wave.x, e.y + e.height / 2 - wave.y) <= (wave.burstRadius ?? 3.8)));
   }
   return targets.filter(enemy => !wave.hitIds.has(enemy.id)).map(enemy => {
     wave.hitIds.add(enemy.id);

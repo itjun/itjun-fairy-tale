@@ -1,3 +1,4 @@
+import { overlapsDepth } from '../../shared/courses/depth-layout.js';
 import { damageEnemy } from './combat.js';
 import { RULES } from './physics.js';
 
@@ -11,7 +12,7 @@ export function touchEnemy(player, enemy, previousY, elapsed = enemy.elapsed) {
     if (enemy.attackStage==='weak' || ['snow','castle','mushroom'].includes(enemy.arenaKind)) return null;
     if (enemy.arenaKind==='cave' && (enemy.attackStage!=='attack' || player.y>enemy.y+2.8)) return null;
   }
-  if (enemy.isDefeated || enemy.isHidden || player.protection > 0) return null;
+  if (enemy.isDefeated || enemy.isHidden || player.protection > 0 || !overlapsDepth(player, enemy)) return null;
   if (Math.abs(player.x - enemy.x) > enemy.width / 2 + RULES.radius) return null;
   const top = enemy.y + enemy.height;
   if (player.vy <= 0 && previousY >= top - 0.15 && player.y <= top + 0.08) {

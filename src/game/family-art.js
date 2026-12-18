@@ -83,4 +83,9 @@ export function drawPortrait(c,id,art,swing=0){
  else if(id==='sister')drawSister(c,swing,art)
  else c.drawImage(art,0,0,627,627)
 }
+export function coverFace(c){
+ const hair=c.getImageData(314,48,1,1).data
+ c.fillStyle=`rgb(${hair[0]},${hair[1]},${hair[2]})`
+ c.beginPath();c.ellipse(314,188,62,74,0,0,Math.PI*2);c.fill()
+}
 export const portraitSource=id=>id==='little'?'sister-player':id+'-player'

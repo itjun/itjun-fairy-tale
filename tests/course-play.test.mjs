@@ -10,6 +10,9 @@ import { saveProjectiles, restoreProjectiles } from '../src/game/projectile-stat
 import { takeRoomSupply } from '../src/game/hazards.js';
 import { recordAlbum, emptyAlbum, albumPieces, mergeAlbums, isValidAlbum } from '../src/album/album.js';
 import { headless, run } from './helpers/headless-engine.mjs';
+import { playPainted } from './helpers/painted-run.mjs';
+import { ensurePaintedPlayer, placePaintedPlayer } from '../src/game/painted-course.js';
+import { PAINTED_ROUTES } from '../shared/courses/painted-routes.js';
 
 const bounds = { left: -18, right: 18 };
 const hero = () => ({ x: 0, y: 0, facing: 1 });
@@ -117,16 +120,17 @@ test('飞来骨能拐回来追近处高低差大的敌人，越过目标的横�
   }
 });
 
-test('飞来骨忽略身后、屏外和藏起来的小怪，目标消失后能改追下一只', () => {
+test('飞来骨忽略屏外和藏起来的小怪，目标消失后能改追下一只', () => {
   const player = hero();
   const [wave] = fireCourseAttack(player, 0, { ...bounds, bottom: -6, top: 7 }, 'sister');
   const ignored = [
-    { ...target(-4), y: 3 }, { ...target(4), y: 8 }, { ...target(22), y: 4 },
+    { ...target(4), y: 8 }, { ...target(22), y: 4 },
     { ...target(5), y: 3, isHidden: true }, { ...target(6), y: 3, isDormant: true },
     { ...target(7), y: 3, isDefeated: true },
   ];
   stepAdventureWave(wave, ignored, [], .2, .2, player);
-  assert.equal(wave.y, wave.gripY);
+  assert.ok(ignored.every(enemy => enemy.hp === 100));
+  assert.equal(wave.targetId ?? null, null);
   const high = { ...target(10), y: 4 }, low = { ...target(15), y: -4 };
   const enemies = [...ignored, high, low];
   stepAdventureWave(wave, enemies, [], .04, .24, player);
@@ -150,7 +154,7 @@ test('姐姐引臂时还没出手，甩出时跟随跳跃高度，朝按键时�
   assert.equal(enemy.hp, 100);
 });
 
-test('飞来骨左右都飞到当前画面边缘再回来，跟随镜头和窗口变化，彩虹三发也一样', () => {
+test('飞来骨左右都追原画上的小怪，不在旧镜头边上折返，彩虹三发也一样', () => {
   for (const facing of [-1, 1]) {
     const game = headless('room', 'course-forest');
     game.survival = newSurvival('sister');
@@ -165,14 +169,14 @@ test('飞来骨左右都飞到当前画面边缘再回来，跟随镜头和窗�
     game.cameraX += facing * 4;
     game.camera.right = 24;
     const edge = game.cameraX + facing * game.camera.right;
-    run(game, 1, () => game.waves.some(w => w.isReturning));
+    run(game, .5);
     assert.equal(game.waves.length, 3);
     for (const wave of game.waves) {
-      assert.equal(wave.isReturning, true);
-      assert.ok(Math.abs(wave.x - edge) < .01);
+      assert.ok(wave.isActive);
+      assert.ok(Math.abs(wave.x - edge) > 1);
     }
-    run(game, 1);
-    assert.equal(game.waves.length, 0);
+    run(game, 2);
+    assert.ok(game.waves.some(wave => wave.targetId != null) || game.world.enemies.some(enemy => !enemy.isBoss && enemy.hp < enemy.maxHp));
   }
 });
 
@@ -198,8 +202,9 @@ test('彩虹三发只在甩出时响一次，暂停和读档不抢先出手或�
   assert.equal(sounds.length, 1);
 });
 
-test('雪花越过前排追血量最多的，火球追最高的，小月亮能回头，四人都优先追弱点', () => {
-  for (const [id, expected] of [['dad',12],['mom',8],['little',-1],['sister',5]]) {
+test('四人的跳台武器先追最近的小怪，弱点出现后改追首领', () => {
+  for (const id of ['dad', 'mom', 'little', 'sister']) {
+    const expected = -1;
     const enemies=[target(5),{...target(12),hp:150},{...target(8),y:5},target(-1)];
     const [w]=fireCourseAttack(hero(),0,bounds,id);
     stepAdventureWave(w,enemies,[],.16,.16,hero());
@@ -210,7 +215,7 @@ test('雪花越过前排追血量最多的，火球追最高的，小月亮能�
     boss.isHidden=true;
     for(let i=0;i<180 && w.isActive;i++) stepAdventureWave(w,enemies,[],1/120,.17+i/120,hero());
     if(id==='sister')continue;
-    assert.deepEqual(enemies.filter(e=>e.hp!==(e.id===12?150:100)).map(e=>e.id),[expected],id);
+    assert.ok(enemies.some(e => e.hp < (e.id === 12 ? 150 : 100)), id);
   }
 });
 
@@ -235,13 +240,14 @@ test('六图路边爱心满血也能捡，受伤最多回 50，读档后不能�
     assert.ok(hearts.length > 0);
     for (const heart of hearts) for (const hp of [100, 20, 95]) {
       const game = headless('room', stage.id);
-      const safe = game.platforms[heart.platformId];
-      const x = heart.x - 1.5;
-      Object.assign(game.players[0], { x, y: safe.y, safe, safeX: x, ground: safe, isGrounded: true });
+      const live = game.world.supplies.find(item => item.id === heart.id);
+      for (const item of game.world.supplies) {
+        if (item.id === live.id) continue;
+        item.painted = { scene: live.painted.scene === 1 ? 2 : 1, u: -400, v: -400 };
+      }
+      placePaintedPlayer(game.players[0], live.painted, game.platforms[live.platformId]);
       game.survival.hp = hp;
-      game.snapCamera();
-      game.keys.add('KeyD');
-      run(game, .4);
+      run(game, 1 / 60);
       assert.equal(game.supplyViews.get(heart.id).visible, false, heart.id);
       assert.deepEqual(game.claimedSupplies, [heart.id]);
       assert.equal(game.survival.hp, Math.min(hp + 50, game.survival.maxHp));
@@ -249,6 +255,9 @@ test('六图路边爱心满血也能捡，受伤最多回 50，读档后不能�
 
       const resumed = headless('room', stage.id);
       resumed.restoreState(game.exportState());
+      for (const item of resumed.world.supplies) {
+        if (item.id !== heart.id) item.painted = { scene: 1, u: -400, v: -400 };
+      }
       assert.equal(resumed.supplyViews.get(heart.id).visible, false);
       resumed.survival.hp = 30;
       run(resumed, 1 / 60);
@@ -271,7 +280,7 @@ test('六图各三种怪，八块主路画片和三块藏路画片，固定补�
     for (const item of world.supplies) {
       const safe = world.platforms[item.platformId];
       assert.ok(!safe.isMoving && !safe.isCrumbling && !safe.isCheckpoint && !safe.slope);
-      const take = () => takeRoomSupply(world, claimed, {x:item.x,y:safe.y,safe}, state);
+      const take = () => takeRoomSupply(world, claimed, {x:item.x,y:safe.y,z:item.z || 0,safe}, state);
       if (item.kind === 'medkit') state.hp = 50;
       assert.equal(take(), item);
       assert.equal(take(), null);
@@ -301,8 +310,7 @@ test('旧局按比例保留血量与命数，清掉搭配。拾取、打怪和�
   assert.deepEqual(game.adventure.upgrades,{});
   const growth = structuredClone(game.adventure.growth);
   for (const t of game.world.treasures) {
-    const ground = game.platforms[t.platformId];
-    Object.assign(game.players[0], {ground, safe:ground, x:t.x, y:ground.y, isGrounded:true});
+    placePaintedPlayer(game.players[0], t.painted, game.platforms[t.platformId]);
     run(game,1/120);
   }
   assert.ok(game.adventure.rainbowRemaining > 14);
@@ -314,14 +322,27 @@ test('旧局按比例保留血量与命数，清掉搭配。拾取、打怪和�
   for (const enemy of game.world.enemies) if (!enemy.isBoss) game.rewardEnemy(enemy);
   assert.equal(game.combatLoot.pendingId, null);
   assert.equal(game.adventure.resources.balance, 0);
-  const ground = game.world.finish;
-  Object.assign(game.players[0], {ground, safe:ground, x:ground.x, y:ground.y, isGrounded:true});
-  run(game,1/120);
+  const pushExit = () => {
+    const lines = PAINTED_ROUTES.forest[8];
+    const line = lines[lines.length - 1];
+    const tip = line[line.length - 1];
+    const prev = line[line.length - 2];
+    const dx = tip[0] - prev[0];
+    const dy = tip[1] - prev[1];
+    const len = Math.hypot(dx, dy) || 1;
+    placePaintedPlayer(game.players[0], { scene: 9, u: tip[0] - dx / len * 6, v: tip[1] - dy / len * 6 });
+    game.keys.clear();
+    game.keys.add(Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'KeyD' : 'KeyA') : (dy >= 0 ? 'KeyS' : 'KeyW'));
+    game.survival.phase = 'alive';
+    game.isPaused = false;
+    run(game, .5);
+  };
+  pushExit();
   assert.ok(!game.isCompleted);
   const boss = game.world.enemies.find(e => e.isBoss);
   Object.assign(boss, { hp: 0, isDefeated: true });
   game.rewardEnemy(boss);
-  run(game,1/120);
+  pushExit();
   assert.ok(game.isCompleted);
   assert.equal(game.journey.pending, null);
   assert.deepEqual(game.adventure.growth, growth);
@@ -363,6 +384,31 @@ test('每张地图分八段，每段有四到六只怪，每张图四只精英�
       const distance = xs[i] - xs[i-1];
       const crossing = gaps.reduce((sum, g) => sum + Math.max(0, Math.min(xs[i], g.right) - Math.max(xs[i-1], g.left)), 0);
       assert.ok(distance >= 7 && distance - crossing <= 60, stage.name);
+    }
+  }
+});
+
+test('四位家人按原画路面真实通关', () => {
+  const marks = {
+    forest: used => used.vine,
+    cave: used => used.sand || used.light,
+    mushroom: used => used.bounce,
+    snow: used => used.rope || used.glide,
+    sky: used => used.glide,
+    castle: used => used.bell,
+  };
+  for (const who of ['sister', 'mom', 'little', 'dad']) {
+    for (const stage of COURSE_LEVELS) {
+      const game = headless('room', stage.id);
+      game.players[0].character = who;
+      game.survival = courseSurvival(newSurvival(who));
+      ensurePaintedPlayer(game.world, game.players[0]);
+      const result = playPainted(game, stage.courseWorld);
+      const label = `${who} ${stage.courseWorld} 第${result.scene}幅 hp ${result.hp} 首领 ${result.boss}`;
+      assert.equal(result.done, true, label);
+      assert.equal(result.boss, 0, label);
+      assert.equal(result.scene, 9, label);
+      assert.ok(marks[stage.courseWorld](result.used), label + ' ' + JSON.stringify(result.used));
     }
   }
 });

@@ -3,13 +3,11 @@ import assert from 'node:assert/strict';
 import { ATLAS_LANDMARKS } from '../shared/world-atlas.js';
 import { createRoomWorld } from '../shared/room-world.js';
 import { GardenEngine } from '../src/game/engine.js';
-import { tickBells } from '../src/game/course-actions.js';
 import { createPlayer } from '../src/game/physics.js';
 import { newAdventure } from '../src/game/adventure.js';
 import { newSurvival } from '../src/game/characters.js';
-import { isCrowding } from '../shared/room-terrain.js';
 import { newRoomState, isValidRoomState } from '../src/game/rooms.js';
-import { pathExists } from './helpers/reach.js';
+import { PAINTED_DETOURS, PAINTED_ROUTES } from '../shared/courses/painted-routes.js';
 import { openStore } from '../server/store.mjs';
 import { ADVENTURE_GENERATION_VERSION } from '../shared/adventure-catalog.js';
 import {
@@ -18,10 +16,20 @@ import {
 import { courseContinuePoint } from '../shared/courses/build-course.js';
 import { findLevel } from '../shared/levels.js';
 
-function fixedCopy(world) {
-  const copy = structuredClone(world);
-  for (const platform of copy.platforms) if (platform.isMoving) platform.isEnabled = false;
-  return copy;
+function strokeLength(lines) {
+  let total = 0;
+  for (const line of lines) for (let i = 1; i < line.length; i++) {
+    total += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+  }
+  return total;
+}
+
+function clearance(a, b) {
+  let best = Infinity;
+  for (const p of a) for (const q of b) {
+    best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1]) - p[2] - q[2]);
+  }
+  return best;
 }
 
 test('六个世界各一张地图，地标都能进到其中一个世界', () => {
@@ -59,46 +67,44 @@ test('每一张地图是一整条固定跳台，小红旗沿路记下，终点�
     assert.equal(world.enemies.filter(e => e.isBoss).length, 1);
     assert.equal(new Set(boss.patterns).size, 2);
     assert.equal(arena.exitId, world.finish.id);
-    assert.ok(world.platforms.some(p => p.isBossCheckpoint && p.isCheckpoint && p.x < arena.left));
+    assert.ok(world.platforms.some(p => p.isBossCheckpoint && p.isCheckpoint && p.painted && p.painted.scene < 9));
     assert.equal(world.rooms.length, 1);
     assert.equal(world.version, ADVENTURE_GENERATION_VERSION);
     assert.ok(world.course.hint.includes(stage.name));
     assert.ok(world.course.hint.includes('小红旗'));
     assert.ok(world.platforms.some(platform => platform.isFinish));
+    assert.equal(world.finish.painted.scene, 9);
     assert.ok(world.treasures.some(item => item.kind !== 'rainbow'), `${stage.id} 主路上要有一颗星星`);
-    const span = world.finish.x - world.start.x;
+    const route = PAINTED_ROUTES[stage.courseWorld];
+    assert.equal(route.length, 12);
+    const span = route.slice(0, 8).reduce((total, lines) => total + strokeLength(lines), 0);
     assert.ok(span >= 400, `${stage.id} 只有 ${span.toFixed(0)} 长，一张世界地图太短`);
+    let gap = 0;
+    for (const lines of route.slice(0, 8)) for (let i = 1; i < lines.length; i++) gap = Math.max(gap, clearance(lines[i - 1], lines[i]));
+    if (stage.courseWorld === 'castle') assert.ok(world.course.bells.length >= 1, stage.id);
+    else assert.ok(gap >= 72, `${stage.id} 主路没有需要跳或用机关才能过的空隙`);
+    const detours = PAINTED_DETOURS[stage.courseWorld];
+    assert.equal(detours.length, 3);
+    detours.forEach((detour, index) => {
+      assert.ok(detour.from >= 1 && detour.from <= 8);
+      assert.ok(route[9 + index]?.length, `${stage.id} 藏路缺第 ${10 + index} 幅`);
+    });
     const flags = world.platforms.filter(platform => platform.isCheckpoint && !platform.isFinish && !platform.isMoving);
     assert.ok(flags.length >= 4, `${stage.id} 小红旗只有 ${flags.length} 面`);
     assert.equal(flags[0].id, world.start.id);
-    for (let i = 1; i < flags.length; i++) assert.ok(flags[i].isBossCheckpoint || flags[i].x - flags[i - 1].x >= 70, `${stage.id} 红旗太密`);
+    assert.ok(flags.every(flag => flag.painted && flag.painted.scene >= 1 && flag.painted.scene <= 8));
+    for (let i = 1; i < flags.length; i++) {
+      const previous = flags[i - 1].painted;
+      const here = flags[i].painted;
+      assert.ok(flags[i].isBossCheckpoint || here.scene !== previous.scene || here.u !== previous.u || here.v !== previous.v, `${stage.id} 红旗叠在同一点`);
+    }
     const mid = flags[2];
     assert.deepEqual(courseContinuePoint(world, mid.id), { platformId: mid.id, offsetX: 0 });
     assert.equal(courseContinuePoint(world, world.finish.id).platformId, world.start.id);
     assert.equal(courseContinuePoint(world, 99999).platformId, world.start.id);
-    const signature = world.platforms.map(platform => `${platform.x.toFixed(1)},${platform.y.toFixed(1)}`).join(';');
+    const signature = JSON.stringify(route);
     assert.equal(seen.has(signature), false, `${stage.id} 的路不能和别的关一样`);
     seen.add(signature);
-    for (let i = 0; i < world.platforms.length; i++) for (let j = i + 1; j < world.platforms.length; j++) {
-      assert.equal(isCrowding(world.platforms[i], world.platforms[j]), false, `${stage.id} 平台 ${i} 和 ${j} 挤在一起`);
-    }
-    const room = world.rooms[0];
-    const copy = fixedCopy(world);
-    const start = copy.platforms[room.startId];
-    const finish = copy.platforms.find(platform => platform.isFinish);
-    assert.ok(!pathExists(copy, room, start, finish), stage.id + ' 不能靠普通二段跳通关');
-    // 先验证每一面鼓能走到，顶钟后再检查新铺出的路。
-    for (const bell of copy.course.bells ?? []) {
-      assert.ok(pathExists(copy, copy.rooms[0], start, bell.drum));
-      assert.ok(!pathExists(copy, room, bell.drum, finish));
-      tickBells(copy.course.bells, 1, { struckDrum: bell.drum, x: bell.x, y: bell.y - 1, vy: 5 });
-      tickBells(copy.course.bells, 2);
-    }
-    if (copy.course.bells) assert.ok(pathExists(copy, room, start, finish));
-    for (const hidden of copy.platforms.filter(platform => platform.isSecret)) {
-      const approach = copy.mainPath.map(id => copy.platforms[id]).filter(t => Math.abs(t.x - hidden.x) < 12);
-      assert.ok(approach.some(t => pathExists(copy, room, t, hidden)), `${stage.id} 的藏路跳不上去`);
-    }
     assert.equal(isValidRoomState(newRoomState(world), world), true, stage.id);
   }
 });

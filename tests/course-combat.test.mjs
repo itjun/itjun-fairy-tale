@@ -7,11 +7,17 @@ import { stepAdventureWave } from '../src/game/adventure-combat.js';
 import { restoreProjectiles, saveProjectiles } from '../src/game/projectile-state.js';
 import { stepAdventureEnemies } from '../src/game/adventure-enemies.js';
 import { bossStatus } from '../src/game/bosses.js';
-import { rescue } from '../src/game/physics.js';
 import { readAdventure, writeAdventure } from '../src/game/save.js';
+import { placePaintedPlayer } from '../src/game/painted-course.js';
+import { PAINTED_ROUTES } from '../shared/courses/painted-routes.js';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
-import { playArena } from './helpers/arena-controls.mjs';
 import { headless, run } from './helpers/headless-engine.mjs';
+
+function standOnScene(game, scene) {
+  const line = PAINTED_ROUTES[game.world.course.id][scene - 1][0];
+  const pt = line[Math.min(1, line.length - 1)];
+  placePaintedPlayer(game.players[0], { scene, u: pt[0], v: pt[1] });
+}
 
 const bounds = { left: -18, right: 18, top: 10, bottom: -10 };
 const shot = (x, y = 1.05) => ({ x, y, vx: 0, vy: 0, age: 0, gravity: 0, isActive: true });
@@ -66,14 +72,15 @@ test('放大后飞来骨一离手就能挡住上方的近弹，后面的迎面�
   assert.ok(wave.clash && !wave.isActive && !wave.isReturning);
 });
 
-test('雪花越过近处小怪，被首领弹挡下后不会打到后排', () => {
+test('雪花先打到近处小怪后消失，后排不受伤', () => {
   const player = { x: 0, y: 0, facing: 1 };
   const [wave] = fireCourseAttack(player, 0, bounds, 'dad');
   const targets = [{...monster(8),hp:120}, monster(2)];
   const hostile = { ...shot(5,1.5), bossId: 10 };
   stepAdventureWave(wave, targets, [], .3, .3, player, [hostile]);
-  assert.deepEqual(targets.map(e => e.hp), [120, 100]);
-  assert.ok(!wave.isActive && !hostile.isActive);
+  assert.deepEqual(targets.map(e => e.hp), [120, 73]);
+  assert.equal(wave.isActive, false);
+  assert.equal(hostile.isActive, true);
 });
 
 test('爸爸原地连发，挡住迎面弹后仍有雪花能打到小怪', () => {
@@ -159,13 +166,10 @@ test('六位首领会预告、出招。保存后继续同一场战斗，复活�
     const boss = g.world.enemies[arena.bossId-1];
     names.add(boss.name);
     patterns.add(boss.patterns.join(','));
-    rescue(p, g.platforms[arena.floorId], arena.left+1);
-    g.snapCamera();
+    standOnScene(g, 9);
     g.survival.character = p.character = 'dad';
     g.keys.add('KeyJ');
-    run(g, .1);
-    g.keys.clear();
-    run(g, .85);
+    run(g, 2, () => bossStatus(g.world, g.elapsed)?.warning);
     assert.ok(bossStatus(g.world, g.elapsed).warning && boss.hp === boss.maxHp, stage.id);
     const { run: record } = roomFixture('room', stage.id);
     const state = roundTrip(record, g.exportState());
@@ -176,14 +180,25 @@ test('六位首领会预告、出招。保存后继续同一场战斗，复活�
     assert.equal(restored.hp, boss.hp);
     assert.equal(restored.attackTime, boss.attackTime);
     assert.equal(restored.warningX, boss.warningX);
-    next.snapCamera();
     next.keys.add('KeyJ');
     const stages = new Set();
-    run(next, 35, () => {
+    const id = next.world.course.id;
+    run(next, 40, () => {
       stages.add(restored.attackStage);
-      next.snapCamera();
-      playArena(next);
-      return restored.hp < restored.maxHp || next.isPaused;
+      const body = next.players[0].painted;
+      next.players[0].protection = 1;
+      if (id === 'sky') next.keys.add('Space');
+      if (id === 'castle' && body && restored.paintedU != null) {
+        const want = restored.progress === 0 ? -1 : 1;
+        const side = Math.sign(body.u - restored.paintedU) || 1;
+        next.keys.delete('KeyA');
+        next.keys.delete('KeyD');
+        if (side !== want) next.keys.add(want < 0 ? 'KeyA' : 'KeyD');
+        else if (restored.attackStage === 'attack' && body.grounded) next.jumps[0] = true;
+      } else if (body?.grounded && (restored.attackStage === 'attack' || restored.attackStage === 'warning')) {
+        next.jumps[0] = true;
+      }
+      return restored.hp < restored.maxHp && restored.attackStage === 'weak';
     });
     assert.ok(stages.has('weak') && restored.hp < restored.maxHp, stage.id);
     const resumed = roundTrip(record,next.exportState());
@@ -193,7 +208,9 @@ test('六位首领会预告、出招。保存后继续同一场战斗，复活�
     const hp = restored.hp;
     next.hurt(false, 200);
     assert.ok(next.revive());
-    assert.equal(next.players[0].safe.id, arena.checkpointId);
+    assert.equal(next.players[0].painted.scene, 8, stage.id);
+    assert.equal(next.players[0].safe.id, arena.checkpointId, stage.id);
+    assert.ok(next.players[0].safe?.isCheckpoint);
     assert.ok(restored.isDormant && restored.hp === hp && !next.enemyShots.length);
   }
   assert.equal(names.size, 6);
@@ -235,14 +252,13 @@ test('六场地形各不相同，站在入口只按攻击不能过关', () => {
   const shapes = new Set();
   for (const stage of COURSE_LEVELS) {
     const g = headless('room',stage.id);
-    const [a] = g.world.bossArenas;
     const boss = g.world.enemies.at(-1);
-    shapes.add(g.platforms.filter(p=>p.inArena).map(p=>[p.x-a.left,p.y-a.y,p.width].map(n=>n.toFixed(1))).join('/'));
-    rescue(g.players[0],g.platforms[a.floorId],a.left+1);
+    shapes.add(JSON.stringify(PAINTED_ROUTES[stage.courseWorld][8]));
+    standOnScene(g, 9);
     g.keys.add('KeyJ');
-    g.snapCamera();
-    run(g,10);
-    assert.ok(!boss.isDormant && boss.hp===boss.maxHp,stage.id);
+    run(g, 2);
+    assert.ok(!boss.isDormant && boss.hp === boss.maxHp, stage.id);
+    assert.equal(g.isCompleted, false, stage.id);
   }
   assert.equal(shapes.size,6);
 });

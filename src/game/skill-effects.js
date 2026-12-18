@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { projectX } from '../../shared/courses/depth-layout.js';
 import { THROW_RELEASE } from './course-play.js';
 import { COURSE_SHOT_SIZE } from './characters.js';
 
@@ -101,7 +102,8 @@ export class SkillEffects {
       for (const wave of missing) admit(wave);
     } else for (const wave of wanted) if (!this.shots.has(wave) && Math.abs(wave.x-cameraX) < halfWidth * 0.45) admit(wave);
     for (const [wave, group] of this.shots) {
-      group.position.set(wave.x, wave.y, 1.1); group.scale.x = wave.direction;
+      const anchorZ = players[0]?.z || 0;
+      group.position.set(wave.z == null ? wave.x : projectX(wave.x, wave.z, anchorZ), wave.y + (wave.z || 0) * 0.62, wave.z == null ? 1.1 : -(wave.z) + 0.35); group.scale.x = wave.direction;
       if (wave.isCourseShot && wave.kind === 'boomerang') {
         const spin = this.isReducedMotion ? 0 : -(wave.age - THROW_RELEASE) * 14;
         // 接近手心时结束旋转，避免最后一帧竖着挡住脸。

@@ -149,17 +149,37 @@ html[data-input-mode="gamepad"] #root .room-touch { display:none; }
   .platform-game[data-level|=forest-rescue] .room-hud-path p span { display:inline; }
 }
 
-/* 六张连续地图把画面中央留给下一跳。 */
+/* 六张连续地图把画面中央留给下一跳。攻击从第三项起靠右，和藏路并成一小组。 */
 .room-hud[data-course=true] .room-hud-keys { left:min(1.5vw,24px); right:min(1.5vw,24px); bottom:9px; }
 .room-hud[data-course=true] .room-hud-keys>span { box-sizing:border-box; min-height:42px; padding-block:4px; }
-.room-hud[data-course=true] .room-hud-keys>span:last-child { margin-left:auto; }
-/* 窄屏上把跳跃和攻击并排放到下沿，空出低处的落脚点。 */
+.room-hud[data-course=true] .room-hud-keys>span:nth-child(n+3) {
+  gap:3px; padding:2px 6px; min-height:0; font-size:13px; line-height:1.05;
+}
+.room-hud[data-course=true] .room-hud-keys>span:nth-child(3) {
+  margin-left:auto; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
+  column-gap:3px; width:108px; max-width:108px; white-space:normal;
+}
+.room-hud[data-course=true] .room-hud-keys>span:nth-child(3) :is(kbd,.pad-key) { grid-row:1 / span 2; }
+.room-hud[data-course=true] .room-hud-keys>span:nth-child(4) { margin-left:-6px; white-space:nowrap; }
+.room-hud[data-course=true] .room-hud-keys>span:nth-child(n+3) :is(kbd,.pad-key) {
+  min-width:20px; height:20px; padding:0 3px; font-size:12px; border-width:2px;
+}
+/* 窄屏上把方向、跳跃、攻击和藏路排成一行，贴在落脚点下方。 */
 @media (max-width:650px) {
-  .room-hud[data-course=true] .room-touch { bottom:max(8px,env(safe-area-inset-bottom)); left:8px; right:8px; gap:6px; }
-  .room-hud[data-course=true] .room-touch>div:first-child { margin-right:auto; gap:6px; }
+  .room-hud[data-course=true] .room-touch {
+    bottom:max(8px,env(safe-area-inset-bottom)); left:4px; right:4px; gap:3px;
+    flex-wrap:nowrap; align-items:flex-end;
+  }
+  .room-hud[data-course=true] .room-touch>div { gap:3px; min-width:0; }
+  .room-hud[data-course=true] .room-touch>div:first-child { margin-right:auto; }
   #root .room-hud[data-course=true] .room-touch .room-touch-attacks { position:static; }
-  .room-hud[data-course=true] .room-touch button { height:48px; }
-  .room-hud[data-course=true] .room-touch button:not(.touch-jump) { width:clamp(44px,13vw,54px); }
+  #root .room-hud[data-course=true] .room-touch button {
+    box-sizing:border-box; height:48px; width:40px; min-width:0; max-width:40px;
+    flex:0 0 40px; padding:0; font-size:13px; gap:0; white-space:nowrap;
+  }
+  #root .room-hud[data-course=true] .room-touch .touch-jump { width:48px; max-width:48px; flex-basis:48px; }
+  #root .room-hud[data-course=true] .room-touch button svg { width:18px; height:18px; }
+  #root .room-hud[data-course=true] .room-touch-attacks button { min-width:0; width:40px; max-width:40px; padding:0; }
 }
 .room-hud[data-course=true] .room-hud-life {
   width:clamp(156px,26vw,310px); max-width:none; top:14px; left:1.5vw;

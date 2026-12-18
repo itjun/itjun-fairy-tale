@@ -2,6 +2,13 @@ import { arenaImages, arenaView } from './course-boss-view.js';
 import * as THREE from 'three';
 import { actionView } from './course-action-view.js';
 import { keyLit, ropeHeight } from './course-motion.js';
+import { OBLIQUE, SHEAR, liftY, onSurface, projectX, viewZ } from '../../shared/courses/depth-layout.js';
+import { platformY } from './physics.js';
+import { coverFrame, scenePlan, shownScenes, slabLook } from './course-oblique.js';
+
+export function courseSceneNames(id) {
+  return Array.from({ length: 12 }, (_, index) => `${id}scene${index + 1}`);
+}
 
 const ART = {
   forest: ['course-hills', true, 'root'],
@@ -18,7 +25,7 @@ const BOUNDS = [[24,31,720,322],[24,87,720,210],[24,76,720,232],[24,36,720,311],
 const palette = [0xf44269,0xffb922,0x18c296,0x49aaff,0xad5edf];
 
 export function courseImages(id) {
-  const images = [ART[id][0], ...(arenaImages[id] || [])];
+  const images = [ART[id][0], ...courseSceneNames(id), ...(arenaImages[id] || [])];
   if (id === 'sky') images.push('sky-glider');
   if (id === 'mushroom' || id === 'sky') images.push('windmill-tall');
   if (!['sky','castle'].includes(id)) images.push('course-ledges');
@@ -76,13 +83,31 @@ export function courseView(game) {
     const shape = game.material(new THREE.TubeGeometry(curve, 24, radius, 5, false));
     return mesh(group, shape, paint(color, opacity), 0, 0, z);
   }
-  function effect(x, y) {
+  const anchored = [];
+  function moveAnchor(group, x, y, z = 0, bias = 0) {
+    group.userData.anchor = { x, y, z: z || 0, bias };
+  }
+  function applyAnchor(group, anchorZ) {
+    const anchor = group.userData.anchor;
+    if (!anchor) return;
+    group.position.set(projectX(anchor.x, anchor.z, anchorZ), liftY(anchor.y, anchor.z), viewZ(anchor.z, anchor.bias));
+  }
+  const retired = new THREE.Group();
+  retired.visible = false;
+  game.scene.add(retired);
+  function effect(x, y, z = 0, bias = 0) {
     const group = new THREE.Group();
-    group.position.set(x, y, 0);
-    game.scene.add(group);
+    moveAnchor(group, x, y, z, bias);
+    applyAnchor(group, game.players[0]?.z || 0);
+    anchored.push(group);
+    retired.add(group);
     return group;
   }
   function deck(group, p) {
+    const shaped = ['sand', 'keyboard', 'key', 'drum', 'cap', 'bridge', 'cloud'].includes(p.surface);
+    layTop(group, p, shaped);
+    const frontZ = (p.depth || 4.8) / 2 + 0.08;
+    const lipX = SHEAR * (p.depth || 4.8) / 2;
     const width = p.width * Math.hypot(1, p.slope || 0);
     const kind = p.surface;
     if (kind === 'sand') return actions.sandDeck(group, p);
@@ -91,16 +116,17 @@ export function courseView(game) {
       tile(group, 'root', 4.3, 6, -3, -1.5);
     }
     if (kind === 'keyboard') {
-      for (const dx of [-.25, .25]) tile(group, 'key', width / 2, 1.55, -.5, .2, dx * width);
+      for (const dx of [-.25, .25]) tile(group, 'key', width / 2, 1.55, -.5, frontZ, dx * width + lipX);
       return;
     }
     if (kind === 'key' || kind === 'drum' || kind === 'cap') {
       const height = kind === 'key' ? 2 : p.pivot ? 4 : p.soft ? 1.9 : 2.6;
-      const part = tile(group, kind, width, height, -height * .39);
+      const part = tile(group, kind, width, height, -height * .39, frontZ, lipX);
       if (kind === 'cap' && p.beat) {
         part.material = game.material(part.material.clone());
         // 保留原画的明暗和斑点，只给高处的伞盖叠一层暖黄或粉色。
         part.material.color.setRGB(1.15, p.beat % 2 ? 2.2 : .85, p.beat % 2 ? .62 : 1.8);
+        if (group.userData.surface) group.userData.surface.material.color.copy(part.material.color);
       }
       if (p.spring) {
         const { side } = p.spring;
@@ -127,6 +153,7 @@ export function courseView(game) {
           if (p.inArena) part.position.y = glow.visible ? -.57 : -.78;
           part.material.color.set(glow.visible ? 0xffffff : [0xaaceff,0xb5ffeb,0xb8d6ff,0xe3baff][p.beat]);
           part.material.color.multiplyScalar(glow.visible ? 1.55 : .82);
+          if (group.userData.surface) group.userData.surface.material.color.copy(part.material.color);
         }
         const age = game.elapsed - p.pressedAt;
         const press = !game.isReducedMotion && age < .4 ? Math.sin(age * 19) * Math.exp(-age * 7) * .85 : 0;
@@ -137,15 +164,9 @@ export function courseView(game) {
       return;
     }
     if (kind === 'bridge') {
-      tile(group, 'bridge', width + .2, 2.1, .77);
+      tile(group, 'bridge', width + .2, 2.1, .77, frontZ, lipX);
       return;
     }
-    const alias = { house: 'root', branch: 'root', crystal: 'cliff' };
-    const name = alias[kind] || (CELLS.includes(kind) ? kind : base);
-    const thin = ['branch','house','crystal','roof'].includes(kind) || width < 4;
-    const height = thin ? (kind === 'roof' ? 3.1 : 1.6) : Math.min(width * .54, 5.7);
-    const lip = name === 'stump' ? .2 : name === 'bank' ? .11 : .046;
-    tile(group, name, width + .15, height, height * (lip - .5));
   }
 
   const star = new THREE.Shape();
@@ -173,11 +194,11 @@ export function courseView(game) {
     });
   }
 
-  const actions = actionView(game, { effect, mesh, paint, dot, stroke, updates, sparkle, tile });
+  const actions = actionView(game, { effect, mesh, paint, dot, stroke, updates, sparkle, tile, moveAnchor });
   if (course.lights.length) {
     const ring = game.material(new THREE.RingGeometry(1.19, 1.245, 64));
     for (const light of course.lights) {
-      const g = effect(light.x, light.y);
+      const g = effect(light.x, light.y, light.z);
       mesh(g, ring, paint(0x5efaff), 0, 0, -.36);
       mesh(g, ring, paint(0x59dfff,.45), 0, 0, -.4).scale.setScalar(1.2);
       for (let i = 1; i <= 7; i++) dot(g, 0, 0, .18*i, 0xffc121, .1, -.3);
@@ -197,7 +218,7 @@ export function courseView(game) {
       });
     }
     for (const wall of course.walls) {
-      const g = effect(wall.x, wall.y);
+      const g = effect(wall.x, wall.y, wall.z);
       if (wall.inArena) continue;
       for (let i = 0; i < 5; i++) {
         const step = tile(g, 'cliff', 1.4, 2, i * 1.5 + .7, -1, Math.sin(i) * .24);
@@ -211,7 +232,7 @@ export function courseView(game) {
     pennant.moveTo(-.41, 0); pennant.lineTo(.41, 0); pennant.lineTo(0, -.85); pennant.closePath();
     const flag = game.material(new THREE.ShapeGeometry(pennant));
     for (const rope of course.ropes) {
-      const g = effect(rope.x, rope.y);
+      const g = effect(rope.x, rope.y, rope.z);
       const length = rope.end - rope.x;
       const points = Array.from({ length: 17 }, (_, i) => [length*i/16, ropeHeight(rope, rope.x + length*i/16) - rope.y]);
       const cables = [stroke(g, points, .115, 0x352458, -.14), stroke(g, points, .048, 0x6698ff, -.06)]
@@ -231,6 +252,7 @@ export function courseView(game) {
         return Math.max(-10,...game.platforms.filter(p => Math.abs(x-p.x) <= p.width/2 && p.y < rope.y+points[i+1][1]).map(p => p.y-rope.y));
       });
       updates.push((p,t) => {
+        moveAnchor(g, rope.x, rope.y, p.rope === rope ? p.z : rope.z, 0.25);
         if (loadX !== rope.loadX) {
           loadX = rope.loadX;
           for (const {position,rest} of cables) {
@@ -264,9 +286,10 @@ export function courseView(game) {
 
   if (course.winds.length) {
     for (const w of course.winds) {
-      const g = effect(w.x,w.y), height = w.cross ? w.width : w.top - w.y;
-      if (w.cross) {
-        g.position.set(w.x - w.width/2, (w.top+w.y)/2, 0);
+      const g = effect(w.x,w.y,w.z), height = w.cross ? w.width : w.top - w.y;
+        if (w.cross) {
+        moveAnchor(g, w.x - w.width / 2, (w.top + w.y) / 2, w.z);
+        applyAnchor(g, game.players[0]?.z || 0);
         g.rotation.z = -Math.PI/2;
       }
       if (w.side) updates.push(()=>{ g.scale.y=(w.top-w.y)/height; });
@@ -292,17 +315,394 @@ export function courseView(game) {
       dots.forEach((part, i) => {
         const mark = p.trail?.[i];
         part.visible = !!mark;
-        if (mark) part.position.set(mark.x, mark.y + .18, .45);
+        if (mark) part.position.set(projectX(mark.x, mark.z, p.z), liftY(mark.y + .18, mark.z), viewZ(mark.z, 0.2));
       });
     });
   }
-  arenaView(game,{effect,stroke,dot,tile,updates});
+  arenaView(game,{effect,stroke,dot,tile,updates,moveAnchor});
+
+  const plan = scenePlan(game.world);
+  const tops = new Map();
+  function topPalette(surface) {
+    if (course.id === 'snow' || surface === 'snow' || surface === 'ice') {
+      return { fill: '#f7fbff', band: '#d5e7f6', light: '#ffffff', ink: '#3d5870', fleck: '#7eadd4', kind: 'snow', side: 0xc5d7ea };
+    }
+    if (course.id === 'cave' || surface === 'crystal' || surface === 'rock' || surface === 'cliff') {
+      return { fill: '#5c4d9a', band: '#c4b4f0', light: '#f7fbff', ink: '#241838', fleck: '#8ec8ff', kind: 'crystal', side: 0x2e2848 };
+    }
+    if (course.id === 'castle' || surface === 'glass') {
+      return { fill: '#f3b7d8', band: '#ffe7a0', light: '#ffffff', ink: '#4a2858', fleck: '#7ec8ff', kind: 'glass', side: 0x8d4d78 };
+    }
+    if (course.id === 'sky' || surface === 'island') {
+      return { fill: '#f0d78a', band: '#8fd0c8', light: '#fff8d8', ink: '#3d4a38', fleck: '#e07a62', kind: 'island', side: 0xd8a15a };
+    }
+    return { fill: '#e6c36a', band: '#8fce55', light: '#fff6c4', ink: '#3a2a14', fleck: '#2f7a28', kind: 'grass', side: 0x8d5a32 };
+  }
+  function crayon(seed) {
+    let state = seed || 1;
+    return () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+  }
+  function paintTop(surface) {
+    const palette = topPalette(surface);
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 168;
+    const g = canvas.getContext('2d');
+    const rand = crayon(palette.kind.length * 97 + surface.length * 13);
+    g.fillStyle = palette.fill;
+    g.fillRect(0, 0, 512, 168);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (let i = 0; i < 70; i++) {
+      const x = rand() * 512;
+      const y = rand() * 150;
+      g.strokeStyle = i % 3 ? palette.band : palette.light;
+      g.globalAlpha = 0.35 + rand() * 0.4;
+      g.lineWidth = 3 + rand() * 7;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + (rand() - 0.5) * 36, y + (rand() - 0.5) * 18, x + (rand() - 0.5) * 48, y + (rand() - 0.5) * 22);
+      g.stroke();
+    }
+    if (palette.kind === 'grass' || palette.kind === 'island') {
+      g.strokeStyle = palette.fleck;
+      g.globalAlpha = 0.85;
+      for (let i = 0; i < 36; i++) {
+        const x = (i * 14.2 + rand() * 8) % 512;
+        const y = 128 + rand() * 28;
+        g.lineWidth = 2 + rand() * 2;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.quadraticCurveTo(x - 4, y - 10, x + (rand() - 0.6) * 10, y - 16 - rand() * 8);
+        g.stroke();
+      }
+    } else if (palette.kind === 'crystal') {
+      g.globalAlpha = 0.8;
+      g.fillStyle = palette.light;
+      for (let i = 0; i < 11; i++) {
+        const x = 24 + rand() * 460;
+        const y = 36 + rand() * 90;
+        g.beginPath();
+        g.moveTo(x, y - 12);
+        g.lineTo(x + 9, y);
+        g.lineTo(x, y + 11);
+        g.lineTo(x - 9, y);
+        g.fill();
+      }
+    } else if (palette.kind === 'glass') {
+      const panes = ['#ff8ab0', '#ffe28a', '#8fd0ff', '#b48cff', '#ffd0e4'];
+      for (let i = 0; i < 10; i++) {
+        g.fillStyle = panes[i % panes.length];
+        g.globalAlpha = 0.45;
+        const x = rand() * 460;
+        const y = 30 + rand() * 90;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + 28, y - 8);
+        g.lineTo(x + 22, y + 24);
+        g.lineTo(x - 6, y + 18);
+        g.fill();
+      }
+    } else {
+      g.fillStyle = palette.light;
+      g.globalAlpha = 0.55;
+      for (let i = 0; i < 16; i++) {
+        g.beginPath();
+        g.ellipse(rand() * 512, 24 + rand() * 110, 8 + rand() * 10, 3 + rand() * 4, rand(), 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.globalAlpha = 0.9;
+    g.strokeStyle = palette.ink;
+    g.lineWidth = 4;
+    for (let i = 0; i < 18; i++) {
+      const x = rand() * 500;
+      const y = 8 + rand() * 150;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + 8 + rand() * 18, y + (rand() - 0.5) * 10);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    return canvas;
+  }
+  function paintShape(kind, beat) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const g = canvas.getContext('2d');
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    const gold = beat % 2 === 1;
+    if (kind === 'cap') {
+      g.fillStyle = gold ? '#f2c14a' : '#e85b8c';
+      g.beginPath();
+      g.ellipse(256, 128, 220, 96, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = gold ? '#fff3b0' : '#fff6d8';
+      for (const [x, y, r] of [[150, 100, 28], [230, 150, 22], [320, 90, 26], [360, 150, 18], [200, 80, 14], [300, 170, 16]]) {
+        g.beginPath();
+        g.ellipse(x, y, r, r * 0.72, 0.4, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.strokeStyle = '#5a2040';
+      g.lineWidth = 10;
+      g.stroke();
+    } else if (kind === 'drum') {
+      g.fillStyle = '#e7b15a';
+      g.beginPath();
+      g.ellipse(256, 128, 210, 92, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#8a4b22';
+      g.lineWidth = 16;
+      g.stroke();
+      g.fillStyle = '#fff4c4';
+      g.beginPath();
+      g.moveTo(256, 62);
+      for (let i = 1; i < 10; i++) {
+        const angle = -Math.PI / 2 + i * Math.PI / 5;
+        const radius = i % 2 ? 22 : 52;
+        g.lineTo(256 + Math.cos(angle) * radius, 128 + Math.sin(angle) * radius * 0.72);
+      }
+      g.closePath();
+      g.fill();
+      g.strokeStyle = '#c45a28';
+      g.lineWidth = 4;
+      g.stroke();
+    } else if (kind === 'keyboard') {
+      g.fillStyle = '#f7f1e4';
+      g.fillRect(16, 28, 480, 200);
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle = i % 2 ? '#fffdf8' : '#f3efe4';
+        g.fillRect(24 + i * 58, 40, 52, 170);
+        g.strokeStyle = '#2a2438';
+        g.lineWidth = 4;
+        g.strokeRect(24 + i * 58, 40, 52, 170);
+      }
+      for (const i of [0, 1, 3, 4, 5]) {
+        g.fillStyle = '#241c33';
+        g.fillRect(62 + i * 58, 40, 28, 100);
+      }
+    } else if (kind === 'key') {
+      g.fillStyle = '#f4f7ff';
+      g.beginPath();
+      g.ellipse(256, 128, 210, 78, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#2c2418';
+      g.lineWidth = 8;
+      g.stroke();
+    } else if (kind === 'bridge') {
+      g.fillStyle = '#e39a55';
+      g.fillRect(8, 36, 496, 184);
+      g.strokeStyle = '#6b3518';
+      g.lineWidth = 6;
+      for (let x = 28; x < 500; x += 42) {
+        g.beginPath();
+        g.moveTo(x, 42);
+        g.lineTo(x + 6, 210);
+        g.stroke();
+      }
+      g.strokeStyle = '#3d2414';
+      g.lineWidth = 8;
+      g.strokeRect(12, 40, 488, 176);
+    } else if (kind === 'cloud') {
+      g.fillStyle = '#fffef8';
+      for (const [x, y, rx, ry] of [[160, 140, 90, 54], [260, 110, 120, 70], [360, 145, 90, 50], [250, 160, 150, 48]]) {
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.strokeStyle = '#7eb7d8';
+      g.lineWidth = 6;
+      g.stroke();
+    } else {
+      const rand = crayon(11);
+      g.fillStyle = '#f0b03a';
+      g.fillRect(0, 0, 512, 256);
+      g.fillStyle = '#ffe08a';
+      for (let i = 0; i < 40; i++) {
+        g.globalAlpha = 0.45;
+        g.beginPath();
+        g.ellipse(rand() * 512, rand() * 256, 6 + rand() * 14, 3 + rand() * 5, rand(), 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    return canvas;
+  }
+  function topMaterial(surface) {
+    const key = `${course.id}:${surface || 'land'}`;
+    if (tops.has(key)) return tops.get(key);
+    const map = new THREE.CanvasTexture(paintTop(surface));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = THREE.ClampToEdgeWrapping;
+    map.wrapT = THREE.ClampToEdgeWrapping;
+    map.anisotropy = 4;
+    game.textures.push(map);
+    const material = game.material(new THREE.MeshBasicMaterial({
+      map, transparent: false, depthWrite: true, side: THREE.DoubleSide,
+    }));
+    tops.set(key, material);
+    return material;
+  }
+  function faceHeight(kind, width) {
+    if (kind === 'root' || kind === 'stump' || kind === 'branch') return 4.4;
+    if (kind === 'island' || kind === 'cloud') return Math.min(5.6, Math.max(3.4, width * 0.62));
+    if (kind === 'roof') return 3.2;
+    if (kind === 'cliff' || kind === 'rock' || kind === 'crystal') return 3.8;
+    if (kind === 'house') return 3.6;
+    return Math.min(5.2, Math.max(2.6, width * 0.4));
+  }
+  function shapeMaterial(platform) {
+    const beat = platform.beat || 0;
+    const key = `shape:${platform.surface}:${beat % 2}`;
+    if (tops.has(key)) return tops.get(key);
+    const map = new THREE.CanvasTexture(paintShape(platform.surface, beat));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = THREE.ClampToEdgeWrapping;
+    map.wrapT = THREE.ClampToEdgeWrapping;
+    game.textures.push(map);
+    const material = game.material(new THREE.MeshBasicMaterial({
+      map, transparent: true, alphaTest: 0.08, depthWrite: true, side: THREE.DoubleSide,
+    }));
+    tops.set(key, material);
+    return material;
+  }
+  function sideMaterial(color) {
+    const key = `side:${color}`;
+    if (tops.has(key)) return tops.get(key);
+    const material = game.material(new THREE.MeshBasicMaterial({
+      color, side: THREE.DoubleSide, depthWrite: true,
+    }));
+    tops.set(key, material);
+    return material;
+  }
+  function layTop(group, platform, keepShape) {
+    const halfX = platform.width / 2;
+    const halfD = (platform.depth || 4.8) / 2;
+    const slope = platform.slope || 0;
+    const xAt = (dx, dz) => dx - SHEAR * dz;
+    const yAt = (dx, dz) => slope * dx + OBLIQUE * dz;
+    const near = -halfD - 0.22;
+    const far = halfD;
+    const geometry = new THREE.BufferGeometry();
+    const top = [];
+    const push = (dx, dz) => top.push(xAt(dx, dz), yAt(dx, dz), -dz);
+    for (const [dx, dz] of [[-halfX, far], [halfX, far], [halfX, near], [-halfX, far], [halfX, near], [-halfX, near]]) push(dx, dz);
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(top, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], 2));
+    game.resources.push(geometry);
+    const rim = { cap: 0xe46a98, drum: 0xc9843a, key: 0x8eb4ff, keyboard: 0x2a2438, bridge: 0xd07a3a, cloud: 0xd7f4ff, sand: 0xe8a030 };
+    const material = keepShape ? shapeMaterial(platform) : topMaterial(platform.surface);
+    const topMesh = mesh(group, geometry, keepShape && (platform.beat != null || platform.surface === 'key') ? game.material(material.clone()) : material, 0, 0, 0);
+    topMesh.renderOrder = 1;
+    if (keepShape) group.userData.surface = topMesh;
+    const wallHeight = keepShape ? 0.55 : faceHeight(platform.surface, platform.width);
+    const walls = new THREE.BufferGeometry();
+    const data = [];
+    const corner = (dx, dz, drop) => [xAt(dx, dz), yAt(dx, dz) - drop, -dz];
+    const quad = (a, b, c, d) => data.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (const dx of [-halfX, halfX]) {
+      quad(corner(dx, near, 0), corner(dx, far, 0), corner(dx, far, wallHeight), corner(dx, near, wallHeight));
+    }
+    walls.setAttribute('position', new THREE.Float32BufferAttribute(data, 3));
+    game.resources.push(walls);
+    const side = mesh(group, walls, sideMaterial(keepShape ? (rim[platform.surface] || 0xc9843a) : topPalette(platform.surface).side), 0, 0, 0);
+    side.renderOrder = 0;
+    if (keepShape && platform.surface !== 'cloud') return;
+    const alias = { house: 'root', branch: 'root', crystal: 'cliff' };
+    const name = keepShape ? 'cloud' : alias[platform.surface] || (CELLS.includes(platform.surface) ? platform.surface : base);
+    const height = keepShape ? 1.6 : faceHeight(name, platform.width);
+    const overlap = keepShape ? 0.22 : 0.2;
+    const face = tile(group, name, platform.width + 0.45, height, yAt(0, near) - height * (0.5 - overlap), -near + 0.02, xAt(0, near));
+    face.rotation.z = Math.atan(slope);
+    face.renderOrder = 3;
+  }
+
+  const backdrop = new THREE.Scene();
+  function backdropMaterial() {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: null },
+        fade: { value: 1 },
+        repeat: { value: new THREE.Vector2(1, 1) },
+        offset: { value: new THREE.Vector2(0, 0) },
+      },
+      toneMapped: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'uniform sampler2D map; uniform float fade; uniform vec2 repeat; uniform vec2 offset; varying vec2 vUv;',
+        'void main(){',
+        '  vec3 color = texture2D(map, vUv * repeat + offset).rgb;',
+        '  color = mix(color, vec3(0.90, 0.94, 0.90), 0.18);',
+        '  gl_FragColor = vec4(color, fade);',
+        '  #include <colorspace_fragment>',
+        '}',
+      ].join('\n'),
+      transparent: true, depthTest: false, depthWrite: false,
+    });
+  }
+  const soften = backdropMaterial();
+  const overMat = backdropMaterial();
+  const baseQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), soften);
+  const overQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), overMat);
+  backdrop.add(baseQuad, overQuad);
+  game.resources.push(soften, overMat, baseQuad.geometry);
+  let indoors = false;
+  function place(material, key, fade, parallax) {
+    const texture = game.textureFor(key);
+    const view = game.renderer.domElement;
+    const frame = coverFrame(view.width / view.height, texture.image.width / texture.image.height, parallax);
+    material.uniforms.map.value = texture;
+    material.uniforms.fade.value = fade;
+    material.uniforms.repeat.value.set(frame.repeatX, frame.repeatY);
+    material.uniforms.offset.value.set(frame.offsetX, frame.offsetY);
+  }
+  game.courseLens.paintBackdrop = renderer => {
+    renderer.setRenderTarget(null);
+    if (indoors) {
+      renderer.setClearColor(0x1c1634, 1);
+      renderer.clear();
+      return;
+    }
+    renderer.render(backdrop, game.courseLens.screen);
+  };
+  const footShadow = dot(retired, 0, 0, 1, 0x241820, 0.32, 0.48);
+  updates.push(player => {
+    indoors = !!player.safe?.isCave;
+    const shown = shownScenes(plan, player.x, player.y, player.isGrounded);
+    const parallax = Math.max(-1, Math.min(1, (player.x - shown.base.x) * 0.012));
+    baseQuad.visible = !indoors;
+    place(soften, shown.base.key, 1, parallax);
+    overQuad.visible = !indoors && !!shown.over && shown.fade > 0.01;
+    if (overQuad.visible) place(overMat, shown.over.key, shown.fade, parallax);
+    let ground = player.isGrounded ? player.ground : null;
+    if (!ground) {
+      for (const platform of game.platforms) {
+        if (platform.isEnabled === false || platform.y > player.y + 0.05 || !onSurface(platform, player.x, player.z, 0.05)) continue;
+        if (!ground || platform.y > ground.y) ground = platform;
+      }
+    }
+    footShadow.visible = !indoors && !!ground;
+    if (footShadow.visible) {
+      const y = player.isGrounded ? player.y : platformY(ground, player.x);
+      footShadow.position.set(projectX(player.x, player.z, player.z), liftY(y, player.z) - 0.02, viewZ(player.z, 0.08));
+      footShadow.scale.set(0.72, 0.2, 1);
+    }
+  });
+
   return {
     deck,
     addTreasureSparkles,
     update() {
       const time = game.isReducedMotion ? 0 : game.elapsed;
-      for (const update of updates) update(game.players[0], time);
+      const player = game.players[0];
+      for (const update of updates) update(player, time);
+      const anchorZ = player?.z || 0;
+      for (const group of anchored) applyAnchor(group, anchorZ);
     },
   };
 }

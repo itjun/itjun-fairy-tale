@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OrthographicCamera } from 'three';
 import { COURSE_LEVELS } from '../shared/courses/catalog.js';
-import { buildCourseWorld } from '../shared/courses/build-course.js';
+import { PAINTED_ROUTES } from '../shared/courses/painted-routes.js';
 import { COURSE_ATTACKS } from '../src/game/characters.js';
-import { createPlayer, platformY, stepPlayer } from '../src/game/physics.js';
+import { placePaintedPlayer } from '../src/game/painted-course.js';
 import { headless, run } from './helpers/headless-engine.mjs';
 
 const controls = [
@@ -12,94 +11,104 @@ const controls = [
   { direction: 1, held: true }, { direction: -1, held: true },
 ];
 
-// 从碰到接应区的前一帧开始。重试时不再发跳跃事件，只保留原来按着的键。
-function fall(w, character, safe, x, y) {
-  const p = Object.assign(createPlayer(safe), {
-    character, isCourse: true, x, y: y + .02, vy: -5, ground: null, isGrounded: false, coyote: 0,
-  });
-  let frame = 0;
-  function play(seconds, keys) {
-    for (let i = 0; i < seconds * 120; i++) {
-      const input = { ...keys, jump: keys.jump && i === 0, course: w.course, elapsed: ++frame / 120 };
-      const result = stepPlayer(p, input, w.platforms, 1/120, { minY: w.minY, isFiniteLife: true });
-      assert.ok(!result.isRescued, '不应掉出地图');
+function roadPoint(id) {
+  const line = PAINTED_ROUTES[id][0][0];
+  for (let i = 0; i < line.length - 1; i++) {
+    if (line[i + 1][0] > line[i][0] + 12) {
+      return { scene: 1, u: (line[i][0] + line[i + 1][0]) / 2, v: (line[i][1] + line[i + 1][1]) / 2 };
     }
   }
-  return { p, play };
+  return { scene: 1, u: line[0][0], v: line[0][1] };
 }
 
-for (const [id, surface] of [['snow', 'snow'], ['sky', 'cloud']]) {
-  test(id + ' 从中转台下方掉到后半段，不会被送上没站过的中转台', () => {
-    const w = buildCourseWorld(1, COURSE_LEVELS.find(s => s.courseWorld === id));
-    const second = w.course.basins.find(b => b.retry.surface === surface);
-    const first = w.course.basins.find(b => b.right === second.left);
-    const safe = w.platforms.find(t => Math.abs(t.x-first.retry.x) < t.width/2);
-    const { p, play } = fall(w, 'little', safe, second.left + 2, second.bottom);
-    play(3, { direction: 0 });
-    assert.equal(p.ground.id, safe.id);
+function hold(game, keys) {
+  game.keys.clear();
+  if (keys.direction > 0) game.keys.add('KeyD');
+  if (keys.direction < 0) game.keys.add('KeyA');
+  if (keys.held) game.keys.add('Space');
+}
+
+function slip(game) {
+  const body = game.players[0].painted;
+  body.u = -80;
+  body.v = -80;
+  body.grounded = false;
+  body.hop = 0;
+  body.hopV = -1;
+  body.gliding = false;
+  body.vine = null;
+  body.rope = null;
+  body.sand = false;
+  body.flight = null;
+}
+
+for (const id of ['snow', 'sky']) {
+  test(id + ' 从空处掉下去，回到刚才站稳的落点，不会被送到后面的画面', () => {
+    const stage = COURSE_LEVELS.find(item => item.courseWorld === id);
+    const game = headless('room', stage.id);
+    const home = roadPoint(id);
+    placePaintedPlayer(game.players[0], home);
+    game.players[0].painted.scene = 6;
+    slip(game);
+    game.players[0].painted.safe = { ...home };
+    run(game, 0.2);
+    const body = game.players[0].painted;
+    assert.equal(body.scene, 1);
+    assert.ok(Math.hypot(body.u - home.u, body.v - home.v) < 1);
+    assert.ok(!body.gliding && !body.rope && !body.vine);
   });
 }
 
 test('飞船港落回后被小怪打中会扣血，按着的右键和跳跃不会重新开翼', () => {
   const game = headless('room', 'course-sky');
-  game.camera = new OrthographicCamera();
-  game.renderer = { setSize() {} };
-  game.host = { clientWidth: 1280, clientHeight: 800 };
-  game.resize();
-  const p = game.players[0], port = game.world.course.basins.at(-1);
-  const bank = game.platforms.find(t => Math.abs(t.x-port.retry.x) < t.width/2);
-  Object.assign(p, createPlayer(bank), { x: port.right-4, y: port.bottom+.02, vy: -5,
-    isGrounded: false, ground: null, coyote: 0, protection: 2 });
-  game.keys.add('KeyD');
-  game.keys.add('Space');
+  const foe = game.world.enemies.find(enemy => !enemy.isBoss && enemy.paintedScene === 1);
+  const home = { scene: foe.paintedScene, u: foe.paintedU, v: foe.paintedV };
+  placePaintedPlayer(game.players[0], home);
+  hold(game, { direction: 1, held: true });
+  slip(game);
+  game.players[0].painted.safe = { ...home };
+  run(game, 0.2);
   const hp = game.survival.hp;
-  run(game, 9, () => {
-    game.snapCamera();
-    return game.survival.hp < hp;
-  });
+  run(game, 8, () => game.survival.hp < hp);
+  const body = game.players[0].painted;
   assert.ok(game.survival.hp < hp);
-  run(game, 2);
-  assert.equal(p.ground?.id, bank.id);
-  assert.ok(!p.gliding && Math.abs(p.x-port.retry.x) < .01);
+  assert.ok(!body.gliding && !game.players[0].gliding);
+  assert.equal(body.scene, home.scene);
+  assert.ok(Math.hypot(body.u - home.u, body.v - home.v) < 1);
 });
 
 for (const stage of COURSE_LEVELS.slice(0, 5)) {
   test(stage.name + ' 失手后松手或保持原按键，都只回到本段起点', () => {
-    const w = buildCourseWorld(1, stage);
-    const c = w.course;
-    // 从两股风之间掉落，避开仍可正常借力的上升风柱。
-    const spots = c.basins.map(b => ({ x: b.left + (b.right-b.left)*.72, y: b.bottom, target: b.retry }));
-    for (const wind of c.returns ?? []) {
-      spots.push({ x: wind.x + wind.width/2 - 1, y: wind.y, target: { x: wind.x, y: wind.y + 2 } });
-    }
-    for (const river of c.rivers ?? []) {
-      if (river.inArena) continue;
-      for (const bank of river.sand) spots.push({ x: bank.x + bank.width/2 + 1, y: river.y, bank });
-    }
-    assert.ok(spots.length);
-    for (const { x, y, target, bank } of spots) {
-      const safe = bank ? w.platforms[bank.id-1] : w.platforms.find(t =>
-        Math.abs(t.x-target.x) < t.width/2 && Math.abs(platformY(t,target.x)-target.y) < .1);
-      for (const character of Object.keys(COURSE_ATTACKS)) for (const keys of controls) {
-        const { p, play } = fall(w, character, safe, x, y);
-        const label = [character, x, JSON.stringify(keys)].join(' ');
-        play(3, keys);
-        const position = [p.x, p.y];
-        p.knockTime = .2;
-        p.knockVx = 3;
-        play(4, keys);
-        assert.deepEqual([p.x, p.y], position, label);
-        assert.ok(!p.arc && !p.gliding && !p.rope && !p.vine && !p.sand && !p.flight, label);
-        if (bank) {
-          assert.equal(p.stream, bank, label);
-          assert.ok(Math.abs(p.x - (bank.x - bank.width/2)) < 1);
-        } else {
-          assert.equal(p.ground, safe, label);
-          assert.ok(Math.abs(p.x - target.x) < .25, label);
-        }
-        play(1/120, { direction: 0 });
-        play(.1, { direction: 1 });
-        assert.ok(p.x > position[0], label + ' 重新按右能出发');
+    const home = roadPoint(stage.courseWorld);
+    for (const character of Object.keys(COURSE_ATTACKS)) {
+      const game = headless('room', stage.id);
+      game.players[0].character = character;
+      game.survival.character = character;
+      for (const keys of controls) {
+        const label = [character, JSON.stringify(keys)].join(' ');
+        game.survival.hp = game.survival.maxHp;
+        game.survival.phase = 'alive';
+        game.survival.lives = 5;
+        game.isPaused = false;
+        placePaintedPlayer(game.players[0], home);
+        hold(game, keys);
+        slip(game);
+        game.players[0].painted.safe = { ...home };
+        run(game, 0.25);
+        const body = game.players[0].painted;
+        assert.equal(body.scene, home.scene, label);
+        assert.ok(Math.hypot(body.u - home.u, body.v - home.v) < 1, label);
+        assert.ok(!body.gliding && !body.rope && !body.vine && !body.sand && !body.flight, label);
+        const stuck = [body.u, body.v];
+        game.players[0].knockTime = 0.2;
+        game.players[0].knockVx = 3;
+        run(game, 0.2);
+        assert.deepEqual([body.u, body.v], stuck, label);
+        game.keys.clear();
+        run(game, 1 / 120);
+        game.keys.add('KeyD');
+        run(game, 0.25);
+        assert.ok(Math.hypot(body.u - home.u, body.v - home.v) > 0.4, label + ' 重新按右能出发');
       }
     }
   });

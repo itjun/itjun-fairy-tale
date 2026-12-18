@@ -182,6 +182,12 @@ export async function runSmoke({ win, requestClose }) {
   const portrait = { width: 390, height: 740 };
   wc.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: portrait, viewSize: portrait, scale: 1 });
   try {
+    // 切换设备尺寸时窗口可能失焦，暂停菜单会隐藏触屏操作。
+    await wait(250);
+    if (await evaluate('document.querySelector(".platform-game")?.dataset.gameStatus === "paused"')) {
+      win.focus(); wc.focus();
+      await evaluate('document.querySelector("[data-gamepad-resume]").click()');
+    }
     await until('document.querySelector(".room-touch .touch-jump")?.offsetHeight === 48');
     await writeFile(join(profile, 'room-portrait.png'), (await capture()).toPNG());
     const buttons = await evaluate('Array.from(document.querySelectorAll(".room-touch button"), b => b.getBoundingClientRect().toJSON())');
@@ -218,27 +224,29 @@ export async function runSmoke({ win, requestClose }) {
     wc.sendInputEvent({ type:'keyUp', keyCode });
   }
   assert.equal(await evaluate('document.querySelector(".platform-game").dataset.gameStatus'), 'playing');
-  // 跳起抓藤，完整摆一个来回，前摆再跳到树桩，越过小沟吃到第一颗蘑菇。
+  // 沿左岸先往右上走，转向右到藤下。前摆再跳，落到对岸并吃到宝物。
   app.focus({steal:true}); win.show(); win.focus(); wc.focus();
   await until('document.hasFocus()');
   wc.sendInputEvent({ type: 'keyDown', keyCode: 'Right' });
+  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Up' });
   try {
     const x = 'JSON.parse(document.querySelector(".platform-game").dataset.playerPositions)[0].x';
     function jump() {
       wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
       wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
     }
-    await until(x + ' >= 17');
+    await until(x + ' >= 9');
+    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Up' });
+    await until(x + ' >= 16');
     jump();
-    await until(x + ' > 30');
-    await until(x + ' < 23');
-    await until(x + ' > 29');
+    // 前摆到对岸时立即松藤，截图和磁盘写入不能占用出手时间。
+    await until(x + ' > 31');
+    jump();
     await writeFile(join(profile, 'vine.png'), (await capture()).toPNG());
-    jump();
-    await until(x + ' >= 43');
-    jump();
+    await until(x + ' >= 34');
     await until('Number(document.querySelector(".score-total")?.textContent) > 0');
   } finally {
+    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Up' });
     wc.sendInputEvent({ type: 'keyUp', keyCode: 'Right' });
   }
   assert.ok(Number(await evaluate('document.querySelector(".score-total").textContent')) > 0, 'Real gameplay must collect a treasure: ' + await evaluate('JSON.stringify(document.querySelector(".platform-game").dataset)'));
@@ -269,7 +277,9 @@ export async function runSmoke({ win, requestClose }) {
   const { bossId } = map.bossArenas[0];
   Object.assign(completed.state.enemies[bossId - 1], { hp: 0, isDefeated: true, isDormant: false });
   completed.state.defeatedIds.push(bossId);
-  Object.assign(completed.state.players[0], { safeId: map.finish.id, safeX: map.finish.x });
+  Object.assign(completed.state.players[0], {
+    safeId: map.finish.id, safeX: map.finish.x, painted: { ...map.finish.painted, bells: [] },
+  });
   Object.assign(completed.state.survival, { hp: 68, attacks: 3 });
   completed.state.adventure.rainbowRemaining = 12;
   await evaluate("localStorage.setItem('garden-active-adventure-v1'," + JSON.stringify(JSON.stringify(completed)) + ")");
@@ -278,7 +288,14 @@ export async function runSmoke({ win, requestClose }) {
   await evaluate('document.querySelector(".home-play").click()');
   await until('!!document.querySelector("[data-gamepad-resume]")');
   await evaluate('document.querySelector("[data-gamepad-resume]").click()');
-  await until('document.querySelector(".platform-game")?.dataset.gameStatus === "completed"');
+  // 存档恢复到森林终点旗，仍须主动沿路走出。
+  await until('document.querySelector(".platform-game")?.dataset.gameStatus === "playing"');
+  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Right' });
+  try {
+    await until('document.querySelector(".platform-game")?.dataset.gameStatus === "completed"');
+  } finally {
+    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Right' });
+  }
   assert.equal((await readRun()).state.survival.character, 'mom', '恢复地图后保留人物');
   assert.equal((await readRun()).state.journey.pending, null);
   await evaluate('document.querySelector(".adventure-menu-actions .primary-button").click()');

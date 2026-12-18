@@ -28,6 +28,7 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
   const attack = COURSE_ATTACKS[survival.character];
   const notice = playNotice(stats);
   const course = stats.route === 'course';
+  const digSand = course && stats.courseName === '地下洞穴';
   const flightSeconds = Math.ceil(stats.timedEffects?.hotAirBalloon || 0);
   return <div className="room-hud" data-course={course} inert={!isPlaying}>
     <div key={rooms.areaId || rooms.roomId} className="room-fade" aria-hidden="true" />
@@ -69,12 +70,14 @@ export function RoomHud({ stats, person, isGamepad, isPlaying, warning, onPause,
       <span>{isGamepad ? <PadKey name="stick" /> : <kbd>WASD</kbd>}移动</span>
       {flightSeconds ? <span>{isGamepad ? <PadKey name="stick" /> : <kbd>WASD</kbd>}飞行</span> : <span>{isGamepad ? <PadKey name="A" /> : <kbd>空格</kbd>}跳</span>}
       <span>{isGamepad ? <PadKey name="X" /> : <kbd>J</kbd>}攻击　{attack.name}</span>
+      {digSand && <span>{isGamepad ? <PadKey name="LB" /> : <kbd>L</kbd>}钻沙</span>}
     </aside>
     {isPlaying && <div className="touch-controls room-touch" aria-label="触屏操作">
-      <div><button aria-label={flightSeconds ? '向左飞' : '向左走'} {...touchProps('left')}><ArrowLeft size={30} /></button><button aria-label={flightSeconds ? '向右飞' : '向右走'} {...touchProps('right')}><ArrowRight size={30} /></button>{(flightSeconds > 0 || rooms.isClimbing || rooms.isDroppingFromGrip) && <button aria-label={flightSeconds ? '向上飞' : rooms.isClimbing ? '往上爬' : '抓住岩壁'} {...touchProps('up')}><ArrowUp size={27} /></button>}<button aria-label={flightSeconds ? '向下飞' : rooms.isOnLightBridge ? '沿光桥下滑' : rooms.isClimbing || rooms.canDescend ? '往下爬' : '向下跳台'} {...touchProps('drop')}><ArrowDown size={27} /></button></div>
+      <div><button aria-label={flightSeconds ? '向左飞' : '向左走'} {...touchProps('left')}><ArrowLeft size={30} /></button><button aria-label={flightSeconds ? '向右飞' : '向右走'} {...touchProps('right')}><ArrowRight size={30} /></button>{(flightSeconds > 0 || course || rooms.isClimbing || rooms.isDroppingFromGrip) && <button aria-label={flightSeconds ? '向上飞' : course ? '往上走' : rooms.isClimbing ? '往上爬' : '抓住岩壁'} {...touchProps('up')}><ArrowUp size={27} /></button>}<button aria-label={flightSeconds ? '向下飞' : course ? '往下走' : rooms.isOnLightBridge ? '沿光桥下滑' : rooms.isClimbing || rooms.canDescend ? '往下爬' : '向下跳台'} {...touchProps('drop')}><ArrowDown size={27} /></button></div>
       <div>{rooms.prompt && <button aria-label={rooms.prompt} {...touchProps('enter')}>进</button>}{!flightSeconds && <button className="touch-jump" aria-label="跳跃" {...touchProps('jump')}><ArrowUp size={29} /><span>跳</span></button>}</div>
       <div className="room-touch-attacks">
         <button aria-label="攻击" {...touchProps('attack')}>攻击</button>
+        {digSand && <button aria-label="钻沙" {...touchProps('use')}>钻沙</button>}
       </div>
     </div>}
   </div>;

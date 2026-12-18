@@ -85,7 +85,9 @@ const thirdFinishX = { forest: 796.8, cave: 833, mushroom: 836.2, snow: 1129, sk
 function moveToNewCourse(state, world) {
   const player = state.players[0];
   const oldFinish = state.courseRevision === 3 ? thirdFinishX : state.courseRevision === 2 ? secondFinishX : originalFinishX;
-  const distance = ((player.safeX ?? 8) - 8) / (oldFinish[world.course.id] - 8);
+  const distance = state.courseRevision >= 4
+    ? ((player.safeX ?? world.start.x) - world.start.x) / (world.finish.x - world.start.x)
+    : ((player.safeX ?? 8) - 8) / (oldFinish[world.course.id] - 8);
   const x = world.start.x + distance * (world.finish.x - world.start.x);
   const arena = world.bossArenas[0];
   const oldBoss = state.enemies[arena.bossId - 1];
@@ -105,6 +107,10 @@ function moveToNewCourse(state, world) {
     const spawn = world.enemies[i];
     enemy.x = spawn.x;
     enemy.y = spawn.y;
+    if (spawn.isBoss) {
+      enemy.warningX = spawn.x;
+      enemy.warningY = spawn.y;
+    }
   });
   state.mechanisms = [];
   state.brokenIcicles = [];
@@ -166,7 +172,7 @@ function readSave(key, storage) {
     if (!isValidAdventure(state.adventure, 1) || !isValidJourney(state.journey, 1)) return null;
     const cycle = state.adventure.cycle || 1;
     const world=createRoomWorld(run.seed,stage,cycle);
-    if (world.course && (state.courseRevision === undefined || state.courseRevision === 2 || state.courseRevision === 3)) moveToNewCourse(state, world);
+    if (world.course && !(state.courseRevision >= 5)) moveToNewCourse(state, world);
     if (state.rungBells !== undefined && (!Array.isArray(state.rungBells) ||
         state.rungBells.length !== world.course?.bells?.length ||
         state.rungBells.some(t => t !== null && (!Number.isFinite(t) || t < 0 || t > state.elapsed)))) return null;
@@ -226,7 +232,12 @@ function readSave(key, storage) {
       if (world.platforms[id].skin !== 'safety-net' || !Number.isFinite(net?.bend) || Math.abs(net.bend) > 3 ||
           !Number.isFinite(net.speed) || Math.abs(net.speed) > 30 || !Number.isFinite(net.focus) || Math.abs(net.focus) > 1) return null;
     }
-    if(state.enemies.some((e,i)=>world.enemies[i].isBoss&&!isValidBossState(e,world.enemies[i],state.elapsed)))return null;
+    // 原画把没在这一幅的怪先放到画面外。首领的 y=-400 过不了场地校验，读档时放回出生点。
+    if (world.course) for (const enemy of state.enemies) {
+      const spawn = world.enemies[enemy.id - 1];
+      if (spawn?.isBoss && enemy.y <= -400) enemy.y = spawn.y;
+    }
+    if(state.enemies.some((e,i)=>world.enemies[i].isBoss&&!isValidBossState(e,world.enemies[i],state.elapsed,world.course?.id)))return null;
     // 旧图到旗就结束。允许查看当时的结算，不补发首领分。
     const legacyResult = world.course && needsGuards && run.status === 'completed' &&
       (world.platforms[state.players[0].safeId].isBossCheckpoint || state.players[0].safeId === world.finish.id);

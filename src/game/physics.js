@@ -1,3 +1,4 @@
+import { onSurface } from '../../shared/courses/depth-layout.js';
 import { COURSE_ATTACKS } from './characters.js';
 import { applyMotion, landMotion, resetMotion } from './course-motion.js';
 import { landOnNet, netOffset } from './safety-net.js';
@@ -14,22 +15,30 @@ export function platformY(platform, x, previous = false) {
   return platform.y + (platform.slope || 0) * offset;
 }
 export function createPlayer(platform, offset = 0) {
-  return { x: platform.x + offset, y: platformY(platform,platform.x+offset), vx: 0, vy: 0, isGrounded: true, ground: platform, coyote: RULES.coyote, buffer: 0, safe: platform, safeX: platform.x + offset, facing: 1, recoveries: 0, protection: 0, knockTime: 0, dropTime: 0, springTime: 0 };
+  const z = platform.z || 0;
+  return { x: platform.x + offset, y: platformY(platform,platform.x+offset), z, vz: 0, vx: 0, vy: 0, isGrounded: true, ground: platform, coyote: RULES.coyote, buffer: 0, safe: platform, safeX: platform.x + offset, safeZ: z, facing: 1, recoveries: 0, protection: 0, knockTime: 0, dropTime: 0, springTime: 0 };
 }
-export function rescue(player, platform = player.safe, x = platform.x) {
-  Object.assign(player, { x, y: platformY(platform,x), vx: 0, vy: 0, isGrounded: true, ground: platform, coyote: RULES.coyote, buffer: 0, protection: 2, knockTime: 0, dropTime: 0, springTime: 0, isAirJumpUsed: false, grip: null, launch: null, crawl: null });
-  if (!platform.isMoving) { player.safe = platform; player.safeX = x; }
+export function rescue(player, platform = player.safe, x = platform.x, z = platform.z || 0) {
+  Object.assign(player, { x, y: platformY(platform,x), z, vz: 0, vx: 0, vy: 0, isGrounded: true, ground: platform, coyote: RULES.coyote, buffer: 0, protection: 2, knockTime: 0, dropTime: 0, springTime: 0, isAirJumpUsed: false, grip: null, launch: null, crawl: null });
+  if (!platform.isMoving) { player.safe = platform; player.safeX = x; player.safeZ = z; }
   resetMotion(player);
   player.recoveries += 1;
 }
 export function revivalPoint(player, platforms, isFall) {
   // 掉坑回到最后站稳的位置；受伤死亡优先原地或脚下的平台，不退回旧旗子。
   let platform = !isFall && player.isGrounded && player.ground?.isEnabled !== false ? player.ground : null;
-  if (!platform && !isFall) platform = platforms.filter(p => p.isEnabled !== false && p.y <= player.y + 0.01 && player.y - p.y < 8 && Math.abs(player.x - p.x) <= p.width / 2 - 0.35).sort((a,b) => b.y-a.y)[0];
+  if (!platform && !isFall) platform = platforms.filter(p => p.isEnabled !== false && p.y <= player.y + 0.01 && player.y - p.y < 8 && onSurface(p, player.x, player.z, -0.35)).sort((a,b) => b.y-a.y)[0];
   const x = platform ? player.x : player.safeX ?? player.safe.x;
+  const stoodHere = platform && player.ground === platform;
   platform ||= player.safe;
   const margin = Math.max(0, platform.width / 2 - 0.35);
-  return { platformId: platform.id, offsetX: Math.max(-margin, Math.min(margin, x-platform.x)) };
+  const point = { platformId: platform.id, offsetX: Math.max(-margin, Math.min(margin, x-platform.x)) };
+  if (platform.depth != null) {
+    const z = stoodHere && !isFall ? (player.z || 0) : (player.safeZ ?? platform.z ?? 0);
+    const zMargin = Math.max(0, platform.depth / 2 - 0.35);
+    point.offsetZ = Math.max(-zMargin, Math.min(zMargin, z - (platform.z || 0)));
+  }
+  return point;
 }
 function stepWalkingVelocity(player, input, dt) {
   if (input.drop && player.isGrounded && player.ground?.isOneWay) {
@@ -39,13 +48,20 @@ function stepWalkingVelocity(player, input, dt) {
   if (input.jump) player.buffer = RULES.buffer;
   else player.buffer = Math.max(0, player.buffer - dt);
   player.coyote = player.isGrounded ? RULES.coyote : Math.max(0, player.coyote - dt);
-  let targetVx = input.direction * RULES.speed * (input.speedMultiplier ?? 1);
+  const ax = input.direction || 0;
+  const az = player.isCourse ? (input.depth || 0) : 0;
+  const span = Math.hypot(ax, az);
+  const unit = span > 1 ? 1 / span : 1;
+  const speed = RULES.speed * (input.speedMultiplier ?? 1);
+  let targetVx = ax * unit * speed;
+  const targetVz = az * unit * speed;
   if (input.vertical < 0 && player.isGrounded && player.ground?.skin === 'sunlight') {
     const downhill = -Math.sign(player.ground.slope);
     const speed = Math.max(0, player.vx * downhill) + 18 * dt;
     targetVx = downhill * Math.min(RULES.speed * 1.8, speed);
   }
   player.vx = player.knockTime > 0 ? player.knockVx : player.isGrounded && player.ground?.isIce ? player.vx + Math.max(-12*dt, Math.min(12*dt,targetVx-player.vx)) : targetVx;
+  player.vz = player.knockTime > 0 ? 0 : targetVz;
   if (player.isGrounded && player.ground?.conveyor) player.x += player.ground.conveyor * dt;
   if (targetVx) player.facing = Math.sign(targetVx);
   let isJumped = false;
@@ -80,15 +96,17 @@ export function stepPlayer(player, input, platforms, dt, bounds = {}) {
     else if (!player.vine && !player.sand && !player.stream) isJumped = stepWalkingVelocity(player, input, dt);
     if (input.course) isJumped = applyMotion(player, input, dt, previousVx, RULES.gravity) || isJumped;
   }
-  const support = (!input.isFlying || player.vy <= 0) && player.isGrounded && player.ground && (player.ground.slope || player.ground.isSeesaw || player.ground.skin === 'safety-net') && Math.abs(player.y-platformY(player.ground,player.x))<.05 ? player.ground : null;
-  const previousY = player.y, previousX = player.x;
+  const support = (!input.isFlying || player.vy <= 0) && player.isGrounded && player.ground && (player.ground.slope || player.ground.isSeesaw || player.ground.skin === 'safety-net') && Math.abs(player.y-platformY(player.ground,player.x))<.05 && onSurface(player.ground, player.x, player.z) ? player.ground : null;
+  const previousY = player.y, previousX = player.x, previousZ = player.z || 0;
+  if (player.isCourse && (player.vine || player.sand || player.stream || player.rope || player.arc)) player.vz = 0;
   player.x += player.vx * dt;
   player.x = Math.max(bounds.minX ?? platforms[0].x - platforms[0].width / 2 + RULES.radius, Math.min(bounds.maxX ?? Infinity, player.x));
+  if (player.isCourse) player.z = previousZ + (player.vz || 0) * dt;
   player.y += player.vy * dt;
   if (input.isFlying) player.y = Math.max(bounds.minY + 1, Math.min(bounds.maxY, player.y));
   const previousGround = player.isGrounded ? player.ground : null;
   player.isGrounded = false;
-  let landing = support?.isEnabled !== false && support && Math.abs(player.x-support.x)<support.width/2+RULES.radius ? support : null;
+  let landing = support?.isEnabled !== false && support && onSurface(support, player.x, player.z) ? support : null;
   if (player.vy <= 0 && !(player.arc?.isReturn && player.arc.remaining > .04) && !player.vine && !player.sand && !player.stream && !player.rope) {
     for (const platform of platforms) {
       if (platform.isEnabled === false || player.dropTime > 0 && platform.id === player.ignoredPlatform) continue;
@@ -96,7 +114,7 @@ export function stepPlayer(player, input, platforms, dt, bounds = {}) {
       const lifted = Math.max(0, Math.min(0.1, platform.deltaY || 0));
       // 从高台边缘往下走时，脚直接贴上相连的光桥。
       const entersLightBridge = previousGround && platform.lightTopId === previousGround.id;
-      if (previousY >= platformY(platform,previousX,true) - lifted - 0.01 && (entersLightBridge || player.y <= platformY(platform,player.x)) && Math.abs(player.x - platform.x) < platform.width / 2 + RULES.radius && (!landing || platformY(platform,player.x) > platformY(landing,player.x))) landing = platform;
+      if (previousY >= platformY(platform,previousX,true) - lifted - 0.01 && (entersLightBridge || player.y <= platformY(platform,player.x)) && onSurface(platform, player.x, player.z) && (!landing || platformY(platform,player.x) > platformY(landing,player.x))) landing = platform;
     }
   }
   player.ground = landing;
@@ -104,12 +122,13 @@ export function stepPlayer(player, input, platforms, dt, bounds = {}) {
     if (landing.skin === 'safety-net' && landing !== previousGround) landOnNet(landing, player.vy);
     player.y = platformY(landing,player.x); player.vy = 0; player.isGrounded = true; player.isAirJumpUsed = false;
     // 记录最近站稳的平台及横向位置，掉坑后不退回平台中央或检查点。
-    if (landing.surface !== 'sand' && !landing.isMoving && !landing.isCrumbling && !landing.isSeesaw && Math.abs(player.x - landing.x) < landing.width / 2 - 0.35) { player.safe = landing; player.safeX = player.x; }
+    const zInside = landing.depth == null || Math.abs((player.z || 0) - (landing.z || 0)) < landing.depth / 2 - 0.35;
+    if (landing.surface !== 'sand' && !landing.isMoving && !landing.isCrumbling && !landing.isSeesaw && Math.abs(player.x - landing.x) < landing.width / 2 - 0.35 && zInside) { player.safe = landing; player.safeX = player.x; player.safeZ = player.z || 0; }
   }
   if (input.course) {
     isJumped = landMotion(player, input, previousX, previousY, previousGround, dt) || isJumped;
     // 只算自己走过的距离，平台载着走、顶住边界和被击退都不踏步。
-    const distance = Math.abs(player.x - previousX);
+    const distance = Math.hypot(player.x - previousX, (player.z || 0) - previousZ);
     player.walkDistance = player.isGrounded && !player.knockTime && distance > 0
       ? (player.walkDistance || 0) + distance : 0;
   }

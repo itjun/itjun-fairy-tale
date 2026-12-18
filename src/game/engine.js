@@ -1,10 +1,14 @@
-import { courseFrame, CourseLens } from './course-camera.js';
+import { OBLIQUE, liftY, overlapsDepth, placeAt, projectX, viewZ } from '../../shared/courses/depth-layout.js';
+import { CourseLens } from './course-camera.js';
 import { courseImages, courseView } from './course-view.js';
 import { familyThrowView } from './family-throw-view.js';
 import { bodyCenter } from './family-motion.js';
 import { fireFrames } from './family-fire.js';
 import { tickBells } from './course-actions.js';
-import { motionHint } from './course-motion.js';
+import { BOARD_H, BOARD_UNIT, PAINT_ZOOM, paintedContains } from '../../shared/courses/painted-ground.js';
+import { PAINTED_DETOURS, PAINTED_ROUTES } from '../../shared/courses/painted-routes.js';
+import { coursePaintedHint, coursePaintedPercent, ensurePaintedPlayer, isOnPaintedPath, paintWorld, placePaintedPlayer, stepPaintedCourse, syncPaintedCourse } from './painted-course.js';
+import { mountPaintedView } from './painted-view.js';
 import { airParticles } from './air-particles.js';
 import { pushInWind } from '../../shared/trails/wind.js';
 import { fieldHint, recoverFieldCargo, stepField, syncField } from '../../shared/trails/field-progress.js';
@@ -60,6 +64,8 @@ import { COLLECTIBLES, LEVEL_COLLECTIBLES } from './collectibles.js';
 import { ensurePainting, collectPiece, placePiece, paintingProgress, pieceCounts, convertSparePieces, paintingForTheme, boardAt } from './painting.js';
 
 const STEP = 1 / 120;
+export const COURSE_HOP_FOLLOW = 0.22;
+export const COURSE_BODY_MID = 0.43;
 // 平台素材只取画着台面的那一截。前一张表是上下两条边占图高的比例，后一张是像素框：左、上、右、下。
 // 叠在别的落脚面上方的平台，贴图最厚画到这么多。一层高 2.4，下面还剩 1.5，普通小怪站得进去。
 export const THIN_ART = 0.9;
@@ -109,7 +115,7 @@ export class GardenEngine {
     this.collectedIds = []; this.pickups = [];
     this.isCompleted = false; this.furthestPlatform = 0; this.isDisposed = false;
     this.isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.isPaused = true; this.keys = new Set(); this.touch = new Set(); this.gamepad = new Set(); this.gamepadDirection = 0; this.jumps = [false, false];
+    this.isPaused = true; this.keys = new Set(); this.touch = new Set(); this.gamepad = new Set(); this.gamepadDirection = 0; this.jumps = [false, false]; this.courseUseHeld = false;
     this.collected = 0; this.distance = 0; this.checkpoint = 0; this.elapsed = 0;
     // 房间的起点正中可能放着弹簧，出生和进门都站在左边一点。
     this.players = [createPlayer(this.world.start, -2)];
@@ -121,7 +127,7 @@ export class GardenEngine {
     this.textures = []; this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#faf4e6');
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    this.renderer.setPixelRatio(this.world.course ? this.coursePixelRatio() : Math.min(window.devicePixelRatio, 1.25));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.setAttribute('aria-label', '花园王国三维跳台场景');
     host.appendChild(this.renderer.domElement);
@@ -262,6 +268,12 @@ export class GardenEngine {
       });
       this.talentView = this.sprite(this.flowerMaterial, 0, 0, 3, 3, 1); this.talentView.visible = false;
       if (this.world.course) this.courseView = courseView(this);
+      if (this.world.course) {
+        ensurePaintedPlayer(this.world, this.players[0]);
+        this.paintedView = mountPaintedView(this);
+        syncPaintedCourse(this.world, this.players[0]);
+        this.applyPaintedCamera();
+      }
       if (this.world.course) this.updateThrow = familyThrowView(this);
       this.buildWorld();
       this.traversalViews = new TraversalViews(this);
@@ -360,12 +372,20 @@ export class GardenEngine {
         }
       }
       group.visible = platform.isEnabled !== false;
-      for(const mesh of group.children)if(mesh.position.z>=0)mesh.position.z=surfaceDepths.get(platform.id);
+      const bias = surfaceDepths.get(platform.id);
+      if (this.world.course) {
+        // 斜向台面自己排了前后层次，这里只把整块略微错开，避免上下层抢同一个深度。
+        for (const mesh of group.children) if (mesh.position.z >= 0) mesh.position.z += bias * 0.2;
+      } else {
+        for (const mesh of group.children) if (mesh.position.z >= 0) mesh.position.z = bias;
+      }
       this.scene.add(group); this.platformViews.set(platform.id, group);
       if ((platform.isCheckpoint && !platform.isFinish) || (this.world.course && platform.isFinish)) {
         const big = !!(this.world.course && platform.isFinish);
         const x = big ? platform.x : platform.x - platform.width / 2 + 1;
-        this.sprite(this.flagMaterial, x, platform.y + (big ? 2.1 : 1.15), big ? 2.8 : 1.4, big ? 4.2 : 2.2, -0.4);
+        const flagY = platform.y + (big ? 2.1 : 1.15);
+        const flag = this.sprite(this.flagMaterial, x, flagY, big ? 2.8 : 1.4, big ? 4.2 : 2.2, this.world.course ? 0.5 : -0.4);
+        if (this.world.course) (this.courseMarkers ??= []).push({ mesh: flag, platformId: platform.id, x, y: flagY, z: platform.z || 0, bias: 0.9 });
       }
     }
     for (const h of this.world.hazards || []) {
@@ -441,20 +461,19 @@ export class GardenEngine {
   resize() {
     const width = this.host.clientWidth, height = this.host.clientHeight;
     if (!width || !height) return;
+    if (this.world?.course) this.renderer.setPixelRatio?.(this.coursePixelRatio());
     this.renderer.setSize(width, height);
     const aspect = width / height;
-    this.frameView = this.world.course ? courseFrame(width, height) : null;
+    this.frameView = null;
     const halfHeight = this.world.expedition ? ({family:14.8,snow:12.5}[this.level.id] || 9) : 9;
     const halfWidth = this.frameView?.right ?? Math.max(12, halfHeight * aspect);
     this.camera.left = -halfWidth; this.camera.right = halfWidth;
     this.camera.top = halfWidth / aspect; this.camera.bottom = -halfWidth / aspect; this.camera.updateProjectionMatrix();
-    if (this.world.course) {
-      this.courseLens?.resize(this.renderer, this.camera, this.frameView);
-      this.snapCamera();
-    } else if (!this.isReady) this.cameraX = Math.min(16, halfWidth - 4);
+    if (this.world.course) this.applyPaintedCamera();
+    else if (!this.isReady) this.cameraX = Math.min(16, halfWidth - 4);
   }
   keyDown(event) {
-    if (this.world?.course && [SWITCH_KEY.code, 'KeyK', 'KeyL'].includes(event.code)) return;
+    if (this.world?.course && (event.code === SWITCH_KEY.code || event.code === 'KeyK')) return;
     this.heldKeys.add(event.code);
     // 换武器随时可用：暂停或弹窗里按 Q 一样能换，不用进搭配页。
     if (event.code === SWITCH_KEY.code) {
@@ -470,32 +489,44 @@ export class GardenEngine {
       // 站在摊位前，“上”用来买东西，不跳。门是跳上去就进。
       const player = this.players[0];
       const isFlying = !!this.adventure.effects?.hotAirBalloon;
-      if (event.code === 'KeyL' || (isFlying ? event.code === 'Space' : ['KeyW', 'ArrowUp'].includes(event.code)) && this.canInteract()) this.isInteracting = true;
-      else if (event.code === 'Space' || !player.grip && !player.launch?.isDrop && (event.code === 'KeyW' || this.players.length === 1 && event.code === 'ArrowUp')) this.jumps[0] = true;
+      if (!this.world?.course && (event.code === 'KeyL' || (isFlying ? event.code === 'Space' : ['KeyW', 'ArrowUp'].includes(event.code)) && this.canInteract())) this.isInteracting = true;
+      else if (this.world?.course ? event.code === 'Space' : (event.code === 'Space' || !player.grip && !player.launch?.isDrop && (event.code === 'KeyW' || this.players.length === 1 && event.code === 'ArrowUp'))) this.jumps[0] = true;
     }
     this.keys.add(event.code);
   }
   setTouch(action, isPressed) {
-    if (this.world?.course && !['left','right','jump','drop','attack'].includes(action)) return;
+    if (this.world?.course && !['left','right','jump','drop','attack','up','use'].includes(action)) return;
     if(!isPressed)this.heldKeys?.delete(`touch:${action}`);
     if (this.isPaused) return;
     if(isPressed)this.heldKeys?.add(`touch:${action}`);
+    // 新跳台的「藏」只记按下和松开，不走旧互动，也不放出技能。
+    if (this.world?.course && action === 'use') {
+      if (isPressed) this.touch.add('use');
+      else this.touch.delete('use');
+      return;
+    }
     if (isPressed && action === 'enter') { this.isInteracting = true; return; }
     if (isPressed && action === 'use') { this.isInteracting = true; return; }
     if (isPressed && action === 'switch') { this.switchWeapon(1); return; }
     if (isPressed) {
       if (!this.touch.has(action)) this.attackPresses.add(action);
       const player = this.players[0];
-      if (!this.touch.has(action) && (action === 'jump' || action === 'drop' && player.ground?.skin !== 'sunlight' && !player.grip && !climbEntryAt(currentRoom(this.world, this.roomState).traversal, player))) this.jumps[0] = true;
+      if (!this.touch.has(action) && (action === 'jump' || !this.world?.course && action === 'drop' && player.ground?.skin !== 'sunlight' && !player.grip && !climbEntryAt(currentRoom(this.world, this.roomState).traversal, player))) this.jumps[0] = true;
       this.touch.add(action);
     }
     else this.touch.delete(action);
   }
   setGamepadInput(input) {
     if (this.isPaused) return;
-    const actions = this.world?.course
-      ? new Set([...(input?.actions || [])].filter(id => ['left','right','up','down'].includes(id) || padPlayIntent(id)))
-      : input?.actions || new Set();
+    // LB 在手柄状态里是 previous。新跳台要先把它收成 use，肩键才不会去换武器。
+    let actions = input?.actions || new Set();
+    if (this.world?.course) {
+      actions = new Set();
+      for (const id of input?.actions || []) {
+        if (id === 'previous') actions.add('use');
+        else if (['left', 'right', 'up', 'down'].includes(id) || padPlayIntent(id)) actions.add(id);
+      }
+    }
     for (const { action } of ATTACK_KEYS) {
       const padAction = action === 'use' ? 'back' : action;
       if (actions.has(padAction) && !this.gamepad.has(padAction)) this.attackPresses.add(action);
@@ -510,11 +541,12 @@ export class GardenEngine {
     if (actions.has(isFlying ? 'confirm' : 'up') && !this.gamepad.has(isFlying ? 'jump' : 'up') && this.canInteract()) this.isInteracting = true;
     this.gamepad = new Set([...actions].map(action => action === 'confirm' ? 'jump' : action === 'down' ? 'drop' : action));
     this.gamepadDirection = input?.direction || 0;
-    this.gamepadVertical = input?.vertical ?? Number(actions.has('up')) - Number(actions.has('down'));
+    const stick = input?.vertical || 0;
+    this.gamepadVertical = this.world?.course ? (stick || Number(actions.has('up')) - Number(actions.has('down'))) : (input?.vertical ?? Number(actions.has('up')) - Number(actions.has('down')));
   }
   releaseGamepad() { this.gamepad?.clear(); this.gamepadDirection = 0; this.gamepadVertical = 0; }
   hasControl(action) { return this.touch.has(action) || this.gamepad?.has(action); }
-  clearInput() { this.releaseGamepad(); this.keys.clear(); this.touch.clear(); this.jumps = [false, false]; this.isInteracting = false; this.attackPresses = new Set(); }
+  clearInput() { this.releaseGamepad(); this.keys.clear(); this.touch.clear(); this.jumps = [false, false]; this.isInteracting = false; this.attackPresses = new Set(); this.courseUseHeld = false; }
   pause(isPaused) { if (!isPaused && (this.survival.phase !== 'alive'||this.combatLoot?.pendingId!=null)) return; this.isPaused = isPaused; if(isPaused)this.callbacks.onSound('pause'); this.clearInput(); this.accumulator = 0; }
   requestPause() { if (!this.isPaused) { this.pause(true); this.callbacks.onPause(); } }
   returnToSafety() {
@@ -627,7 +659,7 @@ export class GardenEngine {
       const player = this.players[0];
       const id = this.survival.character;
       const scale = CHARACTERS[id].height * COURSE_PLAYER_SCALE / 627;
-      return { x: player.x, y: player.y + bodyCenter(id) * scale };
+      return { x: player.x, y: player.y + bodyCenter(id) * scale + (player.z || 0) * OBLIQUE };
     }
     const averageX = this.players.reduce((sum, player) => sum + player.x, 0) / this.players.length;
     const boss=currentBoss(this.world);
@@ -668,12 +700,37 @@ export class GardenEngine {
     const lift = isAscending ? 5.6 : room.look === 'up' ? 5 : room.look === 'down' ? 0.5 : 4;
     return { x, y: averageY + (this.journey.pending ? -4 : lift) };
   }
+  coursePixelRatio() {
+    const device = globalThis.window?.devicePixelRatio || 1;
+    const width = this.host?.clientWidth || 1;
+    const height = this.host?.clientHeight || 1;
+    const fit = Math.sqrt((3840 * 2160) / Math.max(1, width * height));
+    return Math.max(1, Math.min(2, device, fit));
+  }
+  applyPaintedCamera() {
+    const player = this.players[0];
+    const body = player?.painted;
+    if (!body) return;
+    const width = this.host?.clientWidth || 1280;
+    const height = this.host?.clientHeight || 720;
+    const halfH = (BOARD_H / PAINT_ZOOM) / 2 / BOARD_UNIT;
+    const halfW = halfH * (width / height);
+    const hop = Math.max(0, body.hop || 0);
+    const bodyHeight = CHARACTERS[player.character || this.survival?.character || 'sister'].height * COURSE_PLAYER_SCALE;
+    this.cameraX = player.x;
+    this.cameraY = player.y - hop + bodyHeight * COURSE_BODY_MID + hop * COURSE_HOP_FOLLOW;
+    if (typeof this.camera.updateProjectionMatrix !== 'function') return;
+    this.camera.left = -halfW;
+    this.camera.right = halfW;
+    this.camera.top = halfH;
+    this.camera.bottom = -halfH;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(this.cameraX, this.cameraY, 30);
+    this.camera.lookAt(this.cameraX, this.cameraY, 0);
+  }
   updateCamera(delta) {
     if (this.world.course) {
-      // 直接对准本帧人物，避免起跳和落地时镜头慢半拍。正视地图让不同深度的图层对齐。
-      this.snapCamera();
-      this.camera.position.set(this.cameraX, this.cameraY, 30);
-      this.camera.updateMatrixWorld();
+      this.applyPaintedCamera();
       return;
     }
     const { x: targetX, y: targetY } = this.cameraTarget();
@@ -682,7 +739,14 @@ export class GardenEngine {
     this.cameraY = THREE.MathUtils.damp(this.cameraY, targetY, verticalRate, delta);
     this.camera.position.set(this.cameraX + .6, this.cameraY + 3.3, 30); this.camera.lookAt(this.cameraX, this.cameraY, 0);
   }
-  snapCamera() { const target = this.cameraTarget(); this.cameraX = target.x; this.cameraY = target.y; }
+  snapCamera() {
+    if (this.world.course) {
+      this.applyPaintedCamera();
+      return;
+    }
+    const target = this.cameraTarget();
+    this.cameraX = target.x; this.cameraY = target.y;
+  }
   stepRooms(player, powers) {
     const state = this.roomState, world = this.world, room = currentRoom(world, state);
     if (world.field) {
@@ -959,9 +1023,20 @@ export class GardenEngine {
     };
   }
   recoverAt(point) {
+    if (this.world.course && point?.paintedSafe) {
+      const player = this.players[0];
+      const safe = player.painted?.safe || this.world.start.painted;
+      placePaintedPlayer(player, { ...safe, keepRetry: true }, player.safe);
+      return false;
+    }
+    if (this.world.course && this.platforms[point?.platformId]?.painted) {
+      const platform = this.platforms[point.platformId];
+      placePaintedPlayer(this.players[0], platform.painted, platform);
+      return false;
+    }
     const platform = this.platforms[point.platformId];
     const isCargoReturned = !!this.world.field && recoverFieldCargo(this.world, this.roomState, platform, this.elapsed);
-    rescue(this.players[0], platform, platform.x + point.offsetX);
+    rescue(this.players[0], platform, platform.x + point.offsetX, (platform.z || 0) + (point.offsetZ || 0));
     return isCargoReturned;
   }
   hurt(isFall = false, amount = 10, source) {
@@ -970,7 +1045,7 @@ export class GardenEngine {
     const beforeLife = this.survival.hp;
     if (isFall && this.difficulty.isFallFree) {
       // 轻松档掉坑不扣血，只送回刚才站稳的地方；这间房的“没掉坑”那颗星照样没有。
-      const point=revivalPoint(player,this.platforms,true);
+      const point=this.world.course ? { paintedSafe: true } : revivalPoint(player,this.platforms,true);
       const isCargoReturned = this.recoverAt(point);player.protection=1;
       recordHurt(this.roomState,true,false);this.callbacks.onSound('player-hurt');
       this.publish(isCargoReturned ? '甜品还在，带着它再上车吧！' : '掉下去了，回到刚才站的地方。');
@@ -987,7 +1062,7 @@ export class GardenEngine {
     if (['hurt','death'].includes(result)) recordHurt(this.roomState, isFall, result === 'death');
     if(['shield','armor','courage'].includes(result))for(const hit of shieldCounter(this.adventure,player,this.world.enemies,this.elapsed))this.recordHit(hit);
     const lostHp = Math.max(0, beforeLife - this.survival.hp);
-    this.damageNumbers.push({id:++this.damageSequence,x:player.x,y:player.y+2.5,at:this.elapsed,damage:lostHp,isPlayer:true,blocked:['armor','shield','courage'].includes(result)?amount:0});
+    this.damageNumbers.push({id:++this.damageSequence,x:player.x,y:player.y+2.5,z:player.z||0,at:this.elapsed,damage:lostHp,isPlayer:true,blocked:['armor','shield','courage'].includes(result)?amount:0});
     if (powers.cotton) player.knockVx *= 0.25;
     if (result === 'courage') player.protection = Math.max(player.protection, 4);
     if (result === 'hurt' && powers.breeze) {
@@ -1006,7 +1081,7 @@ export class GardenEngine {
       this.pause(true);
       this.publish(this.survival.lives ? (this.world.course ? `扣掉一条命，还剩 ${this.survival.lives} 条。从小红旗继续。` : `扣掉一条命，还剩 ${this.survival.lives} 条。`) : '生命用完了，这次冒险结束。');
     }
-    if(isFall && result !== 'death'){this.recoverAt(revivalPoint(player,this.platforms,true));player.protection=1;}
+    if(isFall && result !== 'death'){this.recoverAt(this.world.course ? { paintedSafe: true } : revivalPoint(player,this.platforms,true));player.protection=1;}
     this.callbacks.onSound(result==='death'?'life-lost':['shield','armor','courage'].includes(result)?'block':'player-hurt');
     this.callbacks.onLifeChange?.(this.snapshot());
   }
@@ -1014,12 +1089,12 @@ export class GardenEngine {
     if (!reviveSurvival(this.survival)) return false;
     const isCargoReturned = this.recoverAt(this.revival || revivalPoint(this.players[0], this.platforms, true));
     if (this.world.course) {
-      const boss = currentBoss(this.world);
+      const boss = this.world.enemies.find(enemy => enemy.isBoss && !enemy.isDefeated);
       if (boss) {
         Object.assign(boss, { isDormant: true, isWarning: false, attackStage: 'rest', attackTime: 0, progress:0 });
         this.world.course.gust = 0;
         this.waves = [];
-        this.enemyShots = this.enemyShots.filter(shot => shot.bossId !== boss.id);
+        this.enemyShots = [];
       }
       this.snapCamera();
     }
@@ -1053,6 +1128,7 @@ export class GardenEngine {
       this.publish('热气球时间到，往平台上落吧！');
     }
     if (!this.world.course && useRecovery(this.adventure, this.survival, upgradePower(this.adventure))) this.publish('回血 +10！');
+    if (this.world.course) syncPaintedCourse(this.world, this.players[0]);
     // 同屏主动出手的怪最多 3 只。
     const attackBounds = this.attackBounds();
     const practiceEnd = activeRoom.traversal?.practiceUntilX;
@@ -1068,18 +1144,37 @@ export class GardenEngine {
     if (nextBoss?.arenaKind && nextBoss.attackStage==='weak' && previousStage!=='weak') this.callbacks.onSound('flower');
     if (nextBoss?.attackStage === 'warning' && previousStage !== 'warning') this.callbacks.onSound('boss-warning');
     // 即使从高路跳过小红旗，首领战也能从场外再试。
-    if (this.world.course && nextBoss && !previousBoss) {
-      this.checkpointId = this.world.bossArenas[nextBoss.arenaId].checkpointId;
-      this.callbacks.onCheckpoint?.(this.snapshot());
+    // 原画在 stepBosses 前已按第 9 幅唤醒首领，previousBoss 已有值；旗号不同或首次激活时补记，相同则不存盘。
+    if (this.world.course && nextBoss) {
+      const flagId = this.world.bossArenas[nextBoss.arenaId].checkpointId;
+      if (!previousBoss || this.checkpointId !== flagId) {
+        if (this.checkpointId !== flagId) this.checkpointId = flagId;
+        this.callbacks.onCheckpoint?.(this.snapshot());
+      }
     }
     const spawned = [];
     const icicles = this.waves.length ? icicleTargets(this.world, this.roomState.roomId, this.elapsed) : [];
+    const courseShotBounds = this.world.course ? {
+      left: this.players[0].x - 52, right: this.players[0].x + 52,
+      bottom: this.players[0].y - 32, top: this.players[0].y + 32,
+    } : attackBounds;
     for (const wave of this.waves) {
-      if (wave.isCourseShot && wave.kind === 'boomerang' && !wave.isReturning) {
-        wave.throwBounds = attackBounds;
-        wave.throwX ??= this.players[0].x;
+      if (wave.isCourseShot) {
+        const body = this.players[0];
+        const aimX = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+        const aimY = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+        let ax = aimX || this.gamepadDirection || 0;
+        let ay = aimY || (this.world.course ? this.gamepadVertical || 0 : 0);
+        const aim = Math.hypot(ax, ay) || 1;
+        wave.aimX = ax / aim;
+        wave.aimY = ay / aim;
+        wave.throwX = body.x;
+        wave.throwY = body.y;
       }
-      if (wave.isCourseShot && wave.flightBounds) wave.flightBounds = attackBounds;
+      if (wave.isCourseShot && wave.kind === 'boomerang' && !wave.isReturning) {
+        wave.throwBounds = courseShotBounds;
+      }
+      if (wave.isCourseShot && wave.flightBounds) wave.flightBounds = courseShotBounds;
       const isPreparingThrow = wave.isWindingUp && !wave.slope;
       // 宽屏光刃可能越过玩家周围的物理更新范围，命中不能只检查 nearby。
       const result = stepAdventureWave(wave, this.world.enemies, platforms, STEP, this.elapsed, this.players[wave.ownerIndex ?? 0], this.enemyShots, icicles);
@@ -1108,22 +1203,42 @@ export class GardenEngine {
       const manualUp = this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touch.has('up');
       const down = manualDown || this.hasControl('drop');
       const up = manualUp || this.hasControl('up');
+      const isCourse = !!this.world.course;
       const previousY = player.y, wasGrounded = player.isGrounded;
       const wasClimbing = !!player.grip;
       const powers = upgradePower(this.adventure, index);
       const speedMultiplier = (player.inkUntil > this.elapsed ? 0.65 : 1) * (1 + (!player.isGrounded ? (powers.air || 0) * 0.05 : 0) + (player.hasteUntil > this.elapsed ? 0.12 : 0));
-      const isBraking = powers.feather && !wasGrounded && !down && player.vy < -3 && (this.keys.has('Space') || this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.hasControl('jump'));
+      const jumpHeld = isCourse ? (this.keys.has('Space') || this.hasControl('jump')) : (this.keys.has('Space') || this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.hasControl('jump'));
+      const isBraking = powers.feather && !wasGrounded && !down && player.vy < -3 && jumpHeld;
       if (isBraking) player.vy = -3;
       player.fallPeak = wasGrounded || wasClimbing || isBraking || player.vy > 0 ? player.y : Math.max(player.fallPeak ?? player.y, player.y);
       const isManualHorizontal = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].some(key => this.keys.has(key)) || this.touch.has('left') || this.touch.has('right');
       const isFlying = !!powers.balloonFlight;
-      let vertical = Number(up) - Number(down);
-      if (isFlying) vertical = manualUp || manualDown ? Number(manualUp) - Number(manualDown) : this.gamepadVertical || 0;
-      if (activeRoom.wind && !isFlying) pushInWind(activeRoom,this.roomState.field,player,STEP);
-      const bounds = this.roomBounds();
-      if (isFlying) bounds.maxY = nextBoss ? this.world.bossArenas[nextBoss.arenaId].y + 7 : balloonCeiling(activeRoom, player);
-      const held = !down && (this.keys.has('Space') || this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.hasControl('jump'));
-      const result = stepTraversal(player, { course: this.world.course, elapsed: this.elapsed, held, direction: isManualHorizontal ? Number(right) - Number(left) : (this.gamepadDirection || 0), vertical, speedMultiplier, isFlying, jump: this.jumps[index] && !down, drop: this.jumps[index] && down }, platforms, this.platforms, STEP, { isFiniteLife: true, ...bounds }, activeRoom.traversal);
+      let result;
+      if (isCourse) {
+        const ax = isManualHorizontal ? Number(right) - Number(left) : (this.gamepadDirection || 0);
+        let ay = Number(manualUp) - Number(manualDown);
+        if (!manualUp && !manualDown) ay = this.gamepadVertical || Number(this.gamepad?.has('up')) - Number(this.gamepad?.has('drop'));
+        const useHeld = this.keys.has('KeyL') || this.hasControl('use');
+        const use = useHeld && !this.courseUseHeld;
+        this.courseUseHeld = useHeld;
+        const sceneBefore = player.painted?.scene;
+        result = stepPaintedCourse(this.world, player, { x: ax, y: ay, jump: this.jumps[index], held: jumpHeld, speed: speedMultiplier, use }, STEP);
+        // 本帧从其他幅走进第 9 幅时记下战前旗，跳过第 8 段红旗也能从这里重试。
+        const bossArena = this.world.bossArenas?.[0];
+        const bossHere = bossArena && this.world.enemies[bossArena.bossId - 1];
+        if (sceneBefore !== 9 && player.painted?.scene === 9 && bossArena && !bossHere?.isDefeated && this.checkpointId !== bossArena.checkpointId) {
+          this.checkpointId = bossArena.checkpointId;
+          this.callbacks.onCheckpoint?.(this.snapshot());
+        }
+      } else {
+        let vertical = Number(up) - Number(down);
+        if (isFlying) vertical = manualUp || manualDown ? Number(manualUp) - Number(manualDown) : this.gamepadVertical || 0;
+        if (activeRoom.wind) pushInWind(activeRoom, this.roomState.field, player, STEP);
+        const bounds = this.roomBounds();
+        if (isFlying) bounds.maxY = nextBoss ? this.world.bossArenas[nextBoss.arenaId].y + 7 : balloonCeiling(activeRoom, player);
+        result = stepTraversal(player, { course: this.world.course, elapsed: this.elapsed, held: !down && jumpHeld, direction: isManualHorizontal ? Number(right) - Number(left) : (this.gamepadDirection || 0), vertical, depth: 0, speedMultiplier, isFlying, jump: this.jumps[index] && !down, drop: this.jumps[index] && down }, platforms, this.platforms, STEP, { isFiniteLife: true, ...bounds }, activeRoom.traversal);
+      }
       this.jumps[index] = false;
       if (isFlying || result.isJumped || result.isDropped || player.grip) player.fallPeak = player.y;
       if (result.isTraversed) {
@@ -1174,8 +1289,12 @@ export class GardenEngine {
         this.skillEffects.burst(player.x, player.y + 0.5, this.elapsed);
       }
       while (this.visited.has(this.furthestPlatform+1)) this.furthestPlatform++;
-      this.stepPlayerAttack(player, index, powers, attackBounds);
-      for (const hazard of this.world.hazards) if (touchingHazard(player,hazard,this.elapsed)) { player.protection=1; this.hurt(false,15); if(this.survival.phase!=='alive')return; }
+      // 斜俯视镜头很近，追踪武器按整张画打，不能只打镜头里那一小块。
+      const shotBounds = this.world.course
+        ? { left: player.x - 52, right: player.x + 52, bottom: player.y - 32, top: player.y + 32 }
+        : attackBounds;
+      this.stepPlayerAttack(player, index, powers, shotBounds);
+      for (const hazard of this.world.hazards) if (!this.world.course && touchingHazard(player,hazard,this.elapsed)) { player.protection=1; this.hurt(false,15); if(this.survival.phase!=='alive')return; }
       const hpBeforeSupply = this.survival.hp;
       const supply = takeRoomSupply(this.world,this.claimedSupplies,player,this.survival,this.adventure,powers);
       if (supply) {
@@ -1188,10 +1307,10 @@ export class GardenEngine {
         this.publish({ hotAirBalloon: '坐上热气球啦！上下左右飞，松开就停。', piece: '找到一块画片！', medkit, life: '血瓶 +1 条命！' }[supply.kind]);
         this.callbacks.onLifeChange?.(this.snapshot());
       }
-      for (const sw of this.world.switches) if (!sw.isOpen && player.ground?.id === sw.platformId && Math.abs(player.x-sw.x)<1) {
+      for (const sw of this.world.switches) if (!this.world.course && !sw.isOpen && player.ground?.id === sw.platformId && Math.abs(player.x-sw.x)<1) {
         sw.isOpen=true; this.platforms[sw.bridgeId].isEnabled=true; this.publish('星星亮了，小桥打开啦！');
       }
-      for (const spring of this.world.springs) if (!isFlying && touchSpring(player, spring)) {
+      for (const spring of this.world.springs) if (!this.world.course && !isFlying && touchSpring(player, spring)) {
         this.springViews.get(spring).userData.pressedAt=this.elapsed;
         this.callbacks.onSound('jump'); this.publish('弹簧花送你跳高高！');
       }
@@ -1209,7 +1328,7 @@ export class GardenEngine {
         const nearbyShots = this.enemyShots.filter(shot => shot.isActive && Math.hypot(shot.x-player.x, shot.y-player.y-0.8) < 4).slice(0,3);
         if (nearbyShots.length) { nearbyShots.forEach(shot => { shot.isActive = false; }); this.adventure.resources.cleanseCooldown = 8; this.talentEffect = { x:player.x, y:player.y+1, at:this.elapsed, isShield:true }; }
       }
-      for (const shot of this.enemyShots) if (shot.isActive && Math.abs(shot.x-player.x) < 0.9 && (['ink','vine','shock'].includes(shot.kind) ? player.y <= shot.y+0.45 && player.y+1.65 >= shot.y : Math.abs(shot.y-player.y-0.8) < 1)) {
+      for (const shot of this.enemyShots) if (shot.isActive && overlapsDepth(player, shot) && Math.abs(shot.x-player.x) < 0.9 && (['ink','vine','shock'].includes(shot.kind) ? player.y <= shot.y+0.45 && player.y+1.65 >= shot.y : Math.abs(shot.y-player.y-0.8) < 1)) {
         if (shot.kind === 'ink') { player.inkUntil = this.elapsed+0.6; continue; }
         if (player.protection > 0) continue;
         shot.isActive = false; player.protection = 1 + (powers.shield || 0); player.knockTime = 0.2; player.knockVx = Math.sign(shot.vx) * 3;
@@ -1217,13 +1336,13 @@ export class GardenEngine {
       }
       for (const treasure of this.world.treasures.filter(nearby)) {
         const view = this.treasureViews.get(treasure.id);
-        if (!view.isCollected && view.growingPlatform?.isEnabled !== false && Math.abs(player.x - treasure.x) < 0.9 + (powers.magnet || 0) * 1.4 && Math.abs(player.y + 0.9 - treasure.y) < 1.25 + (powers.magnet || 0) * 0.9) {
+        if (!view.isCollected && view.growingPlatform?.isEnabled !== false && overlapsDepth(player, treasure) && Math.abs(player.x - treasure.x) < 0.9 + (powers.magnet || 0) * 1.4 && Math.abs(player.y + 0.9 - treasure.y) < 1.25 + (powers.magnet || 0) * 0.9) {
           view.isCollected = true; view.mesh.visible = false; this.collected++;
           this.collectedIds.push(treasure.id);
           if (this.world.course && view.kind === 'rainbow') this.adventure.rainbowRemaining = 15;
           const isGrown = !this.world.course && collectGrowth(this.adventure,this.survival);
           const item = COLLECTIBLES[view.kind];
-          this.pickups.push({ id: treasure.id, kind: view.kind, points: item.points, x: treasure.x, y: treasure.y + (this.world.course ? 2.4 : 1), at: this.elapsed });
+          this.pickups.push({ id: treasure.id, kind: view.kind, points: item.points, x: treasure.x, y: treasure.y + (this.world.course ? 2.4 : 1), z: treasure.z || 0, at: this.elapsed });
           this.callbacks.onSound('flower');
           // 拾取点已经显示分值，顶部留给下一跳的提示。
           if (this.world.course) this.publish();
@@ -1344,7 +1463,7 @@ export class GardenEngine {
       else {
         const sequence=++this.damageSequence,lane=sequence%3;
         this.damageNumbers=this.damageNumbers.filter(item=>item.enemyId!==hit.enemy.id||item.lane!==lane);
-        this.damageNumbers.push({id:sequence,enemyId:hit.enemy.id,lane,count:1,x:hit.enemy.x+(lane-1)*1.8,y:hit.enemy.y+hit.enemy.height+.25+(lane%2)*.7,at:this.elapsed,damage:hit.damage || 0,blocked:hit.blocked || 0,isBoss:!!hit.enemy.isBoss});
+        this.damageNumbers.push({id:sequence,enemyId:hit.enemy.id,lane,count:1,x:hit.enemy.x+(lane-1)*1.8,y:hit.enemy.y+hit.enemy.height+.25+(lane%2)*.7,z:hit.enemy.z||0,at:this.elapsed,damage:hit.damage || 0,blocked:hit.blocked || 0,isBoss:!!hit.enemy.isBoss});
       }
     }
     if(hit.isDefeated)this.rewardEnemy(hit.enemy);
@@ -1353,7 +1472,7 @@ export class GardenEngine {
     if (this.defeatedIds.includes(enemy.id)) return;
     this.defeatedIds.push(enemy.id); enemy.defeatedAt=this.elapsed;
     const points = enemy.points + (enemy.drop ? COLLECTIBLES[enemy.drop].points : 0);
-    this.pickups.push({ id: 'enemy-' + enemy.id, kind: enemy.drop, points, x: enemy.x, y: enemy.y + 2, at: this.elapsed });
+    this.pickups.push({ id: 'enemy-' + enemy.id, kind: enemy.drop, points, x: enemy.x, y: enemy.y + 2, z: enemy.z || 0, at: this.elapsed });
     if (enemy.isBoss) for (const shot of this.enemyShots) if (shot.bossId === enemy.id) shot.isActive = false;
     if (this.world.course) {
       if (enemy.isBoss) this.callbacks.onSound('boss-defeat');
@@ -1402,10 +1521,18 @@ export class GardenEngine {
       rungBells: this.world.course?.bells?.map(b => b.openedAt),
       brokenIcicles: this.world.hazards.filter(hazard => hazard.isBroken).map(hazard => hazard.id),
       enemies:this.world.enemies.map(saveEnemy),
-      players:this.players.map(p=>({safeId:p.safe.id,safeX:p.safeX,recoveries:p.recoveries,facing:p.facing,protection:p.protection,shotRemaining:Math.max(0,(p.nextShot || 0)-this.elapsed),inkRemaining:Math.max(0,(p.inkUntil || 0)-this.elapsed),
+      players:this.players.map(p=>({safeId:p.safe.id,safeX:p.safeX,safeZ:p.safeZ,recoveries:p.recoveries,facing:p.facing,protection:p.protection,shotRemaining:Math.max(0,(p.nextShot || 0)-this.elapsed),inkRemaining:Math.max(0,(p.inkUntil || 0)-this.elapsed),
         ...(this.adventure.effects?.hotAirBalloon && !p.isGrounded && !p.crawl && this.survival.phase === 'alive' ? { balloonPosition: { x: p.x, y: p.y } } : {}),
         ...(this.world.field && p.isGrounded && p.ground?.isMoving ? {ride:{id:p.ground.id,offset:p.x-p.ground.x}} : {}),
         companionRemaining: Math.max(0, (p.nextCompanion || 0) - this.elapsed),
+        ...(p.painted ? { painted: (() => {
+          const airborne = !p.painted.grounded || p.painted.flight || p.painted.vine || p.painted.rope;
+          const spot = airborne ? (p.painted.safe || p.painted) : p.painted;
+          const bells = p.painted.bells;
+          const rung = bells instanceof Set || Array.isArray(bells) ? [...bells].filter(n => Number.isInteger(n)) : [];
+          const pathTo = Number.isInteger(spot.pathTo) && spot.pathTo > 0 ? spot.pathTo : 0;
+          return { scene: spot.scene, u: spot.u, v: spot.v, bells: rung, ...(pathTo ? { pathTo } : {}) };
+        })() } : {}),
         weaponCycles:{...p.weaponCycles},weaponShots:Object.fromEntries(Object.entries(p.weaponShots || {}).map(([id,value])=>[id,Math.max(0,value-this.elapsed)]))}))};
   }
   restoreState(state) {
@@ -1451,7 +1578,8 @@ export class GardenEngine {
     moveCampaignPlatforms(this.world.lifts,this.elapsed);
     this.players.forEach((p,i)=>{
       const saved=state.players[i];
-      rescue(p,this.platforms[saved.safeId],saved.safeX);p.recoveries=saved.recoveries;p.facing=saved.facing;
+      const home = this.platforms[saved.safeId];
+      rescue(p,home,saved.safeX,saved.safeZ ?? home.z ?? 0);p.recoveries=saved.recoveries;p.facing=saved.facing;
       if (saved.ride && this.world.field) {
         const deck=this.platforms[saved.ride.id];
         Object.assign(p,{ground:deck,x:deck.x+saved.ride.offset,y:deck.y});
@@ -1465,6 +1593,26 @@ export class GardenEngine {
         const pending = this.waves.find(w=>w.isWindingUp && !w.slope);
         p.throwAt = pending ? this.elapsed - pending.age : -1;
         p.throwDirection = pending?.direction ?? p.facing;
+        const home = this.platforms[saved.safeId];
+        const id = this.world.course.id;
+        const savedFoot = saved.painted;
+        const scene = savedFoot?.scene;
+        const pathTo = Number.isInteger(savedFoot?.pathTo) && savedFoot.pathTo > 0 ? savedFoot.pathTo : 0;
+        const onBoard = pathTo === 0 && paintedContains(id, scene, savedFoot?.u, savedFoot?.v);
+        const onPath = pathTo > 0 && isOnPaintedPath(id, scene, pathTo, savedFoot?.u, savedFoot?.v);
+        const onLand = Number.isInteger(scene) && !!PAINTED_ROUTES[id]?.[scene - 1]
+          && Number.isFinite(savedFoot.u) && Number.isFinite(savedFoot.v)
+          && (onBoard || onPath);
+        const foot = onLand ? { ...savedFoot, pathTo } : (home?.painted || this.world.start.painted);
+        p.courseId = id;
+        placePaintedPlayer(p, foot, home);
+        if (foot?.scene >= 10) {
+          const from = PAINTED_DETOURS[id]?.[foot.scene - 10]?.from;
+          if (Number.isInteger(from)) p.painted.detourFrom = from;
+        }
+        const rung = savedFoot?.bells;
+        if (rung instanceof Set || Array.isArray(rung)) p.painted.bells = new Set([...rung].filter(n => Number.isInteger(n)));
+        syncPaintedCourse(this.world, p);
       }
       p.nextShot=this.elapsed+(saved.shotRemaining || 0);p.inkUntil=this.elapsed+(saved.inkRemaining || 0);
       p.nextCompanion = saved.companionRemaining ? this.elapsed + saved.companionRemaining : 0;
@@ -1477,18 +1625,24 @@ export class GardenEngine {
   }
   snapshot() {
     this.pickups = this.pickups.filter(pickup => this.elapsed - pickup.at < 2.2);
+    const anchorZ = this.world.course ? (this.players[0].z || 0) : 0;
+    const project = (x, y, z = 0) => {
+      const px = this.world.course ? projectX(x, z, anchorZ) : x;
+      const py = this.world.course ? liftY(y, z) : y;
+      const point = this.screenPoint(new THREE.Vector3(px, py, 0.5));
+      return { x: (point.x + 1) * 50, y: (1 - point.y) * 50 };
+    };
     const pickups = this.pickups.map(pickup => {
-      const position = this.screenPoint(new THREE.Vector3(pickup.x, pickup.y, 0.5));
-      return { id: pickup.id, kind: pickup.kind, points: pickup.points, x: (position.x + 1) * 50, y: (1 - position.y) * 50 };
+      const position = project(pickup.x, pickup.y, pickup.z || 0);
+      return { id: pickup.id, kind: pickup.kind, points: pickup.points, x: position.x, y: position.y };
     });
     const score=campaignScore(this.world,this.collectedIds,this.defeatedIds,this.isCompleted,(this.stage || this.level).bonus);
-    const project = (x, y) => { const p = this.screenPoint(new THREE.Vector3(x, y, 0.5)); return { x: (p.x + 1) * 50, y: (1 - p.y) * 50 }; };
     this.damageNumbers=this.damageNumbers.filter(hit=>this.elapsed-hit.at<1.1).slice(-24);
     const boss = bossStatus(this.world, this.elapsed);
     const common = {
       boss, bossTarget: !this.world.course && boss?.warning ? project(boss.warningX, boss.warningY) : null,
       ...score, survival: structuredClone(this.survival), skillRevision: this.adventure.revision,
-      damageNumbers: this.damageNumbers.map(hit => ({...hit, ...project(hit.x,hit.y+(this.elapsed-hit.at)*1.4)})),
+      damageNumbers: this.damageNumbers.map(hit => ({...hit, ...project(hit.x,hit.y+(this.elapsed-hit.at)*1.4,hit.z||0)})),
       requiredFlowers: this.world.requiredFlowers, totalProgress: this.world.zones.length,
       defeatedIds: [...this.defeatedIds], flowers: this.collected, collectedIds: [...this.collectedIds], pickups,
       distance: this.distance, gardens: this.furthestPlatform, platform: this.furthestPlatform, seconds: Math.floor(this.elapsed),
@@ -1501,10 +1655,8 @@ export class GardenEngine {
       adventure: { difficulty: this.adventure.difficulty },
       courseName: this.world.course.name,
       // 回头和从红旗续玩时跟随当前位置，打赢首领并踩到终点才算走完。
-      coursePercent: this.isCompleted ? 100 : Math.max(0, Math.min(99, Math.floor(
-        100 * (this.players[0].x - this.world.start.x) / (this.world.finish.x - this.world.start.x)
-      ))),
-      rooms: { roomId: 0, courseHint: motionHint(this.world.course, this.players[0], this.elapsed) },
+      coursePercent: this.isCompleted ? 100 : coursePaintedPercent(this.players[0]),
+      rooms: { roomId: 0, courseHint: coursePaintedHint(this.world, this.players[0]) },
       rainbowSeconds: Math.ceil(this.adventure.rainbowRemaining || 0),
       pieceCount: this.claimedSupplies.filter(id => id.startsWith('piece:')).length,
     };
@@ -1551,6 +1703,10 @@ export class GardenEngine {
         this.backdrops[0].position.set(this.cameraX, this.cameraY, -18);
         this.backdrops[0].scale.set(width, width * 9/16, 1);
         this.courseView.update();
+        if (this.paintedView && this.players[0].painted) {
+          this.paintedView.show(this.world.course.id, this.players[0].painted.scene);
+          this.paintedView.update(this);
+        }
       } else this.backdrops.forEach(mesh => { mesh.position.x = this.cameraX; mesh.position.y=this.cameraY-(this.world.valley ? .55 : this.isNewLandscape ? 2 : 1); const aspect=mesh.material.map.image.width/mesh.material.map.image.height;const width=this.isNewLandscape ? Math.max(this.camera.right*2+1,(this.camera.top*2+1)*aspect) : Math.max(44,this.camera.right*2+8,(this.camera.top*2+8)*aspect);mesh.scale.set(width,width/aspect,1); });
       const isInCave = !!this.players[0].safe?.isCave;
       const caveId = this.players[0].safe?.caveId;
@@ -1558,10 +1714,29 @@ export class GardenEngine {
         if (item.kind !== 'hotAirBalloon') continue;
         const view = this.supplyViews.get(item.id);
         view.visible = !isInCave && this.platforms[item.platformId].roomId === this.roomState.roomId && !this.claimedSupplies.includes(item.id);
-        if (view.visible && !this.isReducedMotion) view.position.y = item.y + Math.sin(this.elapsed * 2.4) * .12;
+        if (view.visible && !this.isReducedMotion && !this.world.course) view.position.y = item.y + Math.sin(this.elapsed * 2.4) * .12;
       }
-      for (const mesh of this.backdrops) mesh.visible = !isInCave;
-      for (const p of this.platforms) {const view=this.platformViews.get(p.id);view.position.set(p.x,p.y,0);view.rotation.z=Math.atan(p.slope || 0);if(p.collapseAt!==undefined&&this.elapsed<p.collapseAt)view.position.y+=Math.sin(this.elapsed*40)*.04;view.visible=!!p.isCave===isInCave && p.caveId===caveId && p.isEnabled!==false && Math.abs(p.x-this.cameraX)<this.camera.right+p.width/2+12 && Math.abs(p.y-this.cameraY)<this.camera.top+12;}
+      for (const mesh of this.backdrops) mesh.visible = !isInCave && !this.world.course;
+      const anchorZ = this.world.course ? (this.players[0].z || 0) : 0;
+      for (const p of this.platforms) {const view=this.platformViews.get(p.id);if(this.world.course){placeAt(view,p.x,p.y,p.z,anchorZ);view.rotation.z=0;}else{view.position.set(p.x,p.y,0);view.rotation.z=Math.atan(p.slope || 0);}if(p.collapseAt!==undefined&&this.elapsed<p.collapseAt)view.position.y+=Math.sin(this.elapsed*40)*.04;view.visible=!this.world.course && !!p.isCave===isInCave && p.caveId===caveId && p.isEnabled!==false && Math.abs(p.x-this.cameraX)<this.camera.right+p.width/2+12 && Math.abs(p.y-this.cameraY)<this.camera.top+(this.world.course?18:12);}
+      if (this.world.course) {
+        for (const marker of this.courseMarkers || []) {
+          const platform = this.platforms[marker.platformId];
+          const spot = platform?.painted;
+          if (!spot) { marker.mesh.visible = false; continue; }
+          const home = paintWorld(this.world.course.id, spot.scene, spot.u, spot.v);
+          marker.mesh.position.set(home.x, home.y + 1.1, 0.9);
+          marker.mesh.visible = Math.abs(home.x - this.cameraX) < this.camera.right + 8
+            && Math.abs(home.y - this.cameraY) < this.camera.top + 8;
+        }
+        for (const supply of this.world.supplies || []) {
+          const view = this.supplyViews.get(supply.id);
+          if (!view) continue;
+          view.visible = !this.claimedSupplies.includes(supply.id);
+          const bob = supply.kind === 'hotAirBalloon' && view.visible && !this.isReducedMotion ? Math.sin(this.elapsed * 2.4) * .12 : 0;
+          placeAt(view, supply.x, supply.y + bob, supply.z, anchorZ, 0.7);
+        }
+      }
       this.traversalViews?.update(this.roomState.roomId, this.players[0], this.cameraX, this.cameraY, this.camera);
       if (this.netViews) for (const update of this.netViews) update();
       for (const hazard of this.world.hazards) {
@@ -1569,6 +1744,7 @@ export class GardenEngine {
         const floor=this.platforms[hazard.platformId];
         group.visible = !hazard.isBroken && floor.roomId===this.roomState.roomId && floor.caveId===caveId && Math.abs(hazard.x-this.cameraX)<this.camera.right+6;
         if (exhaust) exhaust.visible=false;
+        if (this.world.course) placeAt(group, hazard.x, hazard.y + (hazard.kind === 'pendulum' ? hazard.length + 1 : 0), hazard.z, anchorZ, 0.55);
         if (!group.visible || hazard.kind === 'block') continue;
         const state = hazardState(hazard, this.elapsed);
         if (exhaust && state.isActive) {
@@ -1585,6 +1761,10 @@ export class GardenEngine {
           mesh.material.opacity = state.isActive ? 1 : .5;
         }
         mesh.material.color.set(state.isWarning ? '#ffd367' : '#ffffff');
+        if (this.world.course) {
+          const y = hazard.kind === 'icicle' ? group.position.y : hazard.y + (hazard.kind === 'pendulum' ? hazard.length + 1 : 0);
+          placeAt(group, hazard.x, y, hazard.z, this.players[0].z || 0, 0.55);
+        }
       }
       for (const [spring,mesh] of this.springViews) {
         if (mesh.userData.pressedAt===undefined) continue;
@@ -1605,7 +1785,9 @@ export class GardenEngine {
       for (const [shot, view] of this.enemyShotViews) if (!this.enemyShots.includes(shot)) { this.scene.remove(view); this.enemyShotViews.delete(shot); }
       for (const shot of this.enemyShots) {
         if (!this.enemyShotViews.has(shot)) this.enemyShotViews.set(shot, this.sprite(this.enemyShotMaterials[shot.image] || (shot.kind === 'bubble' ? this.skillEffects.materials.bubble : this.starMaterial), shot.x, shot.y, shot.size || .7, shot.size || .7, 1.5));
-        const view=this.enemyShotViews.get(shot);view.position.set(shot.x,shot.y,1.5);
+        const view=this.enemyShotViews.get(shot);
+        if (this.world.course) placeAt(view, shot.x, shot.y, shot.z, anchorZ, 0.35);
+        else view.position.set(shot.x, shot.y, 1.5);
         if(shot.bossId&&!this.isReducedMotion)view.rotation.z=shot.kind==='vine'?Math.sin(shot.age*12)*.1:shot.age*3;
       }
       // 钟、首领和弱点都在人物后方，顶钟和滑索交会时也能看到手脚。
@@ -1627,7 +1809,7 @@ export class GardenEngine {
         const width = pose ? height * pose.map.image.width / pose.map.image.height : size;
         const gripOffset = player.grip && !player.grip.point.side ? width * .37 * player.facing : 0;
         const depth = inArena ? 1.45 : 0.6 + index * 0.2;
-        if (this.world.course) mesh.position.set(this.cameraX, this.cameraY, depth);
+        if (this.world.course) { mesh.position.set(player.x, player.y + height * (pose ? .49 : .43), 1.2); mesh.renderOrder = 6; }
         else mesh.position.set(player.x - gripOffset, player.y + height * (pose ? .49 : .43), depth);
         mesh.rotation.z = !this.isReducedMotion && !this.isPaused && player.grip && (player.grip.isMoving || player.grip.move) ? Math.sin(this.elapsed * 14) * .045 * player.facing : !this.isReducedMotion && !this.isPaused && player.isGrounded ? Math.sin(this.elapsed * 16) * Math.abs(player.vx) * 0.006 : 0;
         if (!this.isReducedMotion && reaching) mesh.rotation.z = player.gliding ? -.013 * player.vx : -.028 * player.vx;
@@ -1644,12 +1826,15 @@ export class GardenEngine {
       if (this.talentView.visible) { this.talentView.material = effect.isShield ? this.rainbowMaterial : this.flowerMaterial; this.talentView.position.set(effect.x, effect.y, 1); this.talentView.rotation.z = Math.sin(this.elapsed * 8) * 0.2; }
       for (const enemy of this.world.enemies) {
         const mesh = this.enemyViews.get(enemy.id);
-        mesh.visible = !enemy.isDormant && !enemy.isHidden && Math.abs(enemy.x-this.cameraX)<this.camera.right+3 && (!enemy.isDefeated || this.elapsed-enemy.defeatedAt<0.4);
+        const courseMargin = this.world.course ? 8 : 3;
+        const onCamera = Math.abs(enemy.x-this.cameraX)<this.camera.right+courseMargin && (!this.world.course || Math.abs(enemy.y-this.cameraY)<this.camera.top+courseMargin);
+        const bossPeek = this.world.course && enemy.isBoss && !enemy.isDefeated;
+        mesh.visible = (bossPeek || (!enemy.isDormant && !enemy.isHidden)) && onCamera && (!enemy.isDefeated || this.elapsed-enemy.defeatedAt<0.4);
         if(enemy.isDefeated) mesh.material=this.burstMaterial;
         mesh.material.opacity=enemy.hitUntil>this.elapsed?(enemy.isBoss?.9:.5):1;
         if (!enemy.isDefeated) mesh.material.color.set(enemy.boundUntil > this.elapsed ? '#e3b7ff' : enemy.slowUntil > this.elapsed ? '#80d6ff' : enemy.isWarning ? '#ffe47a' : '#ffffff');
         const showBar = enemy.showBar ?? (enemy.hp > 1);
-        this.enemyMarkers.get(enemy.id).forEach((marker,i)=>{marker.visible=mesh.visible&&!enemy.isDefeated&&!enemy.isBoss&&(showBar || enemy.isWarning);marker.position.set(enemy.x+(i?0.25:-0.25),enemy.y+enemy.height+0.4,0.6);});
+        this.enemyMarkers.get(enemy.id).forEach((marker,i)=>{marker.visible=mesh.visible&&!enemy.isDefeated&&!enemy.isBoss&&(showBar || enemy.isWarning);if(this.world.course)placeAt(marker,enemy.x+(i?0.25:-0.25),enemy.y+enemy.height+0.4,enemy.z,anchorZ,1.25);else marker.position.set(enemy.x+(i?0.25:-0.25),enemy.y+enemy.height+0.4,0.6);});
         const aspect = mesh.material.map.image.width / mesh.material.map.image.height;
         mesh.scale.set(enemy.height * aspect * enemy.direction, enemy.isDefeated ? 2 : enemy.height * (!enemy.isBoss && showBar ? 1.15 : 1), 1);
         if(enemy.isBoss&&!enemy.isDefeated&&!this.isReducedMotion) {
@@ -1661,10 +1846,18 @@ export class GardenEngine {
           mesh.rotation.z = enemy.attackStage==='weak' ? Math.PI*(this.isReducedMotion ? 1 : Math.min(1,enemy.attackTime/.68)) : 0;
         }
         if (enemy.arenaKind==='castle' && enemy.attackStage==='weak') mesh.rotation.z = 0;
-        mesh.position.set(enemy.x, enemy.y + (enemy.isDefeated ? 0.12 : enemy.height / 2), enemy.isBoss?1:0.5);
+        if (this.world.course) placeAt(mesh, enemy.x, enemy.y + (enemy.isDefeated ? 0.12 : enemy.height / 2), enemy.z, anchorZ, enemy.isBoss ? 0.55 : 0.4);
+        else mesh.position.set(enemy.x, enemy.y + (enemy.isDefeated ? 0.12 : enemy.height / 2), enemy.isBoss ? 1 : 0.5);
       }
       this.roomViews?.update();
-      for (const view of this.treasureViews.values()) { view.mesh.visible=!view.isCollected && view.growingPlatform?.isEnabled !== false && Math.abs(view.mesh.position.x-this.cameraX)<this.camera.right+3; if (!this.isReducedMotion && view.mesh.visible) view.mesh.rotation.z = Math.sin(this.elapsed * 2 + view.mesh.position.x) * 0.08; }
+      for (const [id, view] of this.treasureViews) {
+        const treasure = this.world.treasures.find(item => item && item.id === id);
+        if (this.world.course && treasure) placeAt(view.mesh, treasure.x, treasure.y, treasure.z, anchorZ, 0.5);
+        const treasureNear = Math.abs(view.mesh.position.x-this.cameraX)<this.camera.right+(this.world.course?8:3)
+          && (!this.world.course || Math.abs(view.mesh.position.y-this.cameraY)<this.camera.top+8);
+        view.mesh.visible=!view.isCollected && view.growingPlatform?.isEnabled !== false && treasureNear;
+        if (!this.isReducedMotion && view.mesh.visible) view.mesh.rotation.z = Math.sin(this.elapsed * 2 + view.mesh.position.x) * 0.08;
+      }
       if (time - (this.lastPublish || 0) > 250) { this.publish(); this.lastPublish = time; }
     }
     this.renderScene();

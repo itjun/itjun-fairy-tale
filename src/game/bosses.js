@@ -1,4 +1,5 @@
 import { stepCourseBoss, snowLimit } from './course-bosses.js';
+import { shiftPainted } from './painted-course.js';
 import { findStage } from '../../shared/levels.js';
 import { bossBaseline, bossTargetHp, BOSS_LIVES_BASE } from '../../shared/boss-health.js';
 import { weaponPressure } from './adventure.js';
@@ -18,6 +19,7 @@ function bossSkill(boss) {
 export function currentBoss(world) { return world.enemies.find(e=>e.isBoss && !e.isDefeated && !e.isDormant); }
 export function areBossesDefeated(world) { return (world.bossArenas || []).every(a=>world.enemies[a.bossId-1].isDefeated); }
 export function constrainBossArena(world, player) {
+  if (world.course) return;
   const boss=currentBoss(world);
   if (!boss) return;
   const arena=world.bossArenas[boss.arenaId];
@@ -28,7 +30,7 @@ function releaseBossSkill(boss, arena, skill, shots) {
   const targetX=boss.warningX,targetY=boss.warningY ?? arena.y+.8;
   const speed=skill.speed*.8*(boss.isEnraged?1.1:1),dx=targetX-x,dy=targetY-y;
   const angle=Math.atan2(dy,dx),flight=Math.max(.7,Math.min(3.5,Math.hypot(dx,dy)/speed));
-  const emit=(px,py,vx,vy,extra={})=>shots.push({id:`boss:${boss.id}:${boss.attackIndex}:${shots.length}`,bossId:boss.id,x:px,y:py,vx,vy,gravity:0,age:0,life:6,kind:'boss',image:skill.image,size:1.2,damage:['rain','charge'].includes(skill.kind)?35:['aimed','lob'].includes(skill.kind)?25:20,isActive:true,...extra});
+  const emit=(px,py,vx,vy,extra={})=>shots.push({id:`boss:${boss.id}:${boss.attackIndex}:${shots.length}`,bossId:boss.id,x:px,y:py,z:boss.z||0,depth:0.9,vx,vy,gravity:0,age:0,life:6,kind:'boss',image:skill.image,size:1.2,damage:['rain','charge'].includes(skill.kind)?35:['aimed','lob'].includes(skill.kind)?25:20,isActive:true,...extra});
   const aim=(offset=0,extra={})=>emit(x,y,Math.cos(angle+offset)*speed,Math.sin(angle+offset)*speed,extra);
   if(skill.kind==='aimed') aim(0,{size:1.6});
   if(skill.kind==='fan') for(const offset of [-.24,0,.24]) aim(offset);
@@ -132,8 +134,20 @@ export function bossStatus(world, elapsed) {
     casting:boss.attackStage==='attack'?(boss.hint || `正在施放：${skill.name}`):'',isWeak:boss.attackStage==='weak',hasPhases:!!boss.hasPhases,
     warningX:boss.warningX,warningY:boss.warningY ?? boss.baseY+.8,arena};
 }
-export function isValidBossState(saved, original, elapsed) {
+function bossAtHome(saved, original, shiftX, shiftY) {
+  const x = saved.x - shiftX;
+  const y = saved.y - shiftY;
+  const warningX = saved.warningX - shiftX;
+  const warningY = saved.warningY === undefined ? undefined : saved.warningY - shiftY;
+  return Number.isFinite(warningX) && warningX >= original.minX && warningX <= original.maxX
+    && (warningY === undefined || Number.isFinite(warningY) && Math.abs(warningY - original.baseY) < 10)
+    && x >= original.minX && x <= original.maxX && Math.abs(y - original.baseY) < 12;
+}
+
+export function isValidBossState(saved, original, elapsed, courseId) {
   if (original.arenaKind) {
+    const shifts = [{ x: 0, y: 0 }];
+    if (courseId) shifts.push(shiftPainted(courseId, 9, 0, 0));
     return typeof saved.isDormant==='boolean' && typeof saved.isEnraged==='boolean' && saved.isShielded===false
       && ['rest','warning','attack','weak'].includes(saved.attackStage)
       && Number.isInteger(saved.attackIndex) && saved.attackIndex>=0 && saved.attackIndex<100000
@@ -142,9 +156,7 @@ export function isValidBossState(saved, original, elapsed) {
       && Number.isInteger(saved.openingHp) && saved.openingHp>=0 && saved.openingHp<=saved.maxHp
       && (saved.attackStage!=='weak'||saved.openingHp>=saved.hp)
       && (saved.bellTime===undefined || Number.isFinite(saved.bellTime)&&saved.bellTime>=0&&saved.bellTime<=saved.elapsed)
-      && Number.isFinite(saved.warningX) && saved.warningX>=original.minX && saved.warningX<=original.maxX
-      && (saved.warningY===undefined || Number.isFinite(saved.warningY)&&Math.abs(saved.warningY-original.baseY)<10)
-      && saved.x>=original.minX && saved.x<=original.maxX && Math.abs(saved.y-original.baseY)<12
+      && shifts.some(shift => bossAtHome(saved, original, shift.x, shift.y))
       && (saved.hp===0)===saved.isDefeated;
   }
   if (saved.hurtUntil !== undefined || saved.hurtTaken !== undefined) {

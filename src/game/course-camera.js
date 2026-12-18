@@ -1,4 +1,4 @@
-import { Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, SRGBColorSpace, WebGLRenderTarget } from 'three';
+import { Color, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, SRGBColorSpace, WebGLRenderTarget } from 'three';
 
 // 保持人物周围的像素比例不变。只在接近屏幕边沿时逐渐收进远处的地形。
 // 距离用半屏表示，接缝处两边斜率都是 1，落脚面经过这里时不会突然变速。
@@ -30,55 +30,80 @@ export function courseFrame(width, height) {
   const bottom = start + (1 - start) / (1 - bend * (1 - start));
   return {
     right, top, side, bottom,
+    aspect: width / height,
+    obliqueK: 0.21,
     project(point) {
       point.x = Math.sign(point.x) * fitEdge(Math.abs(point.x), .5, side);
       point.y = -fitEdge(-point.y, start, bottom);
+      const ax = Math.abs(point.x), ay = Math.abs(point.y);
+      const fade = Math.max(0, 0.86 - ay) / 0.86 * Math.max(0, 0.92 - ax) / 0.92;
+      const center = Math.min(1, ax / 0.1);
+      const slope = Math.min(0.16, Math.max(0.12, this.obliqueK || 0.14));
+      point.y += point.x * slope * fade * center;
       return point;
     },
   };
 }
 
-// 每帧只画一次场景，再用固定网格把下沿映到屏幕。网格只在窗口改变时更新。
-// 屏幕上的加分、伤害数字也用上面的同一份投影。
+// 世界先画进一张带透明底的靶，再按同一份斜投影贴到屏幕。
+// 背景由 paintBackdrop 直接铺满屏幕，不跟这条斜投影走。
 export class CourseLens {
   camera = new OrthographicCamera();
   screen = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
   target = new WebGLRenderTarget(1, 1, { colorSpace: SRGBColorSpace });
   mesh = new Mesh(new PlaneGeometry(2, 2, 64, 64), new MeshBasicMaterial({
-    map: this.target.texture, depthTest: false, depthWrite: false,
+    map: this.target.texture, transparent: true, depthTest: false, depthWrite: false,
   }));
+  clear = new Color();
+  paintBackdrop = null;
 
   resize(renderer, camera, frame) {
     const { width, height } = renderer.domElement;
-    const { side, bottom } = frame;
-    this.target.setSize(Math.round(width * side), Math.round(height * (1 + bottom) / 2));
+    this.frame = frame;
+    this.target.setSize(Math.round(width * frame.side), Math.round(height * (1 + frame.bottom) / 2));
     this.camera.copy(camera);
-    this.camera.right *= side;
-    this.camera.left *= side;
-    this.camera.bottom *= bottom;
+    this.camera.right *= frame.side;
+    this.camera.left *= frame.side;
+    this.camera.bottom *= frame.bottom;
     this.camera.updateProjectionMatrix();
+    this.sync();
+  }
+
+  sync() {
+    const { side, bottom } = this.frame;
     const { uv, position } = this.mesh.geometry.attributes;
     const point = { x: 0, y: 0 };
     for (let i = 0; i < uv.count; i++) {
       point.x = (2 * uv.getX(i) - 1) * side;
       point.y = (1 + bottom) * uv.getY(i) - bottom;
-      frame.project(point);
+      this.frame.project(point);
       position.setXY(i, point.x, point.y);
     }
     position.needsUpdate = true;
   }
 
   render(renderer, scene, camera) {
-    if (this.camera.bottom === camera.bottom && this.camera.right === camera.right) {
-      renderer.render(scene, camera);
-      return;
-    }
-    this.camera.position.copy(camera.position);
-    renderer.setRenderTarget(this.target);
-    renderer.render(scene, this.camera);
+    this.sync();
+    const alpha = renderer.getClearAlpha();
+    renderer.getClearColor(this.clear);
     renderer.setRenderTarget(null);
-    this.mesh.updateMatrixWorld();
+    if (this.paintBackdrop) this.paintBackdrop(renderer);
+    else renderer.clear();
+    this.camera.position.copy(camera.position);
+    this.camera.quaternion.copy(camera.quaternion);
+    const backdrop = scene.background;
+    scene.background = null;
+    renderer.setClearColor(0x000000, 0);
+    renderer.setRenderTarget(this.target);
+    renderer.clear(true, true, true);
+    renderer.render(scene, this.camera);
+    scene.background = backdrop;
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(this.clear, alpha);
+    const auto = renderer.autoClear;
+    renderer.autoClear = false;
     renderer.render(this.mesh, this.screen);
+    renderer.autoClear = auto;
   }
 
   dispose() {

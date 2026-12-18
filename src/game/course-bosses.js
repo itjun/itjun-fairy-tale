@@ -1,4 +1,6 @@
 // 坐标、计时和碰撞来自固定步长。画面只读取这些状态，暂停时机关也一起停。
+import { toWorld } from '../../shared/courses/painted-ground.js';
+import { shiftPainted } from './painted-course.js';
 const clamp = t => Math.max(0, Math.min(1, t));
 const mix = (x, end, t) => x + (end - x) * clamp(t);
 
@@ -11,7 +13,7 @@ function stage(b, name) {
 function shoot(b, shots, x, y, vx, vy = 0) {
   shots.push({ id:'arena:'+b.id+':'+b.attackIndex+':'+shots.length, bossId:b.id,
     kind:'boss', image:b.skills[0].image, size:1, age:0, life:5, isActive:true,
-    x,y,vx,vy,gravity:0,damage:12 });
+    x,y,z:b.z||0,depth:0.9,vx,vy,gravity:0,damage:12 });
 }
 
 export function snowBall(run, time) {
@@ -20,131 +22,117 @@ export function snowBall(run, time) {
   return { x:run.x+d, y:run.start-Math.min(3,d*.25)+radius, radius, broken:d>=30 };
 }
 
-function forest({b,a,t,x,h,shots}) {
-  const high = b.isEnraged && b.attackIndex % 2 === 0;
-  const lane = high ? 5.4 : 0;
-  b.warningY = a.y + lane + .8;
-  b.hint = high ? '桥在摇，从缺口落到树桩！' : '跳起抓藤，向前荡高再跳上桥！';
-  if (b.isWarning) {
-    b.y = mix(b.y, a.y + lane * .6, .045);
-    if (t >= 2.3) {
-      stage(b,'attack');
-      shoot(b,shots,b.x,b.warningY,-8);
-    }
-  } else {
-    const tip = 20 - 15 * clamp(t / 1.35);
-    if (x > tip && x < 20 && h < lane+1 && h > lane-1.6) b.hazardHit = true;
-    if (t >= 1.35) {
-      if (high ? h < 2 && x > 5 : h >= 5 && x >= 6) {
-        stage(b,'weak');
-        b.y = a.y + (high ? 0 : 4.3);
-      } else stage(b,'rest');
-    }
-  }
+function feetOf(p) {
+  return p.painted || { u: 0, v: 0, hop: 0, grounded: p.isGrounded, gliding: !!p.gliding };
 }
 
-function cave({b,a,p,t,h,x}) {
-  const line = b.warningY - a.y - .8;
-  b.hint = p.usedLight ? '靠近下一颗亮星，再跳！' : '靠近亮星再跳，躲开蟹钳！';
-  if (b.isWarning) {
-    b.x = mix(b.x,a.left+21,.04);
-    // 举钳时先留在横洞，沿预告线落到锁定高度再冲锋。
-    const shelf = b.isEnraged ? 7.2 : 2.8;
-    b.y = mix(b.y,a.y+mix(shelf,line,(t-1.5)/.65),.055);
-    if (t >= 2.35) stage(b,'attack');
-  } else {
-    b.x = mix(a.left+21,a.left+2.8,t/1.45);
-    if (Math.abs(b.x-p.x)<=2 && h >= line+3.5) b.progress = 1;
-    if (t >= 1.45) {
-      // 借光或沿左墙爬到安全岩架都可以反击。
-      if (b.progress || (x < 6 && h > line+3.4)) {
-        b.y = a.y+4.1;
-        stage(b,'weak');
-      } else stage(b,'rest');
-    }
-  }
+function park(b, world) {
+  if (b.paintedU == null) return;
+  const home = toWorld(b.paintedU, b.paintedV);
+  const id = world?.course?.id;
+  const placed = id ? shiftPainted(id, 9, home.x, home.y) : home;
+  b.x = placed.x;
+  b.y = placed.y;
+  b.warningX = placed.x;
+  b.warningY = placed.y;
 }
 
-function mushroom({b,a,p,t,x,world,shots}) {
+function jumped(p) {
+  const feet = feetOf(p);
+  return feet.hop > 0.35 || !feet.grounded && (p.vy > 0 || feet.hop > 0.2);
+}
+
+function forest({b,p,t,shots,world}) {
+  park(b, world);
+  const feet = feetOf(p);
+  b.hint = b.isEnraged ? '藤扫过来了，跳起来！' : '等藤荡低，跳过去再打！';
+  if (b.isWarning) {
+    if (t >= 1.35) { stage(b,'attack'); shoot(b,shots,b.x,b.y,-7); }
+    return;
+  }
+  const near = Math.hypot(feet.u - b.paintedU, feet.v - b.paintedV) < 22;
+  if (near && feet.grounded && feet.hop < 0.15) b.hazardHit = true;
+  if (jumped(p)) b.progress = 1;
+  if (t >= 1.15) stage(b, b.progress ? 'weak' : 'rest');
+}
+
+function cave({b,p,t,shots,world}) {
+  park(b, world);
+  const feet = feetOf(p);
+  b.hint = feet.sand ? '从沙子里跳出来打！' : '蟹钳冲来时跳开，或钻进沙子！';
+  if (b.isWarning) {
+    if (t >= 1.45) { stage(b,'attack'); shoot(b,shots,b.x,b.y,6); }
+    return;
+  }
+  const near = b.paintedU != null && Math.hypot(feet.u - b.paintedU, feet.v - b.paintedV) < 20 && feet.grounded && !feet.sand;
+  if (near) b.hazardHit = true;
+  if (jumped(p) || feet.sand || p.usedLight || p.painted?.usedLight) b.progress = 1;
+  if (t >= 1.2) stage(b, b.progress ? 'weak' : 'rest');
+}
+
+function mushroom({b,p,t,shots,world}) {
+  park(b, world);
+  const feet = feetOf(p);
   const side = b.isEnraged ? -1 : 1;
-  const cap = world.platforms[a.capId];
-  cap.slope = -.105 * side;
-  b.hint = side===1 ? '按住跳跃，踩大菇左边的星星！' : '换边啦，踩大菇右边的星星！';
-  b.x = mix(b.x,cap.x+side*2.25,.045);
-  b.y = mix(b.y,cap.y-.24,.045);
-  if (p.bouncedOn === cap.id) {
-    if ((x - 14) * side < 0) {
-      stage(b,'weak');
-      cap.slope = .17 * side;
-      return;
-    }
-    shoot(b,shots,b.x,a.y+1,-side*6);
-  }
-  if (b.isWarning && t > 1.6) {
-    stage(b,'attack');
-    for (let i=0;i<3;i++) shoot(b,shots,b.x+side*i*2,a.y+7.4,-6*side);
-  } else if (!b.isWarning && t>4.2) stage(b,'rest');
-}
-
-function snow({b,a,p,t,world,shots}) {
-  const run = a.runs[Number(b.isEnraged)];
-  const roof = world.platforms[run.roofId];
-  const ball = snowBall(run,t);
-  b.hint = b.isEnraged ? '再滑两条绳，跳上高屋顶！' : '跳上彩旗绳，追到屋顶！';
+  b.hint = side===1 ? '踩到伞边弹起来，再打！' : '换边，从另一侧弹起来！';
   if (b.isWarning) {
-    b.x = mix(b.x,run.x+16,.035);
-    b.y = mix(b.y,run.start-.5,.035);
-    if (t>1.55 && p.x>=run.x-6) stage(b,'attack');
-    return;
-  }
-  b.x = Math.min(roof.x+2.5,run.x+16+6*t);
-  b.y = mix(run.start-.5,roof.y,t/3.4)+Math.abs(Math.sin(Math.min(t,3.4)*Math.PI/1.7))*2;
-  if (!ball.broken && Math.hypot(p.x-ball.x,p.y+.85-ball.y)<ball.radius+.4) b.hazardHit = true;
-  if (b.isEnraged && t>1 && b.progress===0) {
-    b.progress = 1;
-    shoot(b,shots,b.x,run.start+2,-7);
-  }
-  if (ball.broken) {
-    b.hint = '跳上屋顶，朝右攻击！';
-    if (p.x >= roof.x-5.3 && p.y >= roof.y-.2) stage(b,'weak');
-  }
-}
-
-function sky({b,a,p,t,x,h,shots}) {
-  const dir = b.isEnraged ? -1 : 1;
-  b.y = a.y+3.25+Math.sin(b.elapsed*3)*.3;
-  b.hint = b.progress===2 ? (dir>0 ? '松开跳跃，落到右岛！' : '松开跳跃，落到左岛！') :
-    b.progress ? '按住跳跃，飞过风车！' : `在${dir>0 ? '左' : '右'}岛跳起，按住跳跃展开滑翔翼！`;
-  if (p.gliding && h>8.6 && (x-12)*dir < -4) b.progress = 1;
-  if (p.gliding && h>7.6 && (x-12)*dir >= 0 && b.progress) b.progress = 2;
-  if (b.progress===2 && p.ground?.islandSide===dir) {
-    stage(b,'weak');
-    b.y = a.y+3.2;
-    return;
-  }
-  if (p.isGrounded && p.ground?.islandSide!==dir) b.progress = 0;
-  if (b.isWarning && t>=2) {
-    stage(b,'attack');
-    shoot(b,shots,b.x,a.y+4,-7*dir);
-  } else if (!b.isWarning && t>3) stage(b,'warning');
-}
-
-function castle({b,a,p,t,x,h,shots}) {
-  const side = (b.isEnraged ? 1 : -1) * (b.progress ? -1 : 1);
-  b.y = mix(b.y,a.y+7.4,.04);
-  b.hint = side===-1 ? '踩左鼓，跳起来顶左钟！' : '踩右鼓，跳起来顶右钟！';
-  if (p.vy>0 && h>=6.8 && Math.abs(x-12-side*7.5)<1.65) {
-    b.progress++;
-    b.bellTime = b.elapsed;
-    if (b.progress===2) {
-      stage(b,'weak');
-      return;
+    if (t >= 1.4) {
+      stage(b,'attack');
+      for (let i=0;i<3;i++) shoot(b,shots,b.x+side*i*1.2,b.y,-5*side,2);
     }
+    return;
   }
-  if (b.isWarning && t>2.56) {
-    stage(b,'attack');
-    if (b.isEnraged) for (let i=0;i<8;i++) shoot(b,shots,b.x,b.y,6*Math.cos(i*Math.PI/4),6*Math.sin(i*Math.PI/4));
-  } else if (!b.isWarning && t>.64) stage(b,'warning');
+  if (p.bouncedOn || p.painted?.bouncedUntil > 0 || jumped(p)) b.progress = 1;
+  if (t >= 1.15) stage(b, b.progress ? 'weak' : 'rest');
+}
+
+function snow({b,p,t,shots,world}) {
+  park(b, world);
+  const feet = feetOf(p);
+  b.hint = feet.gliding || p.gliding ? '松开跳跃，落到雪地上打！' : '雪球滚来时跳上滑索，或跳开！';
+  if (b.isWarning) {
+    if (t >= 1.4) { stage(b,'attack'); shoot(b,shots,b.x,b.y,-6); }
+    return;
+  }
+  const near = b.paintedU != null && Math.hypot(feet.u - b.paintedU, feet.v - b.paintedV) < 18 && feet.grounded && !p.gliding && !feet.rope;
+  if (near) b.hazardHit = true;
+  if (p.gliding || feet.gliding || feet.rope || p.rope || jumped(p)) b.progress = 1;
+  if (t >= 1.2) stage(b, b.progress ? 'weak' : 'rest');
+}
+
+function sky({b,p,t,shots,world}) {
+  park(b, world);
+  const feet = feetOf(p);
+  b.hint = p.gliding || feet.gliding ? '松开滑翔翼，落到云上打！' : '跳起来按住跳跃，展开滑翔翼！';
+  if (b.isWarning) {
+    if (t >= 1.3) { stage(b,'attack'); shoot(b,shots,b.x,b.y,b.isEnraged ? -6 : 6); }
+    return;
+  }
+  if (p.gliding || feet.gliding) b.progress = 1;
+  if (t >= 1.15) stage(b, b.progress ? 'weak' : 'rest');
+}
+
+function castle({b,p,t,shots,world}) {
+  park(b, world);
+  const feet = feetOf(p);
+  const want = b.progress === 0 ? -1 : 1;
+  b.hint = want < 0 ? '先在钟的左边跳一下！' : '再到右边跳一下，顶响金钟！';
+  if (b.isWarning) {
+    if (t >= 1.2) stage(b,'attack');
+    return;
+  }
+  const side = b.paintedU == null ? 0 : Math.sign(feet.u - b.paintedU) || 1;
+  const rising = jumped(p) && side === want;
+  if (rising && !b.rose) {
+    b.progress = Math.min(2, b.progress + 1);
+    b.bellTime = b.elapsed;
+  }
+  b.rose = rising;
+  if (b.progress >= 2) { b.progress = 0; stage(b,'weak'); return; }
+  if (t >= 1.7) {
+    if (b.isEnraged) for (let i=0;i<6;i++) shoot(b,shots,b.x,b.y,5*Math.cos(i*Math.PI/3),5*Math.sin(i*Math.PI/3));
+    stage(b,'rest');
+  }
 }
 
 const encounters = { forest, cave, mushroom, snow, sky, castle };
@@ -155,28 +143,16 @@ export function openingLimit(b) {
 }
 
 function opening({b,a,p,t,world}) {
+  park(b, world);
   b.hint = weakHints[a.layout] || (b.x>p.x ? '朝右攻击！' : '朝左攻击！');
-  if (a.layout==='mushroom') {
-    const side = b.isEnraged ? -1 : 1;
-    b.x = mix(a.left+14+side*2.25, a.left+(side===1 ? 21.6 : 6.5), t/.7);
-    b.y = mix(a.y+5.6,a.y+4,t/.7)+2*Math.sin(Math.PI*clamp(t/.7));
-    b.hint = side>0 ? '大王翻倒了，朝右攻击！' : '大王翻倒了，朝左攻击！';
-    world.platforms[a.capId].slope = side*.17*(1-clamp(t/.9));
-  }
-  if (a.layout==='castle') b.y = mix(a.y+7.4,a.y+4.2,t/.48);
-  // 刚打满本轮伤害时及时换招，给还在找站位的孩子留足时间。
   if (t < 4.2 && (b.hp>openingLimit(b) || t<1.8)) return;
-  // 雪人先在屋顶等人。没到半血时重复拍雪，不把孩子送回上一段。
-  if (a.layout==='snow' && (b.isEnraged || b.hp>b.maxHp/2)) {
-    stage(b,'attack');
-    b.attackTime = 4;
-    return;
-  }
   b.attackIndex++;
   stage(b,'rest');
 }
 
 export function stepCourseBoss(world,a,b,p,dt,shots) {
+  park(b, world);
+  if (p.painted && p.painted.scene !== 9) return;
   b.attackTime = Math.min(60,b.attackTime+dt);
   b.hazardHit = false;
   if (b.attackStage==='rest') {
@@ -184,9 +160,9 @@ export function stepCourseBoss(world,a,b,p,dt,shots) {
       b.isEnraged = true;
       b.attackIndex = 0;
     }
-    b.progress = 0;
-    b.warningY = a.y+.8;
-    if (a.layout==='cave') b.warningY += Math.min(b.isEnraged ? 5 : 2.8,Math.max(b.isEnraged ? 3.2 : 0,p.y-a.y));
+    if (a.layout !== 'castle') b.progress = 0;
+    b.warningX = b.x;
+    b.warningY = b.y;
     stage(b,'warning');
   }
   const args = {world,a,b,p,shots,t:b.attackTime,x:p.x-a.left,h:p.y-a.y};
@@ -194,22 +170,8 @@ export function stepCourseBoss(world,a,b,p,dt,shots) {
   if (b.attackStage==='weak') opening({...args,t:b.attackTime});
   p.bouncedOn = null;
   b.direction = b.x>p.x ? -1 : 1;
+  if (Math.abs((p.z || 0) - (b.z || 0)) > 1.35) b.hazardHit = false;
   b.isWarning = b.attackStage==='warning';
-  const dir = b.isEnraged ? -1 : 1;
-  if (a.layout==='sky') {
-    for (const w of world.course.winds) if (w.side) w.top = a.y+(w.side===dir ? 5.65 : 9.6);
-    world.course.gust = b.progress===1 || b.progress===2 ? dir : 0;
-  }
-  if (a.layout==='cave') for (const light of world.course.lights) {
-    if (light.reversed!==undefined) light.off = light.reversed!==b.isEnraged;
-  }
-  if (a.layout==='castle') {
-    const leftFirst = (dir===1) !== (b.progress===1);
-    const beat = Math.min(2,Math.floor(b.attackTime/.64));
-    a.keys.forEach((id,i) => {
-      world.platforms[id].lit = b.isWarning && i===(leftFirst ? 2-beat : 5+beat);
-    });
-  }
 }
 
 export function snowLimit(a,b) {

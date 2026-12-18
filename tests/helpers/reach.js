@@ -13,10 +13,17 @@ export function canHop(from, to, tiles, room) {
   for (const edge of [offset, 0]) for (const jumpAgain of [0, 45, 72, -1]) {
     const player = createPlayer(from, edge);
     player.y = platformY(from, player.x);
+    if (from.depth != null) {
+      player.isCourse = true;
+      const aim = to.z || 0;
+      const limit = Math.max(0, from.depth / 2 - 0.45);
+      player.z = (from.z || 0) + Math.max(-limit, Math.min(limit, aim - (from.z || 0)));
+    }
     let airborne = false;
     for (let i = 0; i < 235; i++) {
       const dx = target - player.x;
-      stepPlayer(player, { direction: Math.abs(dx) < .08 ? 0 : Math.sign(dx), jump: jumpAgain >= 0 && (i === 0 || i === jumpAgain), drop: jumpAgain === -1 && i === 0 }, tiles, dt, { minX: room.left, maxX: room.right, minY: room.fallY, isFiniteLife: true });
+      const depth = player.isCourse && Math.abs((to.z || 0) - player.z) > 0.3 ? Math.sign((to.z || 0) - player.z) : 0;
+      stepPlayer(player, { direction: Math.abs(dx) < .08 ? 0 : Math.sign(dx), depth, jump: jumpAgain >= 0 && (i === 0 || i === jumpAgain), drop: jumpAgain === -1 && i === 0 }, tiles, dt, { minX: room.left, maxX: room.right, minY: room.fallY, isFiniteLife: true });
       if (!player.isGrounded) airborne = true;
       if (player.ground === to) return true;
       if ((airborne && player.isGrounded) || player.y < room.fallY) break;

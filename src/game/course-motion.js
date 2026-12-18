@@ -1,3 +1,4 @@
+import { overlapsDepth } from '../../shared/courses/depth-layout.js';
 import { arcTo, catchVine, enterRiver, swing, swim, tickBells, windSpeed } from './course-actions.js';
 
 // 绳面、琴键的碰撞和画面共用同一条曲线和同一个游戏时钟。
@@ -13,10 +14,10 @@ export function keyLit(p, time) {
 }
 
 function nearLight(course, p) {
-  return course.lights.find(light => !light.off && p.usedLight !== light && Math.hypot(p.x - light.x, p.y + .9 - light.y) <= 2.55);
+  return course.lights.find(light => !light.off && p.usedLight !== light && overlapsDepth(p, light) && Math.hypot(p.x - light.x, p.y + .9 - light.y) <= 2.55);
 }
 function nearWall(course, p) {
-  return course.walls.find(w => Math.abs(p.x - w.x) < 1.6 && p.y >= w.y - .2 && p.y < w.top - 1);
+  return course.walls.find(w => overlapsDepth(p, w) && Math.abs(p.x - w.x) < 1.6 && p.y >= w.y - .2 && p.y < w.top - 1);
 }
 
 export function motionHint(course, p, elapsed) {
@@ -143,8 +144,9 @@ function glide(p, course, input, dt) {
   const isOpen = p.gliding;
   p.gliding = !p.isGrounded && input.held && !input.jump && (p.gliding || p.vy <= 0);
   if (!p.gliding) return;
+  p.vz = (input.depth || 0) * 4.5;
   if (!isOpen) p.openedAt = input.elapsed;
-  const wind = course.winds.find(w => Math.abs(p.x - w.x) <= w.width / 2 && p.y >= w.y && p.y < w.top);
+  const wind = course.winds.find(w => overlapsDepth(p, w) && Math.abs(p.x - w.x) <= w.width / 2 && p.y >= w.y && p.y < w.top);
   p.fallPeak = p.y;
   p.vx = input.direction * (wind ? 5.2 : 7.6);
   if (course.gust && p.y>course.winds.at(-1).y+7.5) {
@@ -257,7 +259,7 @@ export function landMotion(p, input, previousX, previousY, previousGround, dt) {
     }
   }
   if (course.id === 'snow' && !p.rope && !p.isGrounded && p.vy <= 0 && !p.dropTime && !p.knockTime && input.direction >= 0) {
-    const rope = course.ropes.find(r => p.x >= r.x && p.x <= r.end
+    const rope = course.ropes.find(r => overlapsDepth(p, r) && p.x >= r.x && p.x <= r.end
       && previousY >= ropeHeight(r, previousX) - .04 && p.y <= ropeHeight(r, p.x) + .04);
     if (rope) {
       p.boardGlide = false;
@@ -274,7 +276,7 @@ export function landMotion(p, input, previousX, previousY, previousGround, dt) {
     p.trail ??= [];
     const last = p.trail[0];
     if (!last || Math.hypot(last.x - p.x, last.y - p.y) > .21) {
-      p.trail.unshift({ x: p.x, y: p.y });
+      p.trail.unshift({ x: p.x, y: p.y, z: p.z || 0 });
       if (p.trail.length > 12) p.trail.pop();
     }
   } else p.trail?.pop();

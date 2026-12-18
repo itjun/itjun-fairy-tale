@@ -9,6 +9,8 @@ import { newMagic } from '../src/game/magic.js';
 import { readAdventure, writeAdventure } from '../src/game/save.js';
 import { roomFixture } from './helpers/adventure-fixtures.mjs';
 import { headless, run } from './helpers/headless-engine.mjs';
+import { placePaintedPlayer, syncPaintedCourse } from '../src/game/painted-course.js';
+import { PAINTED_ROUTES } from '../shared/courses/painted-routes.js';
 
 function grant(a, type, id, rarity = 'legendary') {
   const j = newJourney();
@@ -127,7 +129,7 @@ test('六张跳台图里旧按键和面板入口都不能改招式', () => {
   const game = headless('room');
   game.world.course = {};
   const before = structuredClone(game.adventure);
-  for (const code of ['KeyQ', 'KeyK', 'KeyL']) game.keyDown({ code });
+  for (const code of ['KeyQ', 'KeyK', 'KeyL']) game.keyDown({ code, preventDefault() {} });
   for (const action of ['spell','switch','use']) game.setTouch(action, true);
   game.setGamepadInput({ actions: new Set(['interact','next','previous','back','spell']) });
   assert.equal(game.openSkillPicker(), false);
@@ -136,7 +138,91 @@ test('六张跳台图里旧按键和面板入口都不能改招式', () => {
   assert.deepEqual(game.adventure, before);
   assert.equal(game.isPaused, false);
   assert.equal(game.isInteracting || false, false);
-  assert.equal(game.gamepad.size, 0);
+  assert.deepEqual([...game.keys], ['KeyL']);
+  assert.deepEqual([...game.touch], ['use']);
+  assert.deepEqual([...game.gamepad], ['use']);
+  assert.equal(game.hasControl('use'), true);
+  assert.equal(game.gamepad.has('previous') || game.gamepad.has('lb') || game.touch.has('spell') || game.touch.has('switch'), false);
+
+  const plain = headless('room');
+  const weapon = currentWeapon(plain.adventure);
+  plain.keyDown({ code: 'KeyL', preventDefault() {} });
+  assert.equal(plain.isInteracting, true);
+  plain.isInteracting = false;
+  plain.setTouch('use', true);
+  assert.equal(plain.isInteracting, true);
+  assert.equal(plain.touch.has('use'), false);
+  plain.setGamepadInput({ actions: new Set(['previous']) });
+  assert.notEqual(currentWeapon(plain.adventure), weapon);
+  assert.equal(plain.gamepad.has('previous'), true);
+  assert.equal(plain.gamepad.has('use'), false);
+});
+
+function step(game, frames = 1) {
+  while (frames--) {
+    game.elapsed += 1 / 120;
+    game.tick();
+  }
+}
+
+test('洞穴里 L、触摸和手柄都可钻沙，按着不会重复触发或换武器', () => {
+  const inputs = [
+    {
+      name: '键盘 L',
+      hold(game) { game.keyDown({ code: 'KeyL', preventDefault() {} }); },
+      release(game) { game.keys.delete('KeyL'); },
+    },
+    {
+      name: '触摸钻沙',
+      hold(game) { game.setTouch('use', true); },
+      release(game) { game.setTouch('use', false); },
+    },
+    {
+      name: '手柄 LB',
+      hold(game) { game.setGamepadInput({ actions: new Set(['previous']) }); },
+      release(game) { game.setGamepadInput({ actions: new Set() }); },
+    },
+  ];
+  for (const input of inputs) {
+    const game = headless('room', 'course-cave');
+    const player = game.players[0];
+    const weapon = currentWeapon(game.adventure);
+    const stand = () => {
+      const [u, v] = PAINTED_ROUTES.cave[2][0][2];
+      placePaintedPlayer(player, { scene: 3, u, v });
+      player.painted.portal = 0;
+      syncPaintedCourse(game.world, player);
+    };
+    stand();
+    input.hold(game);
+    assert.equal(game.isInteracting || false, false, input.name);
+    assert.equal(game.keys.has('KeyL') || game.hasControl('use'), true, input.name);
+    assert.equal(game.gamepad.has('lb'), false, input.name);
+    step(game, 3);
+    assert.ok(player.painted.sand, input.name);
+    assert.equal(currentWeapon(game.adventure), weapon, input.name);
+    game.keyDown({ code: 'Space', preventDefault() {} });
+    step(game);
+    game.keys.delete('Space');
+    assert.ok(!player.painted.sand && !player.painted.grounded, input.name);
+    step(game, 180);
+    assert.ok(player.painted.grounded && !player.painted.sand, input.name);
+    input.release(game);
+    step(game, 2);
+    input.hold(game);
+    step(game, 4);
+    assert.ok(player.painted.sand, input.name);
+    game.pause(true);
+    stand();
+    game.pause(false);
+    assert.equal(game.isPaused, false, input.name);
+    assert.equal(game.keys.has('KeyL') || game.touch.has('use') || game.gamepad.has('use'), false, `${input.name} 暂停没清掉按住`);
+    input.hold(game);
+    step(game, 4);
+    assert.ok(player.painted.sand, input.name);
+    assert.equal(currentWeapon(game.adventure), weapon, input.name);
+    assert.equal(game.isInteracting || false, false, input.name);
+  }
 });
 
 test('选角、游玩和暂停都不再显示搭配和技能菜单', () => {

@@ -1,3 +1,4 @@
+import { overlapsDepth } from '../../shared/courses/depth-layout.js';
 import { newAdventure } from './adventure.js';
 import { CHARACTERS, COURSE_ATTACKS, COURSE_SHOT_SIZE, migrateSurvival } from './characters.js';
 import { fireWave, turnTowards } from './combat.js';
@@ -13,17 +14,29 @@ function selectTarget(wave, enemies) {
   let best, rank;
   for (const enemy of enemies) {
     const y = enemy.y + enemy.height / 2;
-    if (enemy.isDefeated || enemy.isHidden || enemy.isDormant || wave.hitIds.has(enemy.id)
+    if (enemy.isDefeated || enemy.isHidden || enemy.isDormant || wave.hitIds.has(enemy.id) || !overlapsDepth(wave, enemy)
         || volley?.out.includes(enemy.id) || (enemy.arenaKind && enemy.attackStage !== 'weak')
         || enemy.x < left || enemy.x > right || y < bottom || y > top) continue;
     const weak = enemy.isBoss && enemy.attackStage === 'weak';
-    if (!weak && kind === 'boomerang' && (enemy.x-wave.throwX)*wave.direction < 0 && enemy.id !== wave.targetId) continue;
-    const dx = enemy.x-wave.x, dy = y-wave.y;
+    // 斜俯视八方向走，敌人常在脚下或侧向，追踪不能只认面朝的那一侧。
+    if (!wave.isCourseShot && !weak && kind === 'boomerang' && (enemy.x-wave.throwX)*wave.direction < 0 && enemy.id !== wave.targetId) continue;
+    const originX = wave.isCourseShot ? (wave.throwX ?? wave.x) : wave.x;
+    const originY = wave.isCourseShot ? (wave.throwY ?? wave.y) : wave.y;
+    const dx = enemy.x-originX, dy = y-originY;
     const taken = volley?.targets.some((id,i)=>id===enemy.id && i!==wave.lane);
-    // 先分配目标，再看首领弱点。同一优先级锁定目标，避免小怪交错时来回摆动。
+    // 先分配目标，再看首领弱点。跳台优先打人物正走向的那只。
     const priority = kind === 'snowflake' ? enemy.hp ?? 0
       : kind === 'fireball' && enemy.y > wave.throwY + .35 ? y-wave.throwY : 0;
-    const score = [Number(!taken), Number(!!weak), Number(enemy.id === wave.targetId), priority, -(dx*dx+dy*dy)];
+    const aimX = wave.aimX || 0, aimY = wave.aimY || 0;
+    const along = dx * aimX + dy * aimY;
+    const perp = Math.abs(dx * aimY - dy * aimX);
+    const ahead = wave.isCourseShot && (aimX || aimY) ? along > 0.4 : true;
+    // 正走向的路上那只优先，侧面更近的怪不把武器带走。
+    const score = wave.isCourseShot
+      ? (aimX || aimY)
+        ? [Number(ahead), Number(!!weak), Number(!taken), -perp, -Math.max(0, along)]
+        : [Number(!!weak), Number(!taken), -(dx * dx + dy * dy)]
+      : [Number(!taken), Number(!!weak), Number(enemy.id === wave.targetId), priority, -(dx*dx+dy*dy)];
     const first = rank ? score.findIndex((v,i)=>v!==rank[i]) : -1;
     if (!best || (first >= 0 && score[first] > rank[first])) {
       best = enemy;
@@ -43,6 +56,10 @@ export function trackCourseTarget(wave, enemies, dt) {
   const dy = target ? target.y+target.height/2-wave.y : wave.slope;
   const radius = target ? Math.min(1.7, Math.hypot(dx,dy)/2) : 1.7;
   if (target || returningWeapon) turnTowards(wave, dx, dy, wave.speed*dt/Math.max(.55,radius));
+  if (target) {
+    wave.remaining = Math.hypot(dx, dy);
+    return;
+  }
   if (!returningWeapon) return;
   const {left,right,top,bottom} = wave.throwBounds;
   // 按当前飞行方向算到屏幕边缘的距离，保留投掷方向供接回动作使用。
@@ -94,7 +111,7 @@ export function fireCourseAttack(player, elapsed, bounds, character, rainbow) {
     const slope = Math.sin(angle);
     const wave = {...shot, kind, firingWeapon:kind, damage, radius:COURSE_SHOT_SIZE[kind].radius, isCourseShot:true, isWindingUp:true,
       gripX:x*scale, gripY:-y*scale, volley, lane, slope, hitIds:new Set(),
-      headingX:shot.direction*Math.cos(angle), headingY:slope, targetId:null};
+      headingX:shot.direction*Math.cos(angle), headingY:slope, targetId:null, z:player.z||0, depth:0.9};
     if (kind === 'boomerang') {
       return {...wave, throwBounds:{...bounds}, speed:Math.max(40,shot.speed)*Math.hypot(1,slope),
         isPiercing:true};

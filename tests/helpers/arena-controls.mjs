@@ -10,16 +10,15 @@ export function playArena(g) {
   };
   const jump = () => { g.jumps[0]=true; };
   const rise = () => { if (p.isGrounded || (!p.isAirJumpUsed && p.vy<=1)) jump(); };
-  for (const key of ['KeyD','KeyA','Space','KeyS']) g.keys.delete(key);
+  for (const key of ['KeyD','KeyA','Space','KeyS','KeyW','ArrowUp','ArrowDown']) g.keys.delete(key);
   if (b.isDefeated) { g.keys.add('KeyD'); return; }
   switch (a.layout) {
     case 'forest':
       if (p.vine) { if (p.angle > .45) jump(); break; }
       if (p.arc) break;
-      move(b.warningY-a.y>3 || h>4 ? 14 : 2.9,1);
-      if (b.warningY-a.y>3) {
-        if (h>4 && p.isGrounded) { g.keys.add('KeyS'); jump(); }
-      } else if (h<5.3 && p.isGrounded) jump();
+      if (b.warningY-a.y>3 && h>4) move(2.9,1);
+      else move(b.warningY-a.y>3 || h>4 ? 14 : 2.9,1);
+      if (!(b.warningY-a.y>3) && h<5.3 && p.isGrounded) jump();
       break;
     case 'cave': {
       if (weak) { move(12,-1); if (h<4) rise(); break; }
@@ -66,4 +65,6 @@ export function playArena(g) {
       break;
     }
   }
+  if ((p.z || 0) > 1) g.keys.add('KeyS');
+  else if ((p.z || 0) < -1) g.keys.add('KeyW');
 }

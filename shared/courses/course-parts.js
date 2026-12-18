@@ -4,6 +4,7 @@ import { placeEnemy } from '../room-terrain.js';
 import { randomGenerator } from '../random.js';
 import { applyElite } from '../monster-roles.js';
 import { buildArena } from './arenas.js';
+import { applyDepthLayout } from './depth-layout.js';
 
 // 只登记生成器指定的落脚点和物件。路线、分支、机关与存档点由各世界自己编排。
 export function createCourse(seed, stage) {
@@ -18,7 +19,7 @@ export function createCourse(seed, stage) {
     route: 'course',
     continuous: true,
     course: {
-      revision: 4, id: worldTheme.id, name: worldTheme.name, index: stage.index, blurb: worldTheme.blurb,
+      revision: 5, id: worldTheme.id, name: worldTheme.name, index: stage.index, blurb: worldTheme.blurb,
       hint: `${worldTheme.name}。${worldTheme.blurb}。小红旗会记住你。`,
       lights: [], ropes: [], winds: [], walls: [], landmarks: [], basins: [],
     },
@@ -142,7 +143,7 @@ export function createCourse(seed, stage) {
     world.maxX = room.right + 4;
     world.minY = room.fallY;
     world.maxY = room.top + 8;
-    return world;
+    return applyDepthLayout(world);
   }
 
   return {

@@ -1,3 +1,4 @@
+import { overlapsDepth } from '../../shared/courses/depth-layout.js';
 import { heal, resourcesFor } from './expedition.js';
 import { addLife } from './characters.js';
 import { stepNet } from './safety-net.js';
@@ -46,7 +47,7 @@ export function stepMechanisms(world, player, elapsed, dt, isReducedMotion = fal
   }
 }
 export function touchingHazard(player,hazard,elapsed){
-  if(player.protection>0)return false;
+  if(player.protection>0||!overlapsDepth(player,hazard))return false;
   const state=hazardState(hazard,elapsed);
   if(hazard.kind==='block')return Math.abs(player.x-hazard.x)<.9&&player.y<hazard.y+1.1&&player.y+1.6>hazard.y;
   if(hazard.kind==='pendulum')return Math.abs(player.x-state.x)<1.2&&Math.abs(player.y+.8-state.y)<1.4;
@@ -55,7 +56,7 @@ export function touchingHazard(player,hazard,elapsed){
 }
 export function takeRoomSupply(world,claimed,player,survival,adventure,powers={}){
   const item=world.supplies?.find(s=>!claimed.includes(s.id) && world.platforms[s.platformId].roomId===player.safe.roomId
-    && !player.safe.isCave && !player.crawl && Math.abs(player.x-s.x)<1&&Math.abs(player.y+.8-s.y)<1.5);
+    && !player.safe.isCave && !player.crawl && overlapsDepth(player,s) && Math.abs(player.x-s.x)<1&&Math.abs(player.y+.8-s.y)<1.5);
   if(!item||survival.phase!=='alive')return null;
   if(item.bossId && !world.enemies[item.bossId-1]?.isDefeated)return null;
   if (item.kind === 'piece') {

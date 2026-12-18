@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { drawPilot, gliderView } from './glider-view.js';
-import { drawPortrait, portraitSource } from './family-art.js';
+import { coverFace, drawPortrait, portraitSource } from './family-art.js';
 import { movementFrame, gaitPose, swingArms, drawSteps } from './family-gait.js';
 import { familyIndex, familyFrame, bodyCenter, skeleton, release, poseAt, rad } from './family-motion.js';
 import { COURSE_ATTACKS } from './characters.js';
@@ -33,7 +33,7 @@ function drawFingers(c,t,pose,front){
  c.restore()
 }
 
-function drawActor(t,id,art,body,ctx,prop,reachUp,catchReach,gait,isSwinging,isHanging){
+function drawActor(t,id,art,body,ctx,prop,reachUp,catchReach,gait,isSwinging,isHanging,rear){
  const foot=extent/2+bodyCenter(id)
  const chosen=familyIndex[id], pose=skeleton(t,chosen)
  if(isSwinging)swingArms(pose,gait)
@@ -63,6 +63,7 @@ function drawActor(t,id,art,body,ctx,prop,reachUp,catchReach,gait,isSwinging,isH
   if(isTorso){
    const lag=poseAt(Math.max(0,t-95),chosen)[1]-poseAt(t,chosen)[1]
    drawPortrait(body,id,art,isSwinging?gait.hair:rad(lag*.9))
+   if(rear)coverFace(body)
   }else body.drawImage(art,0,0,627,627)
   body.restore()
  }
@@ -174,8 +175,9 @@ export function familyThrowView(game){
    const sinceCatch=game.elapsed-(player.caughtAt??-1)
    const catchReach=canCatch ? 1-THREE.MathUtils.smoothstep(incoming?incoming.remaining/incoming.speed:sinceCatch,0,.14) : 0
    const movement=movementFrame(player,size,game.world.course.id,game.isReducedMotion)
+   const depthPose=!!movement && (movement.rear||movement.front)
    const direction=throwing?(pending?.direction??player.throwDirection):
-     catchReach?(incoming?.direction??player.catchDirection):(movement?.direction||player.facing)
+     catchReach?(incoming?.direction??player.catchDirection):(depthPose?1:(movement?.direction||player.facing))
    const hold=!!pending
    const frame=throwing?Math.round(age<THROW_RELEASE?release*age/THROW_RELEASE:
      release+(1000-release)*(age-THROW_RELEASE)/(duration-THROW_RELEASE)):0
@@ -183,13 +185,13 @@ export function familyThrowView(game){
    const fireIndex=game.isReducedMotion?0:Math.floor(game.elapsed*24)%16
    const isGliding=!!player.gliding
    const step=movement ? `:${movement.frame}:${movement.direction*direction}:${movement.slope*direction}` : ''
-   const key=id+':'+!!player.vine+':'+isGliding+':'+(throwing?t+':'+hold:catchReach?'catch'+catchReach:reaching?'reach':'stand')+step
+   const key=id+':'+!!player.vine+':'+isGliding+':'+(movement?.rear?'rear':movement?.front?'front':'')+':'+(throwing?t+':'+hold:catchReach?'catch'+catchReach:reaching?'reach':'stand')+step
    if(key!==lastFrame){
      if(throwing||reaching||catchReach||movement){
        const prop=hold?(id==='mom'?game.skillEffects.materials.fireFrames[fireIndex].map.image:game.textureFor(attack.icon).image):null
        const gait=movement&&gaitPose(movement,direction)
        if(isGliding)drawPilot(body,extent,id,art,t,prop,drawFingers)
-       else drawActor(catchReach?1000:t,id,art,body,arm,prop,reaching,catchReach,gait,!!gait&&!throwing&&!catchReach,!!player.vine)
+       else drawActor(catchReach?1000:t,id,art,body,arm,prop,reaching,catchReach,gait,!!gait&&!throwing&&!catchReach,!!player.vine,!!movement?.rear)
      }else{
        body.clearRect(0,0,extent,extent)
        const {x,top,bottom}=familyFrame[id]

@@ -13,6 +13,24 @@ export function stepAdventureEnemies(enemies, players, dt, elapsed, projectiles,
     .sort((a,b) => Math.abs(a.x-players[0].x)-Math.abs(b.x-players[0].x)).slice(0, options.maxAttackers || 4) : enemies;
   for (const enemy of enemies) {
     if (enemy.isDefeated || enemy.isDormant || enemy.isBoss) continue;
+    // 原画上的怪守在落点，不再跑回旧横版的 minX/baseY。
+    if (enemy.paintedU != null) {
+      enemy.elapsed += dt * (enemy.slowUntil > elapsed ? 0.35 : 1);
+      const timing = enemyTiming(enemy, options.warningBonus);
+      const cycle = enemy.elapsed % timing.period;
+      const beat = Math.floor(enemy.elapsed / timing.period);
+      enemy.isWarning = cycle > timing.rest && cycle < timing.rest + timing.warning;
+      enemy.isHidden = false;
+      if (cycle >= timing.rest + timing.warning && enemy.lastActionBeat !== beat) {
+        enemy.lastActionBeat = beat;
+        const player = players[0];
+        const dx = player.x - enemy.x;
+        const dy = player.y + 0.9 - (enemy.y + 0.8);
+        const distance = Math.max(0.1, Math.hypot(dx, dy));
+        projectiles.push({ x: enemy.x, y: enemy.y + 0.8, z: enemy.z || 0, depth: 0.9, vx: dx / distance * 4.2, vy: dy / distance * 4.2, gravity: 0, age: 0, kind: 'bubble', life: 3.2, damage: 10, id: `${enemy.id}:${beat}:paint`, isActive: true, ...(enemy.shot ? { image: enemy.shot } : {}) });
+      }
+      continue;
+    }
     enemy.isWaiting = !active.includes(enemy);
     if (enemy.isWaiting || enemy.boundUntil > elapsed || enemy.frozenUntil > elapsed) { enemy.isWarning = false; continue; }
     enemy.elapsed += dt * (enemy.slowUntil > elapsed ? 0.35 : 1);
@@ -27,7 +45,7 @@ export function stepAdventureEnemies(enemies, players, dt, elapsed, projectiles,
     const target = options.lure && options.lure.until > elapsed && Math.abs(enemy.x-options.lure.x) < 9 ? options.lure : players.reduce((a,b) => Math.abs(a.x-enemy.x) < Math.abs(b.x-enemy.x) ? a : b);
     const beat = Math.floor((enemy.elapsed + phase) / period);
     const isActing = cycle >= actAt;
-    const emit = (kind, vx, vy, y = enemy.baseY + 0.8, life = 4, image) => projectiles.push({ x: enemy.x, y, vx, vy, gravity: 0, age: 0, kind, life, damage: 20, id: `${enemy.id}:${beat}:${projectiles.length}`, isActive: true, ...(image ? { image } : {}) });
+    const emit = (kind, vx, vy, y = enemy.baseY + 0.8, life = 4, image) => projectiles.push({ x: enemy.x, y, z: enemy.z || 0, depth: 0.9, vx, vy, gravity: 0, age: 0, kind, life, damage: 20, id: `${enemy.id}:${beat}:${projectiles.length}`, isActive: true, ...(image ? { image } : {}) });
     enemy.y = enemy.baseY;
     enemy.isHidden = false; enemy.isGuarding = false;
     if(enemy.behavior==='swoop'){enemy.y+=isActing?3-Math.sin((cycle-actAt)/actWindow*Math.PI)*3:3;speed*=isActing?3.5:.08;}
@@ -83,7 +101,7 @@ export function stepAdventureEnemies(enemies, players, dt, elapsed, projectiles,
         enemy.direction = Math.sign(target.x - enemy.x) || 1;
         const aim = Math.max(-1.5, Math.min(1.5, ((target.y ?? enemy.y) - enemy.y) / Math.max(1, Math.abs(target.x - enemy.x))));
         const slopes = enemy.behavior === 'fan' ? [aim-0.35, aim, aim+0.35] : [['lob','inklob'].includes(enemy.behavior) ? 1.1 + aim : aim];
-        for (const slope of slopes) projectiles.push({ x: enemy.x, y: enemy.y + 1, vx: enemy.direction * 4, vy: slope * 4, damage: 20, floorY:enemy.behavior==='inklob'?enemy.baseY+.1:undefined,gravity: ['lob','inklob'].includes(enemy.behavior) ? 6 : 0, age: 0, kind: enemy.behavior, id: `${enemy.id}:${beat}:${slope}`, isActive: true });
+        for (const slope of slopes) projectiles.push({ x: enemy.x, y: enemy.y + 1, z: enemy.z || 0, depth: 0.9, vx: enemy.direction * 4, vy: slope * 4, damage: 20, floorY:enemy.behavior==='inklob'?enemy.baseY+.1:undefined,gravity: ['lob','inklob'].includes(enemy.behavior) ? 6 : 0, age: 0, kind: enemy.behavior, id: `${enemy.id}:${beat}:${slope}`, isActive: true });
       }
     }
     if (enemy.isWarning && enemy.behavior !== 'float') speed = 0;

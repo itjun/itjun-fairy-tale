@@ -3,6 +3,7 @@ export function findProjectileClash(wave, shots, halfWidth, dx = 0, dy = 0, half
   let nearest = null;
   for (const shot of shots) {
     if (!shot.isActive) continue;
+    if (wave.isCourseShot && Math.abs((wave.z || 0) - (shot.z || 0)) > (wave.depth || 0.9) / 2 + (shot.depth || 0.9) / 2) continue;
     const sx = shot.previousX ?? shot.x, sy = shot.previousY ?? shot.y;
     const size = shot.size || .7;
     let enter = 0, leave = 1;

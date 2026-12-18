@@ -5,7 +5,7 @@ export const arenaImages = {
   sky:['mini-gem-leaf'], castle:['clock-golden-bell'],
 };
 
-export function arenaView(game,{effect,stroke,dot,tile,updates}) {
+export function arenaView(game,{effect,stroke,dot,tile,updates,moveAnchor}) {
   const [a] = game.world.bossArenas, boss = game.world.enemies[a.bossId-1];
   const {left,y} = a;
   const group = effect(left,y);
@@ -46,7 +46,7 @@ export function arenaView(game,{effect,stroke,dot,tile,updates}) {
       roots.visible = !boss.isDefeated && boss.attackStage==='attack';
       const amount = Math.min(1,boss.attackTime/1.35);
       roots.scale.x = amount;
-      roots.position.set(left+20-15*amount,(boss.warningY ?? y)-.3,0);
+      moveAnchor(roots, left + 20 - 15 * amount, (boss.warningY ?? y) - .3, boss.z || 0, 0.2);
       leaves.forEach((leaf,i)=>{
         leaf.visible = !boss.isDormant && !boss.isDefeated && (boss.isWarning || roots.visible);
         leaf.position.y = boss.warningY-y+.4+Math.sin(t*8+i)*.28;

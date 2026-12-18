@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OrthographicCamera, Vector3 } from 'three';
-import { CourseLens } from '../src/game/course-camera.js';
 import { COURSE_LEVELS } from '../shared/courses/catalog.js';
-import { CHARACTERS, COURSE_ATTACKS } from '../src/game/characters.js';
+import { CHARACTERS } from '../src/game/characters.js';
 import { COURSE_PLAYER_SCALE } from '../src/game/course-play.js';
-import { platformY, RULES } from '../src/game/physics.js';
+import { BOARD_H, BOARD_UNIT, PAINT_ZOOM, paintedContains, placeBody } from '../shared/courses/painted-ground.js';
+import { PAINTED_ROUTES } from '../shared/courses/painted-routes.js';
+import { COURSE_BODY_MID, COURSE_HOP_FOLLOW } from '../src/game/engine.js';
+import { paintWorld, placePaintedPlayer } from '../src/game/painted-course.js';
 import { headless, run } from './helpers/headless-engine.mjs';
+
+const sizes = [
+  [1920, 1080], [1710, 1073], [1280, 800], [1280, 720], [1280, 540],
+  [1100, 900], [772, 956], [720, 900], [768, 1024], [390, 844], [390, 740],
+  [844, 390], [568, 320],
+];
 
 function setup(stage) {
   const game = headless('room', stage.id);
@@ -17,195 +25,249 @@ function setup(stage) {
   return game;
 }
 
-// 站姿原画中实际可见的头顶与鞋底，去掉上下透明留白。
-const visibleHeight = { dad: 593, mom: 573, sister: 612.5, little: 612.5 };
-
-function checkCenter(game, depth = .6) {
-  const player = game.players[0];
-  const id = game.survival.character;
-  const center = player.y + CHARACTERS[id].height * COURSE_PLAYER_SCALE * visibleHeight[id] / 627 / 2;
+function look(game) {
   game.updateCamera(1 / 60);
   game.camera.updateMatrixWorld();
-  const point = game.screenPoint(new Vector3(player.x, center, depth));
-  assert.ok(Math.hypot(point.x, point.y) < 1e-6, game.stage.id + ' 角色偏离画面中心');
+  const player = game.players[0];
+  const body = player.painted;
+  const halfH = (BOARD_H / PAINT_ZOOM) / 2 / BOARD_UNIT;
+  const halfW = halfH * (game.host.clientWidth / game.host.clientHeight);
+  const hop = Math.max(0, body.hop || 0);
+  const size = CHARACTERS[player.character].height * COURSE_PLAYER_SCALE;
+  const x = player.x;
+  const y = player.y - hop + size * COURSE_BODY_MID + hop * COURSE_HOP_FOLLOW;
+  assert.ok(Math.abs(game.camera.top - halfH) < 1e-6, '缩放被单张图缩小了');
+  assert.ok(Math.abs(game.camera.right - halfW) < 1e-6);
+  assert.ok(Math.abs(game.camera.left + halfW) < 1e-6);
+  assert.ok(Math.abs(game.camera.bottom + halfH) < 1e-6);
+  assert.ok(Math.abs(game.cameraX - x) < 1e-6, '镜头没有跟住脚下');
+  assert.ok(Math.abs(game.cameraY - y) < 1e-6, '镜头没有按头脚中点跟随');
+  assert.ok(Math.abs(game.camera.position.x - x) < 1e-6);
+  assert.ok(Math.abs(game.camera.position.y - y) < 1e-6);
+  assert.equal(game.camera.position.z, 30);
+  return { halfW, halfH, x, y };
 }
 
-test('洞穴桌面画面里姐姐站在正中，身高占屏高约 12%', () => {
-  const game = setup(COURSE_LEVELS.find(stage => stage.courseWorld === 'cave'));
-  game.survival.character = 'sister';
-  game.host = { clientWidth: 1710, clientHeight: 1073 };
-  game.resize();
-  checkCenter(game);
+function project(game, x, y) {
+  return game.screenPoint(new Vector3(x, y, 0));
+}
+
+function assertBody(game, label) {
   const player = game.players[0];
-  const feet = new Vector3(player.x, player.y, .6).project(game.camera);
-  const head = new Vector3(player.x, player.y + CHARACTERS.sister.height * COURSE_PLAYER_SCALE * visibleHeight.sister / 627, .6).project(game.camera);
-  const fraction = (head.y - feet.y) / 2;
-  assert.ok(fraction >= .118 && fraction <= .121, `人物占屏高 ${fraction * 100}%`);
-  assert.ok(Math.abs(head.y + feet.y) < .005);
-  assert.ok(game.camera.top < 13.5, '视野应比上一版更近');
-});
+  const body = player.painted;
+  const size = CHARACTERS[player.character].height * COURSE_PLAYER_SCALE;
+  const hop = Math.max(0, body.hop || 0);
+  const mid = project(game, player.x, player.y - hop * (1 - COURSE_HOP_FOLLOW) + size * COURSE_BODY_MID);
+  const sole = project(game, player.x, player.y - size * 0.07);
+  const head = project(game, player.x, player.y + size * 0.93);
+  assert.ok(Math.abs(mid.x) < 1e-4 && Math.abs(mid.y) < 1e-4, label + ' 头脚中点不在画面正中');
+  assert.ok(Math.abs(sole.x) < 1 && sole.y > -1, label + ' 鞋底出了画面');
+  assert.ok(Math.abs(head.x) < 1 && head.y < 1, label + ' 头出了画面');
+  assert.equal(player.z, 0);
+}
 
-test('宽屏、竖屏和矮屏都比上一版更近，四人同比例放大，切换角色不改变视野', () => {
-  const game = setup(COURSE_LEVELS[0]);
-  // 上一版相同窗口下，从身体中心到画面上沿的世界距离。
-  for (const [width, height, oldTop] of [[1920,1080,14.6942], [1710,1073,14.6979], [1280,800,15.0452],
-    [1280,720,15.3341], [1280,540,16.3829], [390,844,21.8574], [844,390,18.1178]]) {
-    game.host = { clientWidth: width, clientHeight: height };
-    game.resize();
-    const top = game.camera.top;
-    assert.ok(Math.abs(oldTop / top - 1.10) < .001, `${width} × ${height} 再拉近一成`);
-    const heights = {};
-    for (const [id, person] of Object.entries(CHARACTERS)) {
-      game.survival.character = id;
-      game.resize();
-      checkCenter(game);
-      assert.equal(game.camera.top, top);
-      const feet = game.screenPoint(new Vector3(game.players[0].x, game.players[0].y, .6));
-      heights[id] = -feet.y * height;
-      const original = person.height * visibleHeight[id] / 627 * 1.48 * height / (2 * oldTop);
-      assert.ok(Math.abs(heights[id] / original - oldTop / top) < 1e-6);
+function nearbyRoad(world, body) {
+  const lines = PAINTED_ROUTES[world][body.scene - 1];
+  const spots = [];
+  for (const line of lines) {
+    for (const [u, v] of line) {
+      if (Math.hypot(u - body.u, v - body.v) > 3 && Math.hypot(u - body.u, v - body.v) < 48) spots.push([u, v]);
     }
-    assert.ok(heights.dad > heights.mom && heights.mom > heights.sister);
-    assert.ok(Math.abs(heights.little / heights.sister - .94) < 1e-6);
   }
-});
-
-test('显示网格、飘字与屏幕范围一致，镜头边缘连续且不翻转', () => {
-  const game = setup(COURSE_LEVELS[0]);
-  const lens = new CourseLens();
-  try {
-    for (const [width, height] of [[1280,800], [772,956], [390,740], [568,320], [844,390]]) {
-      game.host = { clientWidth: width, clientHeight: height };
-      game.resize();
-      checkCenter(game);
-      lens.resize({ domElement: { width, height } }, game.camera, game.frameView);
-      const { position, uv } = lens.mesh.geometry.attributes;
-      const bounds = game.attackBounds();
-      const row = lens.mesh.geometry.parameters.widthSegments + 1;
-      for (let i = 0; i < uv.count; i++) {
-        const x = lens.camera.left + uv.getX(i) * (lens.camera.right - lens.camera.left);
-        const y = lens.camera.bottom + uv.getY(i) * (lens.camera.top - lens.camera.bottom);
-        const point = game.screenPoint(new Vector3(x + game.cameraX, y + game.cameraY, 0));
-        assert.ok(Math.abs(point.x - position.getX(i)) * width < .01);
-        assert.ok(Math.abs(point.y - position.getY(i)) * height < .01);
-        if (i % row) assert.ok(position.getX(i) > position.getX(i - 1));
-        if (i >= row) assert.ok(position.getY(i) < position.getY(i - row));
-      }
-      const corner = game.screenPoint(new Vector3(bounds.right, bounds.bottom, 0));
-      assert.ok(Math.abs(corner.x - 1) + Math.abs(corner.y + 1) < 1e-6);
-    }
-  } finally {
-    lens.dispose();
+  for (const [du, dv] of [[6, 0], [-6, 0], [0, 6], [0, -6], [8, 4], [-5, 7]]) {
+    if (paintedContains(world, body.scene, body.u + du, body.v + dv)) spots.push([body.u + du, body.v + dv]);
   }
-});
+  return spots;
+}
 
-test('六张地图从起点跑动、二段跳到落地，镜头每帧跟上人物，缩放不变', () => {
+function assertRoad(game, label) {
+  const body = game.players[0].painted;
+  const world = game.world.course.id;
+  const spots = nearbyRoad(world, body).filter(([u, v]) => paintedContains(world, body.scene, u, v));
+  assert.ok(spots.length > 0, label + ' 脚下没有可走的路面');
+  const visible = spots.some(([u, v]) => {
+    const spot = paintWorld(world, body.scene, u, v);
+    const point = project(game, spot.x, spot.y);
+    return Math.abs(point.x) < 1 && Math.abs(point.y) < 1;
+  });
+  assert.ok(visible, label + ' 身边的路面不在画面里');
+}
+
+test('六张图各屏幕比例下，人和身边路面都在画内，换人不变视野', () => {
   for (const stage of COURSE_LEVELS) {
     const game = setup(stage);
-    const player = game.players[0], zoom = game.camera.top;
-    const start = game.cameraTarget();
-    checkCenter(game);
-    game.keys.add('ArrowRight');
-    for (let frame = 0; frame < 120; frame++) {
-      if (frame === 0 || frame === 30) game.jumps[0] = true;
-      run(game, 1 / 60);
-      checkCenter(game);
-      assert.equal(game.camera.top, zoom);
-      if (frame === 59) {
-        assert.ok(game.cameraY > start.y + 6.5);
-        assert.ok(game.cameraX > start.x + 4);
+    for (const [width, height] of sizes) {
+      game.host = { clientWidth: width, clientHeight: height };
+      game.survival.character = 'sister';
+      game.players[0].character = 'sister';
+      game.resize();
+      const frame = look(game);
+      const zoom = game.camera.top;
+      assertBody(game, `${stage.id} ${width}×${height}`);
+      assertRoad(game, `${stage.id} ${width}×${height}`);
+      const home = project(game, game.cameraX, game.cameraY);
+      const right = project(game, game.cameraX + game.camera.right, game.cameraY);
+      const up = project(game, game.cameraX, game.cameraY + game.camera.top);
+      assert.ok(Math.hypot(home.x, home.y) < 1e-4, '窗口中心不在画面正中');
+      assert.ok(Math.abs(right.x - 1) + Math.abs(right.y) < 1e-4, '向右走出了画面或被抬高');
+      assert.ok(Math.abs(up.y - 1) + Math.abs(up.x) < 1e-4, '向上走出了画面或被带偏');
+      const spans = {};
+      for (const id of Object.keys(CHARACTERS)) {
+        game.survival.character = id;
+        game.players[0].character = id;
+        game.resize();
+        assert.equal(game.camera.top, zoom);
+        assert.equal(game.cameraX, frame.x);
+        const sizeNow = CHARACTERS[id].height * COURSE_PLAYER_SCALE;
+        const midY = game.players[0].y + sizeNow * COURSE_BODY_MID;
+        assert.ok(Math.abs(game.cameraY - midY) < 1e-6);
+        const size = CHARACTERS[id].height * COURSE_PLAYER_SCALE;
+        const fraction = size / (2 * game.camera.top);
+        assert.ok(fraction > 0.11 && fraction < 0.2, `${id} 在 ${width}×${height} 占屏高 ${fraction}`);
+        const feet = project(game, game.players[0].x, game.players[0].y);
+        const crown = project(game, game.players[0].x, game.players[0].y + size);
+        spans[id] = crown.y - feet.y;
+      }
+      assert.ok(spans.dad > spans.mom && spans.mom > spans.sister);
+      assert.ok(Math.abs(spans.little / spans.sister - 0.94) < 1e-6);
+    }
+  }
+});
+
+test('镜头固定缩放，不按单张图夹紧，跟着脚下的全局像素走', () => {
+  const game = setup(COURSE_LEVELS[0]);
+  const player = game.players[0];
+  const tops = [];
+  for (const [width, height] of sizes) {
+    game.host = { clientWidth: width, clientHeight: height };
+    placePaintedPlayer(player, { scene: 1, u: 8, v: 8 });
+    game.resize();
+    const frame = look(game);
+    tops.push(game.camera.top);
+    const global = paintWorld('forest', 1, 8, 8);
+    assert.ok(Math.abs(player.x - global.x) < 1e-4);
+    const left = global.x * BOARD_UNIT - frame.halfW * BOARD_UNIT;
+    if (width / height > 1.4) assert.ok(left < -1, '宽屏仍被夹回单张图');
+  }
+  assert.equal(new Set(tops.map(value => value.toFixed(6))).size, 1, '不同窗口把全图缩小了');
+  game.host = { clientWidth: 1280, clientHeight: 720 };
+  placePaintedPlayer(player, { scene: 1, u: 200, v: 128 });
+  game.resize();
+  look(game);
+  const x0 = game.cameraX;
+  const y0 = game.cameraY;
+  placePaintedPlayer(player, { scene: 1, u: 210, v: 120 });
+  game.updateCamera(1 / 60);
+  assert.ok(Math.abs((game.cameraX - x0) * BOARD_UNIT - 10) < 1e-4, '横向没有跟着脚走');
+  assert.ok(Math.abs((game.cameraY - y0) * BOARD_UNIT - 8) < 1e-4, '纵向没有跟着脚走');
+  const here = paintWorld('forest', 1, 180, 90);
+  const origin1 = paintWorld('forest', 1, 0, 0);
+  const origin2 = paintWorld('forest', 2, 0, 0);
+  placePaintedPlayer(player, { scene: 1, u: 180, v: 90 });
+  game.updateCamera(1 / 60);
+  const px = player.x;
+  const py = player.y;
+  const cx = game.cameraX;
+  const cy = game.cameraY;
+  placePaintedPlayer(player, {
+    scene: 2,
+    u: 180 + (origin1.x - origin2.x) * BOARD_UNIT,
+    v: 90 + (origin2.y - origin1.y) * BOARD_UNIT,
+  });
+  game.updateCamera(1 / 60);
+  assert.ok(Math.abs(player.x - px) < 1e-6, '换幅后脚跳了');
+  assert.ok(Math.abs(player.y - py) < 1e-6, '换幅后脚跳了');
+  assert.ok(Math.abs(game.cameraX - cx) < 1e-6, '换幅后镜头跳了');
+  assert.ok(Math.abs(game.cameraY - cy) < 1e-6, '换幅后镜头跳了');
+  assert.ok(Math.abs(player.x - here.x) < 1e-6);
+});
+
+test('六张图跑动和跳跃时镜头每帧对准脚下的原画，缩放不变，人仍在画面里', () => {
+  for (const stage of COURSE_LEVELS) {
+    for (const [width, height] of [[1710, 1073], [1280, 720], [390, 844], [844, 390]]) {
+      const game = setup(stage);
+      const player = game.players[0];
+      game.host = { clientWidth: width, clientHeight: height };
+      game.resize();
+      const zoom = game.camera.top;
+      const label = `${stage.id} ${width}×${height}`;
+      for (const code of ['KeyD', 'KeyW']) {
+        game.keys.clear();
+        game.keyDown({ code, preventDefault() {}, repeat: false });
+        for (let frame = 0; frame < 42; frame++) {
+          run(game, 1 / 120);
+          look(game);
+          assert.equal(game.camera.top, zoom);
+          assertBody(game, label);
+          assert.equal(player.painted.grounded, true);
+          assert.equal(player.painted.hop, 0);
+          assert.equal(paintedContains(stage.courseWorld, player.painted.scene, player.painted.u, player.painted.v), true);
+        }
         game.keys.clear();
       }
-    }
-    assert.ok(player.isGrounded);
-    assert.equal(game.cameraY, start.y);
-  }
-});
-
-test('四人的借力、首领战两端和终点都按人物中心取景', () => {
-  for (const stage of COURSE_LEVELS) {
-    const game = setup(stage);
-    const { world, players: [player] } = game;
-    const arena = world.bossArenas[0], boss = world.enemies[arena.bossId - 1];
-    for (const character of Object.keys(CHARACTERS)) {
-      game.survival.character = character;
-      for (const action of ['gliding', 'flight', 'rope', 'vine']) {
-        Object.assign(player, { x: 100, y: 12, [action]: true });
-        checkCenter(game);
-        player[action] = null;
-      }
-      boss.isDormant = false;
-      for (const x of [arena.left + 3, arena.right - 3]) {
-        player.x = x;
-        for (const y of [arena.y, arena.y + 12, arena.y - 6]) {
-          player.y = y;
-          checkCenter(game, 1.45);
+      assertRoad(game, label);
+      game.keyDown({ code: 'Space', preventDefault() {}, repeat: false });
+      game.keys.delete('Space');
+      let hopped = false;
+      for (let frame = 0; frame < 220; frame++) {
+        run(game, 1 / 120);
+        look(game);
+        assert.equal(game.camera.top, zoom, label + ' 跳跃时缩放变了');
+        assertBody(game, label);
+        if (player.painted.hop > 1 || player.painted.flight || player.painted.vine || player.painted.rope) hopped = true;
+        if (player.painted.hop > 0) {
+          const ground = paintWorld(stage.courseWorld, player.painted.scene, player.painted.u, player.painted.v, 0);
+          assert.ok(Math.abs(player.y - ground.y - player.painted.hop) < 1e-6, label + ' 人没有留在跳起的高度');
+          const size = CHARACTERS[player.character].height * COURSE_PLAYER_SCALE;
+          const risen = player.y + size * COURSE_BODY_MID;
+          assert.ok(game.cameraY < risen - player.painted.hop * 0.5, label + ' 跳跃把窗口整段抬走了');
         }
+        if (hopped && player.painted.grounded && !player.painted.flight && !player.painted.vine && !player.painted.rope) break;
       }
-      boss.isDormant = true;
-      Object.assign(player, { x: world.finish.x, y: world.finish.y });
-      checkCenter(game);
+      assert.ok(hopped, label + ' 没有真正跳起来');
+      assert.equal(player.painted.grounded, true);
+      assert.equal(paintedContains(stage.courseWorld, player.painted.scene, player.painted.u, player.painted.v), true);
     }
   }
 });
 
-// 长距离借力时，起跳沿先看清握点、亮星、跳板指示或风柱，再随角色到达下一段。
-function firstTarget(course, p, next) {
-  const edge = p.x + p.width / 2;
-  if (p.spring) return { x: p.x + p.spring.side * p.width * .3, y: p.y, width: 1 };
-  const vine = course.vines?.find(v => v.shore === next);
-  if (vine) return { x: vine.x - vine.length * Math.sin(.82), y: vine.y - vine.length * Math.cos(.82), width: 1 };
-  const river = course.rivers?.find(r => r.light && r.sand.includes(p));
-  if (river) return { ...river.light, width: 1 };
-  if (course.id === 'snow') {
-    const rope = course.ropes.find(r => r.x >= edge && r.x < next.x);
-    if (rope) return { x: rope.launchX ?? rope.x, y: rope.launchY ?? rope.y, width: 1 };
-  }
-  if (course.id === 'sky' && (next.y - p.y > 8 || next.x - next.width/2 - edge > 6)) {
-    const wind = course.winds.find(w => Math.abs(edge - w.x) <= w.width/2 && w.top > p.y);
-    return { x: Math.max(edge, wind.x - wind.width/2) + 2, y: p.y + 3, width: 2 };
-  }
-  return next;
-}
-
-function checkLandingVisibility(who) {
-  const doubleJump = RULES.jump ** 2 / (2 * RULES.gravity) * (1 + COURSE_ATTACKS[who].jump / 100);
+test('借力、首领战和终点仍按脚下的原画取景，跳跃高度不把窗口抬走', () => {
   for (const stage of COURSE_LEVELS) {
     const game = setup(stage);
-    game.survival.character = who;
-    const path = game.world.mainPath.map(id => game.platforms[id]);
-    for (const [width, height] of [[3420, 2146], [1920, 1080], [1710, 1073], [1280, 800], [1280, 720], [1280, 540], [1100, 900], [772, 956], [720, 900], [768, 1024], [390, 844], [390, 740], [844, 390], [568, 320]]) {
-      game.host = { clientWidth: width, clientHeight: height };
-      game.resize();
-      for (const [i, p] of path.entries()) {
-        if (!path[i + 1]) break;
-        const next = firstTarget(game.world.course, p, path[i + 1]);
-        const x = p.x + p.width / 2, landing = next.x - next.width / 2;
-        const foothold = landing + Math.min(2, next.width);
-        const ahead = game.frameView.project({ x: (foothold - x + RULES.speed * .5) / game.camera.right, y: 0 });
-        assert.ok(ahead.x < 1, stage.id + ' 跑到坑沿前半秒应看清落脚点');
-        const jump = ['cap', 'drum'].includes(p.surface) ? 10.1 : p.surface === 'key' ? 8 : doubleJump;
-        Object.assign(game.players[0], { x, y: platformY(p, x) + jump });
-        checkCenter(game);
-        for (const [platform, edge] of [[p, x], [next, landing], [next, foothold]]) {
-          const point = game.screenPoint(new Vector3(edge, platformY(platform, edge), 0));
-          const label = stage.id + ' 平台 ' + platform.id;
-          assert.ok(Math.abs(point.x) < 1 && point.y < 1, label + ' 超出画面');
-          const bottom = (point.y + 1) * height / 2;
-          const screenX = (point.x + 1) * width / 2;
-          assert.ok(bottom >= 20, label + ' 对岸露出的台面太少');
-          if (bottom < 57) {
-            assert.ok(width > 650, label + ' 坑沿被整排触摸键挡住');
-            assert.ok(screenX > 330 && width - screenX >= (width >= 1100 ? 240 : 156) - 1e-6, label + ' 落脚点被两角按键挡住');
-          }
-        }
+    const player = game.players[0];
+    const body = player.painted;
+    for (const id of Object.keys(CHARACTERS)) {
+      game.survival.character = id;
+      player.character = id;
+      for (const flag of ['vine', 'flight', 'rope', 'gliding']) {
+        body.hop = 1.6;
+        body[flag] = flag === 'gliding' ? true : { age: 0.2 };
+        placeBody(player, body);
+        const lifted = paintWorld(stage.courseWorld, body.scene, body.u, body.v, body.hop);
+        player.x = lifted.x;
+        player.y = lifted.y;
+        const frame = look(game);
+        assertBody(game, `${stage.id} ${id} ${flag}`);
+        const ground = paintWorld(stage.courseWorld, body.u == null ? 1 : body.scene, body.u, body.v, 0);
+        assert.ok(Math.abs(player.y - ground.y - 1.6) < 1e-6);
+        const size = CHARACTERS[id].height * COURSE_PLAYER_SCALE;
+        assert.ok(Math.abs(game.cameraY - (ground.y + size * COURSE_BODY_MID + 1.6 * COURSE_HOP_FOLLOW)) < 1e-6);
+        body[flag] = null;
+        body.hop = 0;
+        placeBody(player, body);
       }
     }
+    const boss = game.world.enemies.find(enemy => enemy.isBoss);
+    placePaintedPlayer(player, { scene: 9, u: boss.paintedU, v: boss.paintedV });
+    game.resize();
+    look(game);
+    assertBody(game, stage.id + ' 首领战');
+    assertRoad(game, stage.id + ' 首领战');
+    placePaintedPlayer(player, game.world.finish.painted, game.world.finish);
+    game.resize();
+    look(game);
+    assertBody(game, stage.id + ' 终点');
+    assert.equal(player.painted.scene, 9);
+    assert.equal(paintedContains(stage.courseWorld, 9, player.painted.u, player.painted.v), true);
   }
-}
-
-for (const who of Object.keys(CHARACTERS)) {
-  test(CHARACTERS[who].name + '在宽屏和窄屏上二段跳或弹起，起跳处和对岸都看得清且避开按键', () => {
-    checkLandingVisibility(who);
-  });
-}
+});

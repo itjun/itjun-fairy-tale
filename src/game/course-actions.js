@@ -1,3 +1,4 @@
+import { overlapsDepth } from '../../shared/courses/depth-layout.js';
 import { CHARACTERS } from './characters.js';
 import { bodyCenter } from './family-motion.js';
 import { COURSE_PLAYER_SCALE } from './course-play.js';
@@ -54,7 +55,7 @@ export function catchVine(p, input) {
   for (const vine of input.course.vines) {
     const tip = vineTip(vine);
     const grip = tip.y - handHeight(p);
-    if (p.released === vine || Math.abs(p.x - tip.x) > 1.65 || p.y < grip - .85 || p.y > grip + 3.2) continue;
+    if (p.released === vine || !overlapsDepth(p, vine) || Math.abs(p.x - tip.x) > 1.65 || p.y < grip - .85 || p.y > grip + 3.2) continue;
     Object.assign(p, { vine, angle: -.82, grabbedAt: input.elapsed, x: tip.x, y: grip, arc: null,
       vx: 0, vy: 0, buffer: 0, coyote: 0, swingSpeed: 0, isAirJumpUsed: false });
     return;
@@ -81,7 +82,7 @@ function dive(p, bank, elapsed) {
 export function enterRiver(p, input, previousY) {
   if (p.sand || p.stream || p.knockTime > 0 || p.vy > 0) return;
   for (const river of input.course.rivers) {
-    if (p.x < river.x || p.x > river.end) continue;
+    if (!overlapsDepth(p, river) || p.x < river.x || p.x > river.end) continue;
     const bank = river.sand.find(b => Math.abs(p.x - b.x) <= b.width / 2);
     if (bank && p.y <= sandHeight(bank, p.x) + .1 && previousY >= bank.y - .35) {
       dive(p, bank, input.elapsed);
@@ -143,7 +144,7 @@ export function swim(p, input, dt) {
 export function tickBells(bells, elapsed, p) {
   let isRinging = false;
   for (const bell of bells) {
-    if (bell.openedAt === null && p?.struckDrum === bell.drum && p.vy > 0 && Math.abs(p.x - bell.x) < 4.4 &&
+    if (bell.openedAt === null && p?.struckDrum === bell.drum && p.vy > 0 && overlapsDepth(p, bell) && Math.abs(p.x - bell.x) < 4.4 &&
         p.y + 2 >= bell.y && p.y < bell.y) {
       bell.openedAt = elapsed;
       isRinging = true;

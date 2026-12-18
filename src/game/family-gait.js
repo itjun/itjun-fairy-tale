@@ -5,9 +5,11 @@ const reach = 82;
 export function movementFrame(p, size, course, isReducedMotion) {
   if (p.grip || p.rope || p.vine || p.flight || p.gliding || p.sand || p.stream || p.knockTime || course === 'snow') return null;
   if (p.isGrounded) {
-    if (!p.vx || !p.walkDistance) return null;
+    if (Math.hypot(p.vx, p.vz || 0) < .05 || !p.walkDistance) return null;
     const frame = isReducedMotion ? 1 : Math.floor(p.walkDistance * 627 / (size * 4 * reach) * 8) % 8;
-    return { direction: Math.sign(p.vx), frame, slope: p.ground?.slope || 0 };
+    const along = Math.abs(p.vz || 0) > Math.abs(p.vx) + 0.15;
+    const direction = along ? 0 : Math.sign(p.vx);
+    return { direction, frame, slope: p.ground?.slope || 0, rear: along && p.vz > 0, front: along && p.vz < 0 };
   }
   // 空中以水平运动决定是否斜跳。到达顶点时保持收腿，下降后才伸脚。
   const direction = Math.abs(p.vx) > .1 ? Math.sign(p.vx) : 0;
