@@ -2,6 +2,19 @@
 
 Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
 
+
+## Godot 僵尸游戏（第三稿已确认开发）
+
+- 用户已确认按 `docs/design/apple-town-v3/index.html` 开发 Godot 版《苹果镇：四桥河谷》。沿用第三稿的明亮奇幻冒险画风、B 斜俯视纯 2D 和人物，十二个室外区域连成一座镇，十八栋房屋各有独立可进入的室内。保留四桥、巷道、掩体、自由排序的三处电站、乐园总开关与末班车首领战。本条取代下方等待确认的状态。新工程在 `godot/`，与旧游戏和家庭存档分开。
+
+- 用户认可第二稿新画风，第三稿 `docs/design/apple-town-v3/index.html` 的全图必须直接打开 12 个区域的独立游玩近景和 18 栋建筑的独立室内画面，不使用平面示意图。确认后再开发。
+
+- 第二稿见 `docs/design/apple-town-v2/index.html`。用户要求扩大地图，增加街巷、可进入的房屋和障碍物。新游戏放弃旧彩笔美术与人物造型，采用明亮的奇幻冒险原创美术，保留 B 斜俯视 2D。此条取代下方旧画风要求。等确认后再开发。
+
+- 用户选定 B 斜俯视纯 2D。新地图与玩法第一稿见 `docs/design/apple-town/index.html`，苹果镇路线、任务和数值均为提案。等用户确认后再开发。
+
+- 用户选定 Godot，专注 2D 俯视打僵尸，保留彩笔画风和原人物，放弃旧地图和旧 2.5D 实现，不做 3D。三种视角设计稿见 docs/design/zombie-views/index.html。等用户确认后再开发。
+
 ## 跳台冒险 2.5D 地图（2026-12-18，第四稿已确认开发）
 
 - 试玩反馈要求每个世界从起点、弯路、藏路到首领场地都在同一张连续大地图上，镜头跟随人物移动。走到原画边缘能提前看见下段地形，能一路走过去、跳过去、回头走。禁止到出口整幅换图或传送。地下洞穴开头要能从草岸朝右下跳到较低的紫水晶石阶。六图都要提高清晰度，按全屏高分辨率实机检查。
