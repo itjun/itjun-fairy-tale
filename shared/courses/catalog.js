@@ -1,6 +1,6 @@
 // 传统关卡目录。布局是写死的一条路，不按种子重抽。
 export const COURSE_WORLDS = Object.freeze([
-  Object.freeze({ id: 'forest', name: '梦幻森林', themeId: 'forest', landmark: 'forest', color: '#347d73', backdrop: 'landscape-forest', blurb: '跳向绿藤，荡高了再按跳跃', coin: 'mushroom', enemy: 'jelly', skin: 'root', hazard: 'thorns' }),
+  Object.freeze({ id: 'forest', name: '梦幻森林', themeId: 'forest', landmark: 'forest', color: '#347d73', backdrop: 'landscape-forest', blurb: '跳起来抓住绿藤，再跳一次到对岸', coin: 'mushroom', enemy: 'jelly', skin: 'root', hazard: 'thorns' }),
   Object.freeze({ id: 'cave', name: '地下洞穴', themeId: 'desert', landmark: 'desert', color: '#aa6540', backdrop: 'landscape-desert', blurb: '跳进金沙，冲出来再借光跳', coin: 'star', enemy: 'wool', skin: 'rock', hazard: 'thorns' }),
   Object.freeze({ id: 'mushroom', name: '蘑菇王国', themeId: 'meadow', landmark: 'rainbow', color: '#8a8d35', backdrop: 'level-meadow', blurb: '踩中间向上弹，踩伞边斜着飞', coin: 'mushroom', enemy: 'mushroom', skin: 'bank', hazard: 'thorns' }),
   Object.freeze({ id: 'snow', name: '冰雪山脉', themeId: 'snow', landmark: 'snow', color: '#7376bb', backdrop: 'level-snow', blurb: '顺坡起跳，按住滑翔，松开落上彩旗绳', coin: 'snowflake', enemy: 'jelly', skin: 'ice', hazard: 'thorns' }),

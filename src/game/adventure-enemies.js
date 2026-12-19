@@ -13,8 +13,14 @@ export function stepAdventureEnemies(enemies, players, dt, elapsed, projectiles,
     .sort((a,b) => Math.abs(a.x-players[0].x)-Math.abs(b.x-players[0].x)).slice(0, options.maxAttackers || 4) : enemies;
   for (const enemy of enemies) {
     if (enemy.isDefeated || enemy.isDormant || enemy.isBoss) continue;
-    // 原画上的怪守在落点，不再跑回旧横版的 minX/baseY。
+    // 原画上的怪只在玩家靠近后出手，也遵守同屏攻击数量限制。
     if (enemy.paintedU != null) {
+      const player = players[0];
+      if (!active.includes(enemy) || Math.hypot(enemy.x - player.x, enemy.y - player.y) > 9 ||
+          player.vine || player.rope || player.flight) {
+        enemy.isWarning = false;
+        continue;
+      }
       enemy.elapsed += dt * (enemy.slowUntil > elapsed ? 0.35 : 1);
       const timing = enemyTiming(enemy, options.warningBonus);
       const cycle = enemy.elapsed % timing.period;
@@ -23,7 +29,6 @@ export function stepAdventureEnemies(enemies, players, dt, elapsed, projectiles,
       enemy.isHidden = false;
       if (cycle >= timing.rest + timing.warning && enemy.lastActionBeat !== beat) {
         enemy.lastActionBeat = beat;
-        const player = players[0];
         const dx = player.x - enemy.x;
         const dy = player.y + 0.9 - (enemy.y + 0.8);
         const distance = Math.max(0.1, Math.hypot(dx, dy));

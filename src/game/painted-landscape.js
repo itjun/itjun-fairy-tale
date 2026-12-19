@@ -248,7 +248,7 @@ function protectGrid(lines, ports, w, h, scale) {
   return grid;
 }
 
-export function paintMask(lines, ports) {
+export function paintMask(lines, ports, isStart = false) {
   const scale = MASK_SCALE;
   const w = BOARD_W * scale;
   const h = BOARD_H * scale;
@@ -269,7 +269,8 @@ export function paintMask(lines, ports) {
       let t = smooth(edge / fadeW);
       const grain = fadeNoise(u * 0.17 + 3, v * 0.17) - 0.5;
       t = Math.max(0, Math.min(1, t + grain * 0.06));
-      const guard = protect[y * w + x];
+      // 起点左边没有接路，保留完整原画。右边仍与下一段自然衔接。
+      const guard = Math.max(protect[y * w + x], isStart ? 1 - smooth((u - 165) / 135) : 0);
       t += (1 - t) * guard;
       const g = Math.round(Math.max(0, Math.min(1, t)) * 255);
       const i = (y * w + x) * 4;

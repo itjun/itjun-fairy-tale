@@ -281,7 +281,7 @@ export function mountStage(game, api) {
         plate.mesh.visible = false;
         continue;
       }
-      const mask = paintMask(plate.lines, plate.ports);
+      const mask = paintMask(plate.lines, plate.ports, scene === 1);
       plate.maskMap = bindMap(game, mask, THREE.NoColorSpace);
       plate.material.map = art;
       plate.material.alphaMap = plate.maskMap;

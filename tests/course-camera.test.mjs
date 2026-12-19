@@ -18,6 +18,9 @@ const sizes = [
 
 function setup(stage) {
   const game = headless('room', stage.id);
+  // 起点的限位单独在 course-painted-start 验收。第二幅起仍要每帧居中。
+  const [u, v] = PAINTED_ROUTES[stage.courseWorld][1][0][1] || PAINTED_ROUTES[stage.courseWorld][1][0][0];
+  placePaintedPlayer(game.players[0], { scene: 2, u, v });
   game.camera = new OrthographicCamera();
   game.renderer = { setSize() {} };
   game.host = { clientWidth: 1280, clientHeight: 720 };
@@ -134,43 +137,43 @@ test('六张图各屏幕比例下，人和身边路面都在画内，换人不�
   }
 });
 
-test('镜头固定缩放，不按单张图夹紧，跟着脚下的全局像素走', () => {
+test('出了起点镜头固定缩放，不按单张图夹紧，跟着脚下的全局像素走', () => {
   const game = setup(COURSE_LEVELS[0]);
   const player = game.players[0];
   const tops = [];
   for (const [width, height] of sizes) {
     game.host = { clientWidth: width, clientHeight: height };
-    placePaintedPlayer(player, { scene: 1, u: 8, v: 8 });
+    placePaintedPlayer(player, { scene: 2, u: 8, v: 8 });
     game.resize();
     const frame = look(game);
     tops.push(game.camera.top);
-    const global = paintWorld('forest', 1, 8, 8);
+    const global = paintWorld('forest', 2, 8, 8);
     assert.ok(Math.abs(player.x - global.x) < 1e-4);
-    const left = global.x * BOARD_UNIT - frame.halfW * BOARD_UNIT;
+    const left = (frame.x - frame.halfW - paintWorld('forest', 2, 0, 0).x) * BOARD_UNIT;
     if (width / height > 1.4) assert.ok(left < -1, '宽屏仍被夹回单张图');
   }
   assert.equal(new Set(tops.map(value => value.toFixed(6))).size, 1, '不同窗口把全图缩小了');
   game.host = { clientWidth: 1280, clientHeight: 720 };
-  placePaintedPlayer(player, { scene: 1, u: 200, v: 128 });
+  placePaintedPlayer(player, { scene: 2, u: 200, v: 128 });
   game.resize();
   look(game);
   const x0 = game.cameraX;
   const y0 = game.cameraY;
-  placePaintedPlayer(player, { scene: 1, u: 210, v: 120 });
+  placePaintedPlayer(player, { scene: 2, u: 210, v: 120 });
   game.updateCamera(1 / 60);
   assert.ok(Math.abs((game.cameraX - x0) * BOARD_UNIT - 10) < 1e-4, '横向没有跟着脚走');
   assert.ok(Math.abs((game.cameraY - y0) * BOARD_UNIT - 8) < 1e-4, '纵向没有跟着脚走');
-  const here = paintWorld('forest', 1, 180, 90);
-  const origin1 = paintWorld('forest', 1, 0, 0);
-  const origin2 = paintWorld('forest', 2, 0, 0);
-  placePaintedPlayer(player, { scene: 1, u: 180, v: 90 });
+  const here = paintWorld('forest', 2, 180, 90);
+  const origin1 = paintWorld('forest', 2, 0, 0);
+  const origin2 = paintWorld('forest', 3, 0, 0);
+  placePaintedPlayer(player, { scene: 2, u: 180, v: 90 });
   game.updateCamera(1 / 60);
   const px = player.x;
   const py = player.y;
   const cx = game.cameraX;
   const cy = game.cameraY;
   placePaintedPlayer(player, {
-    scene: 2,
+    scene: 3,
     u: 180 + (origin1.x - origin2.x) * BOARD_UNIT,
     v: 90 + (origin2.y - origin1.y) * BOARD_UNIT,
   });

@@ -28,7 +28,7 @@ function toward(body, u, v) {
   return { x: dx / len, y: -dy / len };
 }
 
-test('四位家人都能抓住藤，荡过 0.72 再跳上对岸', () => {
+test('四位家人都能抓住藤，向前走过七成再跳上对岸', () => {
   const lip = PAINTED_ROUTES.forest[0][0].at(-1);
   const far = PAINTED_ROUTES.forest[0][1][0];
   for (const who of family) {
@@ -37,7 +37,7 @@ test('四位家人都能抓住藤，荡过 0.72 再跳上对岸', () => {
     let maxPhase = 0;
     let isLanded = false;
     for (let i = 0; i < 600; i++) {
-      const phase = body.vine ? Math.abs(Math.sin(body.vine.age * Math.PI / body.vine.period)) : 0;
+      const phase = body.vine ? (body.u - body.vine.su) / (far[0] - body.vine.su) : 0;
       maxPhase = Math.max(maxPhase, phase);
       const jump = i === 20 || (!!body.vine && phase > 0.72);
       stepBody('forest', body, { ...toward(body, far[0], far[1]), jump, jumpMul: jumpMul(who) }, dt);
@@ -48,7 +48,7 @@ test('四位家人都能抓住藤，荡过 0.72 再跳上对岸', () => {
       }
     }
     assert.equal(isGrabbed, true, who);
-    assert.ok(maxPhase > 0.72, `${who} 摆幅 ${maxPhase}`);
+    assert.ok(maxPhase > 0.72, `${who} 前进比例 ${maxPhase}`);
     assert.equal(isLanded, true, who);
     assert.equal(body.vine, null);
     assert.equal(paintedContains('forest', 1, body.u, body.v), true);

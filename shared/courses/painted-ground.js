@@ -248,7 +248,7 @@ function fly(body, target, seconds) {
 }
 
 function aimed(world, lines, body, su, sv) {
-  const stroke = body.stroke ?? strokeAt(lines, landable(world, lines, body.scene, body.bells), body.u, body.v)?.i ?? 0;
+  const stroke = strokeAt(lines, landable(world, lines, body.scene, body.bells), body.u, body.v)?.i ?? body.stroke ?? 0;
   const options = [];
   for (const link of linksOf(world, body.scene)) {
     if (link.gap < GAP) continue;
@@ -270,7 +270,7 @@ function tryGrab(world, lines, body, su, sv) {
   if (world !== 'forest' || body.vine) return;
   const link = aimed(world, lines, body, su, sv);
   if (!link) return;
-  body.vine = { su: body.u, sv: body.v, to: link.to, age: 0, period: 1.05 };
+  body.vine = { su: body.u, sv: body.v, to: link.to, age: 0, progress: 0, lift: 0 };
   body.grounded = false;
   body.flight = null;
 }
@@ -373,21 +373,21 @@ function updateRope(lines, open, body, jump, dt, result) {
 
 function updateVine(body, jump, dt, result) {
   const vine = body.vine;
+  // 只向对岸走一趟，停在岸前等玩家起跳。提前按下的第二跳也算数。
   vine.age += dt;
-  const phase = Math.abs(Math.sin(vine.age * Math.PI / vine.period));
-  body.u = vine.su + (vine.to[0] - vine.su) * phase;
-  body.v = vine.sv + (vine.to[1] - vine.sv) * phase - Math.sin(phase * Math.PI) * 34;
+  if (jump) vine.isJumpQueued = true;
+  const t = Math.min(1, vine.age / 0.5);
+  const progress = 0.8 * t * (2 - t);
+  vine.progress = progress;
+  vine.lift = Math.sin(progress * Math.PI) * 16;
+  body.u = vine.su + (vine.to[0] - vine.su) * progress;
+  body.v = vine.sv + (vine.to[1] - vine.sv) * progress - vine.lift;
   body.hop = 0.45;
-  vine.angle = (vine.to[0] - vine.su) * 0.004 * (phase - 0.5);
+  body.hopV = 0;
   body.grounded = false;
-  if (jump && phase > 0.72) {
+  if (vine.isJumpQueued && progress >= 0.72) {
     fly(body, vine.to, 0.26);
     result.isJumped = true;
-    return result;
-  }
-  if (vine.age > 2.4) {
-    miss(body);
-    result.isRescued = true;
   }
   return result;
 }
@@ -956,7 +956,7 @@ export function paintedPercent(body) {
 }
 
 const HINTS = {
-  forest: '跳起来抓住藤，荡到前面再跳一次。',
+  forest: '跳起来抓住藤，再跳一次到对岸。',
   cave: '弯沙要自己走。大缺口靠近岸边再跳。',
   mushroom: '落到伞心会停住，落到边上会弹过去。',
   snow: '顺着雪坡跑起来，下落时按住跳跃滑过去。',
@@ -972,7 +972,7 @@ export function paintedHint(world, body) {
   if (body.stepLip) return '朝右、朝下或右下跳，落到下一层石阶。';
   if (body.asked && body.nearDoor) return '顺着岔路走进去，走回来就回到大路。';
   if (body.nearDoor) return '按 L 看这条岔路。';
-  if (body.vine) return '等藤荡到前面，再跳一次。';
+  if (body.vine) return '抓稳啦，再跳一次到对岸！';
   if (body.rope) return '滑到对岸再跳下来。';
   if (body.sand) return '在沙子里转向，按跳跃冲出去。';
   if (world === 'cave' && body.scene === 3) return '按 L 钻进沙子，再按跳跃冲出去。';
@@ -993,7 +993,7 @@ export function placeBody(player, body) {
   player.isGrounded = body.grounded && !body.flight;
   player.facing = body.facing || 1;
   player.gliding = !!body.gliding;
-  player.vine = body.vine ? { isMoving: true } : null;
+  player.vine = body.vine ? { isMoving: body.vine.progress < 0.8 } : null;
   player.angle = body.vine?.angle || 0;
   player.flight = body.flight ? { kind: 'paint' } : null;
   player.sand = body.sand ? { buried: true } : null;
@@ -1118,7 +1118,14 @@ export function bindPaintedWorld(world) {
   });
   world.start.painted = { scene: 1, u: spawn.u, v: spawn.v };
   const normals = world.enemies.filter(enemy => !enemy.isBoss);
-  const enemySlots = spread(slotsFor(routes, [1, 2, 3, 4, 5, 6, 7, 8], 90), normals.length);
+  // 弯路的路程可能很长，怪却还在起点旁。按直线距离留出起步和双向落脚的位置。
+  const patrol = slotsFor(routes, [1, 2, 3, 4, 5, 6, 7, 8], 90).filter(({ scene, u, v }) => {
+    if (scene === 1 && Math.hypot(u - spawn.u, v - spawn.v) < 100) return false;
+    return linksOf(id, scene).every(link =>
+      Math.hypot(u - link.from[0], v - link.from[1]) >= 18 &&
+      Math.hypot(u - link.to[0], v - link.to[1]) >= 18);
+  });
+  const enemySlots = spread(patrol, normals.length);
   normals.forEach((enemy, i) => {
     const slot = enemySlots[i] || pointOn(routes, 2 + (i % 7), 0.5);
     enemy.paintedScene = slot.scene;

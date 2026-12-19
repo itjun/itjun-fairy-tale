@@ -79,7 +79,7 @@ test('设计稿的 48 个地标都在通关主路上，画片也落在这八个�
   }
 });
 
-test('走到藤边起跳会抓住，荡到前面再跳，落在对岸', () => {
+test('走到藤边起跳会抓住，移到前面再跳，落在对岸', () => {
   const lip = PAINTED_ROUTES.forest[0][0].at(-1);
   const far = PAINTED_ROUTES.forest[0][1][0];
   const game = boot('forest', 1, lip[0] - 10, lip[1]);
@@ -90,7 +90,7 @@ test('走到藤边起跳会抓住，荡到前面再跳，落在对岸', () => {
   let isLanded = false;
   for (let i = 0; i < 600 && !game.isPaused; i++) {
     steer(game, far[0], far[1]);
-    const phase = body.vine ? Math.abs(Math.sin(body.vine.age * Math.PI / body.vine.period)) : 0;
+    const phase = body.vine ? (body.u - body.vine.su) / (far[0] - body.vine.su) : 0;
     maxPhase = Math.max(maxPhase, phase);
     if (i === 15 || (body.vine && phase > 0.72 && !game.keys.has('Space'))) press(game, 'Space');
     if (body.vine && phase > 0.72 && game.keys.has('Space')) release(game, 'Space');
@@ -102,7 +102,7 @@ test('走到藤边起跳会抓住，荡到前面再跳，落在对岸', () => {
     }
   }
   assert.equal(isGrabbed, true);
-  assert.ok(maxPhase > 0.72, `摆幅 ${maxPhase}`);
+  assert.ok(maxPhase > 0.72, `前进比例 ${maxPhase}`);
   assert.equal(isLanded, true);
   assert.equal(game.players[0].vine, null);
   assert.equal(paintedContains('forest', 1, body.u, body.v), true);

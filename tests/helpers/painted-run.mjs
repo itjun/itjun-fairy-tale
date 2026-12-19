@@ -1,3 +1,4 @@
+import { OrthographicCamera } from 'three';
 import { PAINTED_ROUTES as ROUTES } from '../../shared/courses/painted-routes.js';
 import { BOARD_H, BOARD_UNIT, paintedContains } from '../../shared/courses/painted-ground.js';
 import { mapPoint, paintedMap } from '../../shared/courses/painted-map.js';
@@ -48,6 +49,7 @@ export function followRoad(id, body, path, tick, reverse = false) {
 
 // 前 8 幅是验收脚本的按键走法。第 9 幅才进入战斗，打死后再沿原画走出。
 export function playPainted(game, id) {
+  game.camera = new OrthographicCamera();
   game.host = game.host || { clientWidth: 1280, clientHeight: 720 };
   const p = game.players[0];
   const b = p.painted;
@@ -75,6 +77,8 @@ export function playPainted(game, id) {
     if (b.bells?.size) used.bell = true;
     if (b.bouncedUntil > 0) used.bounce = true;
     game.elapsed += 1 / 120;
+    // 小怪按视野决定是否出手，通关时镜头也要跟着人物走。
+    game.updateCamera(1 / 120);
     game.tick();
   };
   const steer = (limit) => {

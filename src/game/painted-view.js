@@ -485,8 +485,7 @@ function sameSpan(mark, ride) {
 
 function groundSpot(body) {
   if (body.vine) {
-    const phase = Math.abs(Math.sin(body.vine.age * Math.PI / (body.vine.period || 1)));
-    return [body.u, body.v + Math.sin(phase * Math.PI) * 34];
+    return [body.u, body.v + body.vine.lift];
   }
   if (body.rope) {
     const t = Math.min(1, body.rope.age / (body.rope.dur || 1));
@@ -498,8 +497,7 @@ function groundSpot(body) {
 function airLift(body) {
   let lift = body.hop || 0;
   if (body.vine) {
-    const phase = Math.abs(Math.sin(body.vine.age * Math.PI / (body.vine.period || 1)));
-    lift += Math.sin(phase * Math.PI) * 34 / BOARD_UNIT;
+    lift += body.vine.lift / BOARD_UNIT;
   }
   if (body.rope) {
     const t = Math.min(1, body.rope.age / (body.rope.dur || 1));

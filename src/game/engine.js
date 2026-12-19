@@ -5,7 +5,7 @@ import { familyThrowView } from './family-throw-view.js';
 import { bodyCenter } from './family-motion.js';
 import { fireFrames } from './family-fire.js';
 import { tickBells } from './course-actions.js';
-import { BOARD_H, BOARD_UNIT, PAINT_ZOOM, paintedContains } from '../../shared/courses/painted-ground.js';
+import { BOARD_H, BOARD_UNIT, BOARD_W, PAINT_ZOOM, paintedContains } from '../../shared/courses/painted-ground.js';
 import { PAINTED_DETOURS, PAINTED_ROUTES } from '../../shared/courses/painted-routes.js';
 import { coursePaintedHint, coursePaintedPercent, ensurePaintedPlayer, isOnPaintedPath, paintWorld, placePaintedPlayer, stepPaintedCourse, syncPaintedCourse } from './painted-course.js';
 import { mountPaintedView } from './painted-view.js';
@@ -719,6 +719,17 @@ export class GardenEngine {
     const bodyHeight = CHARACTERS[player.character || this.survival?.character || 'sister'].height * COURSE_PLAYER_SCALE;
     this.cameraX = player.x;
     this.cameraY = player.y - hop + bodyHeight * COURSE_BODY_MID + hop * COURSE_HOP_FOLLOW;
+    // 六张图都从第一幅左侧出发，出口都在右侧。走近出口前逐渐恢复全图跟随。
+    if (body.scene === 1 && body.u < 300) {
+      const weight = 1 - THREE.MathUtils.smoothstep(body.u, 165, 300);
+      const leftLimit = Math.min(halfW, BOARD_W / (2 * BOARD_UNIT));
+      // 走回画边时要看得见整个人，脚下还得给按键提示留空。
+      const margin = 16 / BOARD_UNIT;
+      this.cameraX = Math.min(player.x + Math.max(0, halfW - margin), Math.max(this.cameraX, leftLimit));
+      const y = THREE.MathUtils.clamp(this.cameraY, halfH, BOARD_H / BOARD_UNIT - halfH);
+      const targetY = this.cameraY + (y - this.cameraY) * weight;
+      this.cameraY = THREE.MathUtils.clamp(targetY, player.y + bodyHeight + margin - halfH, player.y + halfH - margin);
+    }
     if (typeof this.camera.updateProjectionMatrix !== 'function') return;
     this.camera.left = -halfW;
     this.camera.right = halfW;
@@ -1314,7 +1325,9 @@ export class GardenEngine {
         this.springViews.get(spring).userData.pressedAt=this.elapsed;
         this.callbacks.onSound('jump'); this.publish('弹簧花送你跳高高！');
       }
+      const isRiding = isCourse && !!(player.vine || player.rope || player.flight);
       for (const enemy of enemies.filter(e => !e.isDormant)) {
+        if (isRiding && !enemy.isBoss) continue;
         const contact = touchEnemy(player, enemy, previousY, this.elapsed);
         if (contact === 'stomp' || contact === 'hit') { this.recordHit({enemy,isDefeated:contact==='stomp',damage:enemy.lastDamage,blocked:enemy.lastBlocked});this.callbacks.onSound('hit'); }
         if (contact === 'bump') { player.protection += (powers.shield || 0); this.hurt(false, (enemy.isBoss?20:enemy.touchDamage || (enemy.behavior==='charge'?15:10)) * cycleModifiers(this.adventure.cycle).damage); if (this.survival.phase !== 'alive') return; }
@@ -1329,6 +1342,7 @@ export class GardenEngine {
         if (nearbyShots.length) { nearbyShots.forEach(shot => { shot.isActive = false; }); this.adventure.resources.cleanseCooldown = 8; this.talentEffect = { x:player.x, y:player.y+1, at:this.elapsed, isShield:true }; }
       }
       for (const shot of this.enemyShots) if (shot.isActive && overlapsDepth(player, shot) && Math.abs(shot.x-player.x) < 0.9 && (['ink','vine','shock'].includes(shot.kind) ? player.y <= shot.y+0.45 && player.y+1.65 >= shot.y : Math.abs(shot.y-player.y-0.8) < 1)) {
+        if (isRiding && !shot.bossId) continue;
         if (shot.kind === 'ink') { player.inkUntil = this.elapsed+0.6; continue; }
         if (player.protection > 0) continue;
         shot.isActive = false; player.protection = 1 + (powers.shield || 0); player.knockTime = 0.2; player.knockVx = Math.sign(shot.vx) * 3;

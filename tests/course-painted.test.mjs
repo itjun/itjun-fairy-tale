@@ -58,8 +58,7 @@ test('普通跳跃跨不过藤蔓缺口，抓住藤再跳才能落到对岸', ()
   const body = stand('forest', 1, lip[0] - 4, lip[1]);
   let landed = false;
   for (let i = 0; i < 200; i++) {
-    const phase = body.vine ? Math.abs(Math.sin(body.vine.age * Math.PI / body.vine.period)) : 0;
-    stepBody('forest', body, { x: 1, y: 0, jump: i === 0 || (body.vine && phase > 0.75) }, dt);
+    stepBody('forest', body, { x: 1, y: 0, jump: i === 0 || body.vine?.age > 0.39 }, dt);
     if (!body.vine && !body.flight && body.grounded && body.u > 270) { landed = true; break; }
   }
   assert.equal(landed, true);

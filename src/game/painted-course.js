@@ -152,7 +152,9 @@ export function stepPaintedCourse(world, player, input, dt) {
   const body = ensurePaintedPlayer(world, player);
   player.courseId = world.course.id;
   const attack = COURSE_ATTACKS[player.character] || COURSE_ATTACKS.sister;
+  const isRiding = !!(body.vine || body.rope || body.flight);
   const result = stepBody(world.course.id, body, { ...input, jumpMul: attack.jump / 100 }, dt);
+  if (isRiding && body.grounded && !result.isRescued) player.protection = Math.max(player.protection, 1);
   if (body.pathTo == null) body.pathTo = 0;
   if (body.grounded && body.safe) body.safe.pathTo = body.pathTo || 0;
   seat(world, player);
